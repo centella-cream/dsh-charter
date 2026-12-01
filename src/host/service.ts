@@ -2444,6 +2444,9 @@ export class CharterService extends Service {
         if (expected !== undefined && op.clientRef !== undefined && op.clientRef !== expected.ref) {
           return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'structured objective ref does not match the draft'))
         }
+        if (expected === undefined && op.clientRef !== undefined && op.clientRef !== 'd-obj-0') {
+          return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'structured draft has no objective candidate for this ref'))
+        }
         // The objective is user-owned review content. Unlike candidates, its
         // text may be shortened/reworded before Apply; the ref binds it to the
         // reviewed extraction, not its exact wording.
