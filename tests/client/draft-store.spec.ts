@@ -457,7 +457,7 @@ describe('per-Session draft ownership', () => {
     expect(draft.getSnapshot().bootstrapCalibrationBusy).toBe(true)
     draft.invalidateSource()
     expect(draft.getSnapshot().bootstrapCalibrationBusy).toBe(false)
-    expect(draft.getSnapshot().bootstrapCalibrationError).toContain('interrupted')
+    expect(draft.getSnapshot().bootstrapCalibrationError).toMatchObject({ code: 'CALIBRATION_INTERRUPTED' })
     release!({
       runId: 'run-late',
       pending: false,
@@ -574,7 +574,56 @@ describe('per-Session draft ownership', () => {
     expect(draft.getSnapshot().bootstrapItems[0]?.text).toBe('已翻译约束')
     rejectCalibration?.(new Error('calibration failed'))
     await calibration
-    expect(draft.getSnapshot().bootstrapCalibrationError).toContain('calibration failed')
+    expect(draft.getSnapshot().bootstrapCalibrationError?.message).toContain('calibration failed')
+  })
+
+  it('does not let an older calibration call clear the busy state of a newer one', async () => {
+    let rejectFirst: ((error: Error) => void) | undefined
+    let rejectSecond: ((error: Error) => void) | undefined
+    let calls = 0
+    const fake = source({
+      edit: async () => ({ ok: false, code: 'UNAVAILABLE', message: 'unused' }),
+      bootstrap: async () => ({
+        available: true,
+        proposal: {
+          draftHandle: 'draft-source',
+          objective: null,
+          invariants: [],
+          deliverables: [],
+          source: { summarySeq: 1, at: 1 },
+          extractorVersion: 2,
+          draftLang: 'en',
+          language: { requested: null, status: 'source' },
+          items: [],
+        },
+      }),
+      calibrationStatus: async () => ({ status: 'available', consent: { required: 2, acknowledged: 2 } }),
+      calibrateBootstrap: async () => {
+        calls += 1
+        return new Promise((_resolve, reject) => {
+          if (calls === 1) rejectFirst = reject
+          else rejectSecond = reject
+        })
+      },
+    })
+    const draft = new CharterDraft(sessionId, () => fake)
+    draft.bindLifecycle('life-calibration-token')
+    draft.ensureBootstrap(view(0), true)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await draft.refreshCalibrationStatus()
+    const first = draft.calibrateBootstrap()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    draft.invalidateSource()
+    expect(draft.getSnapshot().bootstrapCalibrationBusy).toBe(false)
+    const second = draft.calibrateBootstrap()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(draft.getSnapshot().bootstrapCalibrationBusy).toBe(true)
+    rejectFirst?.(new Error('old calibration failed'))
+    await first
+    expect(draft.getSnapshot().bootstrapCalibrationBusy).toBe(true)
+    rejectSecond?.(new Error('new calibration failed'))
+    await second
+    expect(draft.getSnapshot().bootstrapCalibrationBusy).toBe(false)
   })
 
   it('falls back to d-obj-0 when a calibration-only objective has no selected calibration item', async () => {
@@ -858,7 +907,7 @@ describe('per-Session draft ownership', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     await draft.refreshCalibrationStatus()
     await draft.calibrateBootstrap()
-    expect(draft.getSnapshot().bootstrapCalibrationError).toContain('CALIBRATION_EFFORT_UNSUPPORTED')
+    expect(draft.getSnapshot().bootstrapCalibrationError?.code).toBe('CALIBRATION_EFFORT_UNSUPPORTED')
     expect(draft.getSnapshot().bootstrapCalibrationFailureCount).toBe(1)
   })
 

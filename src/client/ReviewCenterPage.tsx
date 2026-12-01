@@ -370,11 +370,10 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                     {bootstrapCalibrationError !== undefined && (
                       <div className="charter-notice charter-notice--warning" role="alert">
                         {t('bootstrap.calibrationFailed')}
-                        {(() => {
-                          const code = /^([A-Z_]+): /u.exec(bootstrapCalibrationError)?.[1]
-                          return code === undefined ? null : <span>{errorLabel(code, t)}</span>
-                        })()}
-                        <ErrorDetails detail={bootstrapCalibrationError} t={t}/>
+                        {bootstrapCalibrationError.code === undefined
+                          ? null
+                          : <span>{errorLabel(bootstrapCalibrationError.code, t)}</span>}
+                        <ErrorDetails detail={bootstrapCalibrationError.message} t={t}/>
                       </div>
                     )}
                     {bootstrapCalibrationSummary !== undefined && (

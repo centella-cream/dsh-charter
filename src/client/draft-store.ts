@@ -132,6 +132,11 @@ export interface BootstrapCalibrationSummary {
   readonly calls?: number
 }
 
+export interface BootstrapCalibrationProblem {
+  readonly code?: string
+  readonly message?: string
+}
+
 export interface CharterDraftState {
   readonly sessionId: SessionId
   /** Session lifecycle fingerprint; a different lifecycle resets the draft. */
@@ -162,7 +167,7 @@ export interface CharterDraftState {
   /** Optional calibration capability/result for the current review draft. */
   readonly bootstrapCalibrationStatus?: CharterCalibrationStatusResult | undefined
   readonly bootstrapCalibrationBusy: boolean
-  readonly bootstrapCalibrationError?: string | undefined
+  readonly bootstrapCalibrationError?: BootstrapCalibrationProblem | undefined
   readonly bootstrapCalibrationRunId?: string | undefined
   /** L1 source handle; calibration must consume the source draft, not its translation. */
   readonly bootstrapSourceDraftHandle?: string | undefined
@@ -347,6 +352,8 @@ function initialState(sessionId: SessionId): CharterDraftState {
  * no longer dies on unmount.
  */
 export class CharterDraft {
+  /** Monotonic token for the current calibration request. */
+  private calibrationCall = 0
   private state: CharterDraftState
   private readonly listeners = new Set<() => void>()
   private bootstrapGeneration = 0
@@ -464,7 +471,7 @@ export class CharterDraft {
     } else if (this.state.bootstrapCalibrationBusy) {
       this.update({
         bootstrapCalibrationBusy: false,
-        bootstrapCalibrationError: 'Calibration was interrupted by a connection change; retry.',
+        bootstrapCalibrationError: { code: 'CALIBRATION_INTERRUPTED' },
       })
     } else if (this.state.maintenanceSaving) {
       this.update({
@@ -1434,6 +1441,7 @@ export class CharterDraft {
     const draftHandle = this.state.bootstrapSourceDraftHandle ?? this.state.bootstrap?.draftHandle
     if (status?.status !== 'available' || source?.calibrateBootstrap === undefined || draftHandle === undefined) return
     if (this.state.bootstrapCalibrationBusy) return
+    const calibrationCall = ++this.calibrationCall
     const generation = this.bootstrapGeneration
     const asyncGeneration = this.asyncGeneration
     const lifecycle = this.state.lifecycle
@@ -1442,10 +1450,11 @@ export class CharterDraft {
       && this.state.lifecycle === lifecycle
       && this.resolveSource() === source
     const interrupted = (): void => {
+      if (this.calibrationCall !== calibrationCall) return
       if (this.bootstrapGeneration !== generation || this.state.lifecycle !== lifecycle) return
       this.update({
         bootstrapCalibrationBusy: false,
-        bootstrapCalibrationError: 'Calibration was interrupted by a connection change; retry.',
+        bootstrapCalibrationError: { code: 'CALIBRATION_INTERRUPTED' },
       })
     }
     this.update({ bootstrapCalibrationBusy: true, bootstrapCalibrationError: undefined, bootstrapCalibrationConflicts: undefined })
@@ -1479,7 +1488,7 @@ export class CharterDraft {
       const code = error instanceof CharterCalibrationCallError ? error.code : undefined
       this.update({
         bootstrapCalibrationBusy: false,
-        bootstrapCalibrationError: code === undefined ? message : `${code}: ${message}`,
+        bootstrapCalibrationError: { ...(code === undefined ? {} : { code }), message },
         bootstrapCalibrationFailureCount: this.state.bootstrapCalibrationFailureCount + 1,
       })
     }

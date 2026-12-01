@@ -76,7 +76,7 @@ export interface PaneScope {
   readonly bootstrapDraftLang?: import("../host/types.js").CharterDraftLanguage | undefined
   readonly bootstrapCalibrationStatus?: import("../host/types.js").CharterCalibrationStatusResult | undefined
   readonly bootstrapCalibrationBusy: boolean
-  readonly bootstrapCalibrationError?: string | undefined
+  readonly bootstrapCalibrationError?: import("./draft-store.js").BootstrapCalibrationProblem | undefined
   readonly bootstrapCalibrationUsage?: import("../host/types.js").CharterCalibrationResult["usage"] | undefined
   readonly bootstrapCalibrationSummary?: import("./draft-store.js").BootstrapCalibrationSummary | undefined
   readonly bootstrapCalibrationConflicts?: import("../host/types.js").CharterCalibrationResult["conflicts"] | undefined
