@@ -311,7 +311,8 @@ rm -rf .tmp
 - Artifact：`dist/dsh-charter-0.3.5.tgz`，168 files；本地精确 digest 记录在 `.tmp/0.3.5-SHA256SUMS`（根 `SHA256SUMS` 仍是已发布 0.3.4 digest）。
 - exact-artifact package smoke：PASS（空 consumer 安装、root/remote exports、packed core import、client bundle）。
 - packed recovery smoke：PASS（record/export/restore/two-restart/digest/healthy-refusal/fault）。
-- 兼容矩阵：13 个声明 DSH 版本 PASS（`.tmp/compat-13-035-final.json`）。
+- 兼容矩阵：13 个声明 DSH 版本 PASS（`.tmp/compat-13-035-final.json`，source commit `9a86bc6`）。
+- 未声明 `0.2.3-alpha.3` 探测（npm `alpha`，不是 `latest`/`next`）：在 plugin typecheck 前的依赖安装阶段失败——DSH 包要求 `cordis ~4.2.0-alpha.2`，隔离图解析到 `4.1.0`。该版本保持明确不支持；`latest`/`next` 均为已声明 `0.2.2-rc.5`。
 - 隔离 `DSH_HOME` 的全新 Web profile：本地 tarball 精确安装为 `0.3.5`，`dsh --profile web --dump-config` 退出 0（profile 的 DSH runtime peer 由运行时提供）。
 - 未执行：真实 Web/Desktop UI 验收、Gateway 检查；这些仍是审查/发布门禁。
 

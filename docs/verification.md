@@ -362,7 +362,8 @@ rm -rf .tmp
 - Artifact: `dist/dsh-charter-0.3.5.tgz`, 168 files; local exact digest is recorded in `.tmp/0.3.5-SHA256SUMS` (root `SHA256SUMS` remains the published 0.3.4 digest).
 - Exact-artifact package smoke: PASS (empty consumer install, root/remote exports, packed core import, client bundle).
 - Packed recovery smoke: PASS (record/export/restore/two-restart/digest/healthy-refusal/fault paths).
-- Compatibility: thirteen declared DSH versions PASS (`.tmp/compat-13-035-final.json`).
+- Compatibility: thirteen declared DSH versions PASS (`.tmp/compat-13-035-final.json`, source commit `9a86bc6`).
+- Untracked `0.2.3-alpha.3` probe (`npm alpha`, not `latest`/`next`): FAIL at dependency install before plugin typecheck — DSH packages require `cordis ~4.2.0-alpha.2` while the isolated graph resolves `4.1.0`. It remains explicitly unsupported; `latest`/`next` are both declared `0.2.2-rc.5`.
 - Fresh isolated `DSH_HOME` Web profile: exact local tarball installs as `0.3.5` and `dsh --profile web --dump-config` exits 0 (profile-level dependency peers remain supplied by the DSH runtime).
 - Not run: real Web/Desktop UI acceptance and Gateway checks; these remain review/release gates.
 

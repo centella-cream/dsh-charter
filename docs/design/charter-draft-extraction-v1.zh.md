@@ -210,7 +210,7 @@ clientRef 命名空间分派：
 | op | 规则 |
 | --- | --- |
 | `item.add` / `item.propose`，ref=`d-inv-*` / `d-del-*` | ref 必须解析到当前重抽取的对应候选（含折叠组成员 ref）；kind 必须匹配；文本与候选不等 → `contentModified=true`（既有语义）；**ref 指向 `oversized` 或截断候选且文本未经编辑 → `INVALID_ARGUMENT`（message 注明 oversized-unedited）**，编辑后按不等文本规则通过 |
-| `objective.initialize`，携带可选 `clientRef: 'd-obj-0'` | `clientRef` 为 **op schema 的 additive optional 字段**（仅结构化命名空间使用；旧 host 收到含该字段的请求会 strict 拒绝，但新 client 只在 `bootstrapDraft` 成功后才可能构造它——skew 安全）。校验：若抽取存在 objective 候选，`clientRef` 必须匹配该候选；**`op.text` 允许用户改写/缩短**（objective 是用户 review 内容，不受 item `contentModified` 约束；record 没有 objective evidence 槽位）。若抽取没有 objective 候选，也允许用户主动填写目标文本。记录已有 objective → 既有 core `INVALID_TRANSITION` 拒绝（不变） |
+| `objective.initialize`，携带可选 `clientRef: 'd-obj-0'` | `clientRef` 为 **op schema 的 additive optional 字段**（仅结构化命名空间使用；旧 host 收到含该字段的请求会 strict 拒绝，但新 client 只在 `bootstrapDraft` 成功后才可能构造它——skew 安全）。校验：若抽取存在 objective 候选，`clientRef` 必须匹配该候选；**`op.text` 允许用户改写/缩短**（objective 是用户 review 内容，不受 item `contentModified` 约束；record 没有 objective evidence 槽位）。若抽取没有 objective 候选，也允许用户主动填写目标文本。记录已有 objective → 既有 core `INVALID_TRANSITION` 拒绝（不变）。无 objective 候选时，结构化路径只接受省略 ref 或客户端固定回退 `d-obj-0`；其他 ref 为防御性拒绝。 |
 | `objective.propose` / `objective.redirect` | 维持拒绝（与现状一致；objective 提案属消息提案流程） |
 
 **objective 的 `clientRef` 缺省行为**：不带 `clientRef` 的 `objective.initialize` 表示用户改写/主动填写的目标文本；Host 不要求与抽取文本逐字相等。若草案存在 objective 候选且有 `clientRef`，该 ref 仍必须解析到候选，避免串用其他草案。
