@@ -291,8 +291,7 @@ Remote 方法与 additive optional op 字段；禁止 record schema、prompt、�
 - `bootstrapDraft` 与 `bootstrap`：同一摘要同一 draftHandle；两命名空间 apply 校验互不串扰；
 - ref 解析：`d-inv-<g>.<m>` 成员、伪造 ref、跨 Session ref、过期 handle、**混用命名空间拒绝**；
 - oversized 未编辑 apply 拒绝；编辑后 `contentModified=true` 通过；
-- `objective.initialize`：带 `clientRef` 逐字校验、不带 `clientRef` 走 legacy 规则、记录已有
-  objective 时 `INVALID_TRANSITION`、`objective.propose/redirect` 拒绝不变；
+- `objective.initialize`：带 `clientRef` 时若草案有 objective 候选则必须匹配；文本允许用户改写/缩短；不带 `clientRef` 表示用户主动填写；记录已有 objective 时 `INVALID_TRANSITION`、`objective.propose/redirect` 拒绝不变；
 - method 缺失回退路径（模拟旧 Host）；旧 clientRef 语法回归不变。
 
 ### L3 浏览器 / UI

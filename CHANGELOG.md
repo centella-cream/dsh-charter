@@ -5,6 +5,18 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
+## 0.3.5 — local candidate (not published)
+
+- Fix structured draft apply: the Host publishes `items`; the client now reads the same field instead of the
+  non-existent `draftItems`, so edited candidates keep their `d-*` refs.
+- Serialize calibration and language normalization: a late translation cannot overwrite a completed calibration
+  run, and fresh drafts clear stale run ids, source handles and objective refs.
+- Accept user-edited objectives in legacy, structured and calibrated bootstrap apply; a supplied candidate ref
+  still binds the objective to the reviewed draft, while its text may be shortened or rewritten.
+- Show the Host `detail` for draft-apply failures and localize calibration error codes.
+- Add regression coverage for objective edits, translated/calibrated draft apply, failed calibration followed by
+  translation, and namespace/ref rejection guards.
+
 ## 0.3.4 — 2026-11-25 (published)
 
 - Opt-in draft calibration: capability status, consent gate, strict one-shot Host `ctx.llm` call,

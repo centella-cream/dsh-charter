@@ -5,8 +5,8 @@ English | [中文](version-roadmap.zh.md)
 > This English file is a non-normative summary. The Chinese roadmap is normative when details differ.
 >
 > **Status:** Active — version and scope authority.
-> **Version scope:** 0.1 history, the published 0.2 line, the published 0.3.0/0.3.1/0.3.2/0.3.3 line, and the published 0.3.4.
-> **Baseline:** 2026-11-24; `0.2.2` and `0.3.0`–`0.3.3` are published (`0.3.3` on 2026-11-24); `0.3.4` published 2026-11-25 is the draft-calibration patch line (authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)); `0.4.0` is the decided full contract-capability upgrade (authority: [charter-execution-v1.zh.md](charter-execution-v1.zh.md)).
+> **Version scope:** 0.1 history, the published 0.2 line, the published 0.3.0/0.3.1/0.3.2/0.3.3 line, published 0.3.4, and local candidate 0.3.5.
+> **Baseline:** 2026-12-01; `0.2.2` and `0.3.0`–`0.3.3` are published (`0.3.3` on 2026-11-24); `0.3.4` published 2026-11-25 is the draft-calibration patch line (authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)); `0.4.0` is the decided full contract-capability upgrade (authority: [charter-execution-v1.zh.md](charter-execution-v1.zh.md)).
 > **Authority:** Chinese [version-roadmap.zh.md](version-roadmap.zh.md) is normative for scope.
 > **Supersedes / Superseded by:** none / none
 
@@ -29,7 +29,8 @@ The release path is:
   → 0.3.1 dependency-graph/a11y convergence, envelope warning, local traffic forensics (client-only, published)
   → 0.3.2 accessibility/evidence convergence (root-text scaling, six-state evidence; published)
   → 0.3.3 structured draft extraction + automatic language following (additive Remote; published)
-  → 0.3.4 contract-draft calibration (semantic aggregation/rewriting, independent language-following fallback, diff review, opt-in; decided)
+  → 0.3.4 contract-draft calibration (semantic aggregation/rewriting, independent language-following fallback, diff review, opt-in; published)
+  → 0.3.5 draft apply seam/state/objective-edit regression (local candidate, unreviewed)
   → 0.4.0 full contract-capability upgrade (readiness/ready queue, stall detection, execution memory + record schema v3,
     relation proposal, history-completion drafts, optional assessor; scope decided, detailed design E0 first)
 ```
@@ -54,11 +55,12 @@ rc.5 fixed the correctness defect inside the promised 0.1 workflow: previously e
 - `0.3.2` was published on 2026-11-16 (accessibility/evidence convergence). `0.3.3` was published on 2026-11-24
   (structured draft extraction + automatic zh/en language following with `languageFollow` opt-out); tags, assets,
   and npm bytes are immutable.
-- `0.3.4` is the current published line (contract-draft calibration patch, decided 2026-11-24): semantic
-  aggregation, readable rewriting, preserved 0.3.3 language-following fallback, original-vs-calibrated diff review; opt-in,
-  zero record-schema/prompt/tool change. Positioning constraint: it improves draft quality and review efficiency
-  only and never claims improved long-horizon task completion. Authority:
-  [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md) (`Historical`, published 0.3.4).
+- `0.3.4` was published on 2026-11-25: contract-draft calibration, semantic aggregation, readable rewriting,
+  preserved 0.3.3 language-following fallback, original-vs-calibrated diff review; opt-in, zero record-schema/prompt/tool
+  change. Authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md) (`Historical`).
+- `0.3.5` is a local candidate (2026-12-01): fixes the structured-draft `items`/`draftItems` seam, serializes
+  calibration and language following, accepts user-edited objectives, and surfaces apply errors. It is not tagged,
+  published, or approved for merge; review and human acceptance are pending.
 - `0.4.0` is the next feature line (full contract-capability upgrade, scope decided 2026-11-24): readiness/ready
   queue, stall detection, execution memory (decision/environment/evidence/progress proposal, record schema v3 +
   downgrade fence), relation proposal, history-completion drafts, conditional LLM assessor. Authority:
@@ -324,6 +326,7 @@ Alpha milestones may change the schema, but every change must ship fixture migra
 | `0.3.1` | Published dependency/a11y/standing-envelope convergence; no record/Remote/prompt change | New schema/domain, Remote/model capability, DSH ABI/wire change |
 | `0.3.3` | Structured draft extraction: additive bootstrapDraft Remote, objective clientRef, folding/oversized/refs; automatic zh/en language follow with `languageFollow` opt-out and source fallback | Record schema/domain, prompt/tool changes, breaking legacy bootstrap/apply, unbounded always-on model call |
 | `0.3.0` | All-section GUI refactor: design system, IA/routing, Change Set contract, Pane/store split, a11y/screenshot evidence | New record schema/domain, new Remote/model capability, compatibility declaration changes, pushing/merging/tagging/publishing or availability claims before human acceptance |
+| `0.3.5` | Draft apply contract/state fix: canonical Host `items`, serialized calibration/translation, editable objective, apply error details; local candidate (unreviewed, unpublished) | Record schema/domain, prompt/tool changes, auto-applied calibration, execution claims, publishing before review/human acceptance |
 | `0.3.4` | Draft-calibration patch line: `calibrateBootstrap`/`calibrationStatus` additive Remotes, additive `applyBootstrap` extension, host adaptive batched calibration (per-batch one-shot, capped concurrency, split retry, local cross-batch merge; opt-in + consentVersion + pre-registered A/B), `evidence.excerpt` provenance with zero record-schema change, preserved 0.3.3 language-following fallback (translation + calibration may both call; documented cost) | Record schema/domain, prompt/tool-surface changes, auto-applied calibration, changed bootstrap/apply behavior, "improves model execution/completeness" claims, publishing before human acceptance |
 | `0.4.0` | Full contract-capability upgrade: readiness/ready queue and stall detection (prompt projection change), execution memory (decision/environment/evidence/progress proposal, record schema v3 + migration + downgrade fence), relation proposal, history-completion drafts, conditional assessor; execution-metric A/B | Implementation before E0 detailed design review, schema v3 without migration fixtures/downgrade fence, direct model writes, enforced execution policy, model-visible changes on by default without pre-registered A/B, releasing before all of E1–E4 pass (complete 0.4.0, no E1-only split), publishing before human acceptance |
 

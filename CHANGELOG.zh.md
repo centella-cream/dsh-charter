@@ -4,6 +4,14 @@
 
 记录 `dsh-charter` 的重要变更。DSH 插件 ABI 仍在演进，项目保持 pre-1.0 版本线。
 
+## 0.3.5 — 本地候选（未发布）
+
+- 修复结构化草案 apply：Host 发布 `items`，客户端改为读取同一字段，不再读取不存在的 `draftItems`，编辑后的候选保留 `d-*` ref。
+- 串行化校准与语言归一：晚到的翻译不再覆盖已完成的校准结果；重新选择草案时清理旧 run id、source handle 与 objective ref。
+- legacy、structured、calibrated 三条 apply 路径都允许用户改写目标文本；若提供候选 ref，仍要求绑定审阅草案，但文本可缩短/改写。
+- 草案 apply 失败时显示 Host `detail`；校准错误码补中英文文案。
+- 增加目标编辑、翻译后/校准后 apply、校准失败后翻译落地、命名空间/ref 拒绝守卫的回归测试。
+
 ## 0.3.4 — 2026-11-25（已发布）
 
 - opt-in 草案校准：capability 状态、consent 门禁、严格单轮 Host `ctx.llm` 调用、语义聚合/可读改写、
