@@ -359,7 +359,7 @@ rm -rf .tmp
 - Branch: `fix/0.3.5-draft-seam`, based on `main` @ `0daceba`; not merged, tagged, pushed, or published.
 - Scope: canonical `items` wire shape, serialized calibration/language-following state, editable objective text on legacy/structured/calibrated apply, apply-error detail, calibration error labels.
 - Source gates: `npm run check` **46 files / 576 tests PASS**, typecheck/build/client-smoke/token coverage included.
-- Artifact: `dist/dsh-charter-0.3.5.tgz`, 168 files; local exact digest is recorded in `.tmp/0.3.5-SHA256SUMS` (root `SHA256SUMS` remains the published 0.3.4 digest).
+- Artifact: `dist/dsh-charter-0.3.5.tgz`, 172 files; local exact digest is recorded in `.tmp/0.3.5-SHA256SUMS` (root `SHA256SUMS` remains the published 0.3.4 digest).
 - Exact-artifact package smoke: PASS (empty consumer install, root/remote exports, packed core import, client bundle).
 - Packed recovery smoke: PASS (record/export/restore/two-restart/digest/healthy-refusal/fault paths).
 - Compatibility: thirteen declared DSH versions PASS (`.tmp/compat-13-035-final.json`, source commit `9a86bc6`).

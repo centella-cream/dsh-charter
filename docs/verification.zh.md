@@ -308,7 +308,7 @@ rm -rf .tmp
 - 分支：`fix/0.3.5-draft-seam`，基于 `main` @ `0daceba`；未合并、未 tag、未推送、未发布。
 - 范围：Host `items` 与 client 读端统一、校准/翻译状态串行化、legacy/structured/calibrated apply 允许目标文本编辑、apply 错误详情、校准错误文案。
 - 源码门禁：`npm run check` **46 文件 / 576 测试 PASS**，含 typecheck/build/client smoke/token coverage。
-- Artifact：`dist/dsh-charter-0.3.5.tgz`，168 files；本地精确 digest 记录在 `.tmp/0.3.5-SHA256SUMS`（根 `SHA256SUMS` 仍是已发布 0.3.4 digest）。
+- Artifact：`dist/dsh-charter-0.3.5.tgz`，172 files；本地精确 digest 记录在 `.tmp/0.3.5-SHA256SUMS`（根 `SHA256SUMS` 仍是已发布 0.3.4 digest）。
 - exact-artifact package smoke：PASS（空 consumer 安装、root/remote exports、packed core import、client bundle）。
 - packed recovery smoke：PASS（record/export/restore/two-restart/digest/healthy-refusal/fault）。
 - 兼容矩阵：13 个声明 DSH 版本 PASS（`.tmp/compat-13-035-final.json`，source commit `9a86bc6`）。
