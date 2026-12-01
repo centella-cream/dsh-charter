@@ -17,7 +17,7 @@ tarball 和抓取内容位于 `.tmp/`，不进入发布包。
 - 上一个已发布版本：`0.3.3`（SHA-256 `707043d3…`）；更早 `0.3.2`（SHA-256 `9dcb82ae34eaaeb6d266bb98f3e1f92f3a0798042ce3dc282abe9173ff79e056`）。
 - 更早发布：`0.3.1`、`0.3.0`、`0.2.2`；已发布 tag 与字节不可变。
 - 当前源码线：`0.3.5` 本地候选，审查中；修复草案 apply/状态/目标编辑，record schema 仍为 2，standing prompt/工具面未变。未发布。
-- 当前源码门禁：`npm run check`（46 文件 / 575 测试）、token 覆盖 41 static + 1 dynamic、
+- 当前源码门禁：`npm run check`（46 文件 / 576 测试）、token 覆盖 41 static + 1 dynamic、
   13 个声明 DSH 版本，以及 `verify:ui-metrics --gate=final`。
 - 兼容矩阵：13 个声明版本通过本地矩阵（`.tmp/compat-13-034-final.json`（source `82d45bc`））；最新 DSH `0.2.2-rc.5` 为主基线。这是本地证据，不是 CI 结论。
 - 发布后在隔离 `DSH_HOME` 做 exact CLI 安装，npm 解析到 `dsh-charter@0.3.2`，client `6ef68d25…` 与已发布
@@ -307,7 +307,7 @@ rm -rf .tmp
 
 - 分支：`fix/0.3.5-draft-seam`，基于 `main` @ `0daceba`；未合并、未 tag、未推送、未发布。
 - 范围：Host `items` 与 client 读端统一、校准/翻译状态串行化、legacy/structured/calibrated apply 允许目标文本编辑、apply 错误详情、校准错误文案。
-- 源码门禁：`npm run check` **46 文件 / 575 测试 PASS**，含 typecheck/build/client smoke/token coverage。
+- 源码门禁：`npm run check` **46 文件 / 576 测试 PASS**，含 typecheck/build/client smoke/token coverage。
 - Artifact：`dist/dsh-charter-0.3.5.tgz`，168 files；本地精确 digest 记录在 `.tmp/0.3.5-SHA256SUMS`（根 `SHA256SUMS` 仍是已发布 0.3.4 digest）。
 - exact-artifact package smoke：PASS（空 consumer 安装、root/remote exports、packed core import、client bundle）。
 - packed recovery smoke：PASS（record/export/restore/two-restart/digest/healthy-refusal/fault）。

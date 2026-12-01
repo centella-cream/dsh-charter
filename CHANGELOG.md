@@ -13,7 +13,8 @@ DSH plugin ABI is still moving.
   run, and fresh drafts clear stale run ids, source handles and objective refs.
 - Accept user-edited objectives in legacy, structured and calibrated bootstrap apply; a supplied candidate ref
   still binds the objective to the reviewed draft, while its text may be shortened or rewritten.
-- Show the Host `detail` for draft-apply failures and localize calibration error codes.
+- Recover calibration state after a source reconnect; a calibration-only draft with a user-written objective falls back to structured routing so Apply is not blocked.
+- Show the Host `detail` for draft-apply failures and localize calibration error codes, including the interrupted-calibration label.
 - Add regression coverage for objective edits, translated/calibrated draft apply, failed calibration followed by
   translation, and namespace/ref rejection guards.
 

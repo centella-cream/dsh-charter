@@ -20,7 +20,7 @@ Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH deve
 - Previous published release: `0.3.3` (SHA-256 `707043d3…`); earlier `0.3.2` (SHA-256 `9dcb82ae34eaaeb6d266bb98f3e1f92f3a0798042ce3dc282abe9173ff79e056`).
 - Previous releases: `0.3.1`, `0.3.0`, `0.2.2`; published tags and bytes are immutable.
 - Current source line: `0.3.5` local candidate under review; it fixes draft apply/state/objective editing and keeps record schema 2 and the standing prompt/tool surface unchanged. Not published.
-- Source gates on the current tree: `npm run check` (46 files / 575 tests), token coverage 41 static + 1 dynamic over 13 declared DSH versions, and `verify:ui-metrics --gate=final`.
+- Source gates on the current tree: `npm run check` (46 files / 576 tests), token coverage 41 static + 1 dynamic over 13 declared DSH versions, and `verify:ui-metrics --gate=final`.
 - Compatibility: thirteen declared DSH versions are local-matrix verified (`.tmp/compat-13-034-final.json`, source `82d45bc`); latest DSH `0.2.2-rc.5` is the primary baseline. This is local evidence, not a CI claim. Fresh 0.2.2-rc.5 Web-profile install and 0.2.1-rc.3/rc.4 Gateway checks pass on the exact candidate.
 - Post-release fresh exact CLI install in an isolated `DSH_HOME` resolved `dsh-charter@0.3.2` from npm and
   loaded client `6ef68d25…`, matching the published artifact.
@@ -358,7 +358,7 @@ rm -rf .tmp
 
 - Branch: `fix/0.3.5-draft-seam`, based on `main` @ `0daceba`; not merged, tagged, pushed, or published.
 - Scope: canonical `items` wire shape, serialized calibration/language-following state, editable objective text on legacy/structured/calibrated apply, apply-error detail, calibration error labels.
-- Source gates: `npm run check` **46 files / 575 tests PASS**, typecheck/build/client-smoke/token coverage included.
+- Source gates: `npm run check` **46 files / 576 tests PASS**, typecheck/build/client-smoke/token coverage included.
 - Artifact: `dist/dsh-charter-0.3.5.tgz`, 168 files; local exact digest is recorded in `.tmp/0.3.5-SHA256SUMS` (root `SHA256SUMS` remains the published 0.3.4 digest).
 - Exact-artifact package smoke: PASS (empty consumer install, root/remote exports, packed core import, client bundle).
 - Packed recovery smoke: PASS (record/export/restore/two-restart/digest/healthy-refusal/fault paths).
