@@ -12,11 +12,11 @@ English | [中文](README.zh.md)
 
 `dsh-charter` is a durable, user-owned session contract for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Goals, hard constraints, deliverables, evidence, and dependency relationships survive compaction and remain visible and editable.
 
-![Charter Pane](docs/assets/charter-pane-0.3.4.png)
+![Charter Pane](docs/assets/charter-pane-0.3.5.png)
 
-![Dependency graph](docs/assets/charter-graph-0.3.4.png)
+![Dependency graph](docs/assets/charter-graph-0.3.5.png)
 
-The Pane keeps the workspace, Review Center, and Diagnostics in one document column. Screenshots crop to the right-hand Pane, follow the current system theme, and use synthetic demo data whose UI and contract text match the README language; the Chinese images reuse the three Chinese deliverables from the `0.3.3` demo session. The 0.3.4 Pane images remain representative of the 0.3.5 local candidate: the 0.3.5 changes are apply/error behavior, not default Pane layout.
+The Pane keeps the workspace, Review Center, and Diagnostics in one document column. The 0.3.5 screenshots crop the right-hand Pane, follow the system light theme, show the `v0.3.5` chip, and use synthetic demo data whose UI and contract text match the README language. The demo also includes two pending proposals; they are synthetic and not a user contract.
 
 ## Status
 

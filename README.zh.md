@@ -12,11 +12,11 @@
 
 `dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的会话契约插件。目标、硬约束、交付物、证据和依赖关系在上下文压缩后仍然保留，并且始终可查看、可编辑。
 
-![会话契约 Pane](docs/assets/charter-pane-0.3.4.zh.png)
+![会话契约 Pane](docs/assets/charter-pane-0.3.5.zh.png)
 
-![依赖关系图](docs/assets/charter-graph-0.3.4.zh.png)
+![依赖关系图](docs/assets/charter-graph-0.3.5.zh.png)
 
-Pane 把工作区、审阅中心和诊断放在同一文档列中。截图只裁剪右侧 Pane、跟随当前系统主题，并使用与 README 语言一致的合成演示数据；中文图复用 `0.3.3` 演示会话的三条中文交付物。0.3.4 的 Pane 图仍代表 0.3.5 本地候选：0.3.5 改动集中在 apply/错误行为，不改变默认 Pane 布局。
+Pane 把工作区、审阅中心和诊断放在同一文档列中。0.3.5 截图只裁剪右侧 Pane、跟随系统浅色主题、显示 `v0.3.5` 版本芯片，并使用与 README 语言一致的合成演示数据；中文图使用三条中文交付物。演示数据还包含两条合成待审提案，不是用户契约。
 
 ## 状态
 

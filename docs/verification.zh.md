@@ -314,6 +314,8 @@ rm -rf .tmp
 - 兼容矩阵：13 个声明 DSH 版本 PASS（`.tmp/compat-13-035-final.json`，source commit `9a86bc6`）。
 - 未声明 `0.2.3-alpha.3` 探测（npm `alpha`，不是 `latest`/`next`）：在 plugin typecheck 前的依赖安装阶段失败——DSH 包要求 `cordis ~4.2.0-alpha.2`，隔离图解析到 `4.1.0`。该版本保持明确不支持；`latest`/`next` 均为已声明 `0.2.2-rc.5`。
 - 隔离 `DSH_HOME` 的全新 Web profile：本地 tarball 精确安装为 `0.3.5`，`dsh --profile web --dump-config` 退出 0（profile 的 DSH runtime peer 由运行时提供）。
+- README 截图：2026-12-01 用精确本地 0.3.5 tarball 在临时 Web Host 重截，1440×1000 CSS / device scale 2、系统浅色主题、合成 `契约演示` 会话（3 条已接受交付物 + 2 条合成待审提案）；版本芯片显示 `v0.3.5`。
+- 未声明 `0.2.3-alpha.3` 在 typecheck 前失败（DSH 依赖图 peer 冲突）；`latest`/`next` 仍为已声明 `0.2.2-rc.5`。
 - 未执行：真实 Web/Desktop UI 验收、Gateway 检查；这些仍是审查/发布门禁。
 
 ## 1.5 0.3.4 草案校准（2026-11-25 已发布）

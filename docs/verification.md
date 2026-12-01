@@ -365,6 +365,8 @@ rm -rf .tmp
 - Compatibility: thirteen declared DSH versions PASS (`.tmp/compat-13-035-final.json`, source commit `9a86bc6`).
 - Untracked `0.2.3-alpha.3` probe (`npm alpha`, not `latest`/`next`): FAIL at dependency install before plugin typecheck — DSH packages require `cordis ~4.2.0-alpha.2` while the isolated graph resolves `4.1.0`. It remains explicitly unsupported; `latest`/`next` are both declared `0.2.2-rc.5`.
 - Fresh isolated `DSH_HOME` Web profile: exact local tarball installs as `0.3.5` and `dsh --profile web --dump-config` exits 0 (profile-level dependency peers remain supplied by the DSH runtime).
+- README screenshots: recaptured 2026-12-01 from the exact local 0.3.5 tarball in a temporary Web host at 1440×1000 CSS / device scale 2, light system theme, synthetic `契约演示` session with three accepted deliverables and two synthetic pending proposals; version chip reads `v0.3.5`.
+- Untracked `0.2.3-alpha.3` probe failed before typecheck (DSH graph peer conflict); `latest`/`next` remain declared `0.2.2-rc.5`.
 - Not run: real Web/Desktop UI acceptance and Gateway checks; these remain review/release gates.
 
 ## 1.5 0.3.4 draft calibration (published 2026-11-25)
