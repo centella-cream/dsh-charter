@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-13%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.3.5 local candidate](https://img.shields.io/badge/status-0.3.5%20local%20candidate-orange)](#状态)
+[![Status: 0.3.5 published](https://img.shields.io/badge/status-0.3.5%20published-brightgreen)](#状态)
 
 [English](README.md) | 中文
 
@@ -20,12 +20,12 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。0.3.5 截图
 
 ## 状态
 
-- **当前已发布：**`0.3.4` — opt-in 草案校准；此前 `0.3.3` 为结构化草案抽取与语言跟随。
-- **当前本地候选：**`0.3.5` — 草案 apply 合同/状态/目标编辑修复；未发布、未 tag、未获合并许可，本地自回归已通过。
-- **已发布版本：**`0.3.4` — opt-in、consent 门禁的草案校准：语义聚合、可读改写、原文/校准稿审阅、`c-*` apply provenance、真实模型校准状态与诊断。**2026-11-25 已发布：**npm `latest`/`next` 与 GitHub Release `v0.3.4`；npm tarball SHA-256 `954efd67…`（7,594,915 B）。v8/v9/v10/v11 已通过真实 10 轮默认参数工程测试和最新真实 summary 审阅；Web profile 校准流程已人工验收；A/B、zh→en、完整 L4 与 Desktop 正式证据对 0.3.4 waived。
-- **上一版本：**`0.3.3` — 结构化草案抽取与自动语言跟随；`0.3.2`、`0.3.1`、`0.3.0` 是更早基线。
+- **当前已发布：**`0.3.5` — 草案 apply 合同、校准状态与目标文本编辑修复；2026-12-01 发布。
+- **2026-12-01 已发布：**npm `latest`/`next` 与 GitHub Release `v0.3.5`；精确 tarball digest 记录在根 `SHA256SUMS`。候选通过源码门禁、13 版本兼容矩阵、受保护的 candidate/promotion 门禁，以及本地 Web/Desktop 人工验收。
+- **上一版本：**`0.3.4` — opt-in、consent 门禁的草案校准：语义聚合、可读改写、原文/校准稿审阅、`c-*` apply provenance、真实模型校准状态与诊断。**2026-11-25 已发布**（SHA-256 `954efd67…`）。
+- **更早版本：**`0.3.3` — 结构化草案抽取与自动语言跟随；`0.3.2`、`0.3.1`、`0.3.0` 是更早基线。
 - **主要 DSH 基线：**`0.2.2-rc.5`；十三个声明版本通过源码矩阵验证。
-- `0.3.4` 已发布；从该版本起 **Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
+- `0.3.5` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
 
 ## 核心能力
 
@@ -39,28 +39,22 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。0.3.5 截图
 
 ## 安装
 
-最新已发布版本是 `0.3.4`：
+最新已发布版本是 `0.3.5`：
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.3.4
+dsh plugin --profile web add dsh-charter@0.3.5
 # 离线/精确 artifact：
-npm pack dsh-charter@0.3.4
-dsh plugin --profile web add ./dsh-charter-0.3.4.tgz
-```
-
-`0.3.4` 是当前已发布版本。安装本地 `0.3.5` 候选时，显式打包并安装本地 tarball：
-
-```bash
-npm pack
-# 本地审查候选，不是 npm 版本：
+npm pack dsh-charter@0.3.5
 dsh plugin --profile web add ./dsh-charter-0.3.5.tgz
 ```
+
+`0.3.5` 是当前已发布版本。
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。
 
 ### 更新与回滚
 
-使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（当前已发布为 `0.3.4`，上一个为 `0.3.3`）；`0.3.2`/`0.3.3`/`0.3.4` 写入的 record 无需迁移仍可读取。
+使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（当前已发布为 `0.3.5`，上一个为 `0.3.4`）；`0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` 写入的 record 无需迁移仍可读取。
 
 ### 要求
 

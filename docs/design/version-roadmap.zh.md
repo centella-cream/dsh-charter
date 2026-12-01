@@ -3,8 +3,8 @@
 [English](version-roadmap.md) | 中文
 
 > **状态：** Active — 版本与范围权威。
-> **版本范围：** 0.1 历史、已发布的 0.2 线、已发布的 0.3.0/0.3.1/0.3.2/0.3.3 线、2026-11-25 已发布的 0.3.4，以及本地候选 0.3.5。
-> **基准：** 2026-12-01；`0.2.2` 与 `0.3.0`–`0.3.3` 已发布（`0.3.3` 于 2026-11-24）；`0.3.4` 于 2026-11-25 发布，是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)）。
+> **版本范围：** 0.1 历史、已发布的 0.2 线，以及已发布的 0.3.0–0.3.5。
+> **基准：** 2026-12-01；`0.2.2` 与 `0.3.0`–`0.3.5` 已发布（`0.3.3` 于 2026-11-24、`0.3.4` 于 2026-11-25、`0.3.5` 于 2026-12-01）；`0.3.4` 是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)）。
 > **权威：** 中文版本为 scope 的 normative。
 > **替代/被替代：** 无 / 无
 
@@ -28,7 +28,7 @@
   → 0.3.2：无障碍/证据收敛（根字号缩放、六状态与媒体证据；已发布）
   → 0.3.3：结构化草案抽取 + 自动语言跟随（additive Remote；已发布）
   → 0.3.4：契约草案校准（语义聚合/可读改写/保留 0.3.3 语言归一独立回退/diff 审阅；opt-in、零 record schema；已发布）
-  → 0.3.5：草案 apply 合同/目标编辑/校准状态回归修复（本地候选，未发布）
+  → 0.3.5：草案 apply 合同/目标编辑/校准状态回归修复（2026-12-01 已发布）
   → 0.4.0：完整契约功能升级（readiness/ready queue、停滞检测、执行记忆 + record schema v3、
     relation proposal、历史补全草案、可选 assessor；范围已决策，详细设计 E0 先行）
 ```
@@ -63,7 +63,7 @@ rc.5 修复了与产品承诺冲突的审阅正确性问题：此前历史草案
 - `0.3.4` 已于 2026-11-25 发布（契约草案校准补丁）：语义聚合、可读性改写、保留 0.3.3 语言归一独立回退、
   原文 diff 审阅；opt-in、零 record schema/prompt/工具面变更；权威：
   [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)（`Historical`）。
-- `0.3.5` 为本地候选（2026-12-01）：修复结构化草案 apply 的 `items`/`draftItems` seam、校准/翻译状态串行化、目标文本可编辑和 apply 错误透出；未 tag、未发布，等待审查和人工验收。
+- `0.3.5` 于 2026-12-01 发布：修复结构化草案 apply 的 `items`/`draftItems` seam、校准/翻译状态串行化、目标文本可编辑和 apply 错误透出；已通过源码门禁、兼容矩阵、candidate/promotion 门禁与本地人工验收。
   定位约束：只修复草案质量与审阅/apply 合同，不声称提升模型长程任务完成率。
 - `0.4.0` 为下一功能线（完整契约功能升级，范围已决策 2026-11-24）：readiness/ready queue、
   停滞检测、执行记忆（decision/environment/evidence/progress proposal，record schema v3 +
@@ -597,6 +597,6 @@ DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/pee
 | `0.3.1` | GUI 收敛补丁：依赖图审计、standing envelope 预警、本地 traffic checker；零 record/Remote/prompt 变化（已发布） | 新 record schema/domain、新 Remote/模型能力、DSH ABI/wire 变更 |
 | `0.3.2` | 无障碍/证据收敛：根字号缩放、六状态与媒体证据、文档对账（已发布） | 新 record schema/domain、新 Remote/模型能力、prompt 变更 |
 | `0.3.3` | 结构化草案抽取：`charter/bootstrapDraft` additive Remote、objective `clientRef`、折叠/oversized/ref；自动 zh/en 语言归一（`languageFollow` 可关，失败回退源语言）（已发布） | record schema/domain、prompt 投影、模型工具面变更、破坏 legacy bootstrap/apply、无开关的无界模型调用 |
-| `0.3.5` | 草案 apply 合同与状态机修复：Host `items` 与 client 读端统一、校准/翻译串行、目标文本可编辑、apply 错误详情；本地候选（未发布） | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、"提升模型执行表现/完整性"宣称、未经审查/人工验收发布 |
+| `0.3.5` | 草案 apply 合同与状态机修复：Host `items` 与 client 读端统一、校准/翻译串行、目标文本可编辑、apply 错误详情；2026-12-01 已发布 | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、"提升模型执行表现/完整性"宣称、未经审查/人工验收发布 |
 | `0.3.4` | 契约草案校准补丁线：`calibrateBootstrap`/`calibrationStatus` additive Remote、`applyBootstrap` additive 扩展、宿主自适应分批校准（每批 one-shot、受限并发、拆批重试、Host 跨批归并；opt-in + consentVersion + A/B 预注册）、`evidence.excerpt` provenance（零 record schema 变更）、保留 0.3.3 语言归一独立回退 | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、既有 bootstrap/apply 行为变化、"提升模型执行表现/完整性"宣称、未经人工验收发布 |
 | `0.4.0` | 完整契约功能升级：readiness/ready queue 与停滞检测（prompt 投影变更）、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence）、relation proposal、历史补全草案、条件式 assessor；执行类 A/B | 未经 E0 详细设计与评审直接实现、无迁移 fixture/downgrade 围栏的 schema v3、模型直接写契约、强制执行策略、未经 A/B 预注册默认开启模型可见变更、E1–E4 未全部达标即发布（完整 0.4.0，不设 E1-only 拆版）、未经人工验收发布 |

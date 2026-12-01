@@ -4,16 +4,17 @@ English | [中文](releasing.zh.md)
 
 > **Status:** Active — current operating record.
 > **Version scope:** current development line.
-> **Baseline:** 2026-11-03
+> **Baseline:** 2026-12-01
 
 This is the current release checklist. It replaces the older per-rc staging notes. Published tags, GitHub
 Releases, and npm versions are immutable: never move a tag, delete a published release, or rebuild bytes after
 tagging.
 
-## Current state (2026-11-25)
+## Current state (2026-12-01)
 
-- **Released:** `0.3.4` — opt-in draft calibration; npm `latest`/`next` and GitHub Release `v0.3.4` published 2026-11-25. Exact npm tarball SHA-256 `954efd67…`; tag `v0.3.4`; Release candidate run `45582847333`; Promotion run `45584815676`.
-- **Previous release:** `0.3.3` — structured draft extraction + non-blocking zh/en language following; published 2026-11-24.
+- **Released:** `0.3.5` — draft apply contract/state/target-edit fixes; published 2026-12-01 via the protected Release candidate and Promotion workflows. Exact tarball digest is in root `SHA256SUMS`.
+- **Previous release:** `0.3.4` — opt-in draft calibration; published 2026-11-25 (SHA-256 `954efd67…`).
+- **Earlier release:** `0.3.3` — structured draft extraction + non-blocking zh/en language following; published 2026-11-24.
 - **Published:** `0.3.2` — npm `latest`/`next`, GitHub Release `v0.3.2`; exact artifact
   `dsh-charter-0.3.2.tgz`, SHA-256 `9dcb82ae34eaaeb6d266bb98f3e1f92f3a0798042ce3dc282abe9173ff79e056`.
 - **Previous release:** `0.3.1` — GitHub Release `v0.3.1`.

@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-13%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.3.5 local candidate](https://img.shields.io/badge/status-0.3.5%20local%20candidate-orange)](#status)
+[![Status: 0.3.5 published](https://img.shields.io/badge/status-0.3.5%20published-brightgreen)](#status)
 
 English | [中文](README.zh.md)
 
@@ -20,12 +20,12 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Status
 
-- **Current published release:** `0.3.4` — opt-in draft calibration; previous `0.3.3` is structured draft extraction and language following.
-- **Current local candidate:** `0.3.5` — draft apply contract/state/objective-editing fixes. It is not published, tagged, or approved for merge; local self-regression passed.
-- **Published release:** `0.3.4` — opt-in, consent-gated draft calibration: semantic aggregation, readable rewriting, original-vs-calibrated review, `c-*` apply provenance, and real-model calibration status/diagnostics. **Published 2026-11-25:** npm `latest`/`next` and GitHub Release `v0.3.4`; exact npm tarball SHA-256 `954efd67…` (7,594,915 B). v8/v9/v10/v11 pass the real default 10-turn engineering run and latest real-summary review; Web profile calibration flow manually accepted; A/B, zh→en, full L4 and Desktop formal evidence waived for 0.3.4.
-- **Previous release:** `0.3.3` — structured draft extraction and automatic language following; `0.3.2`, `0.3.1`, `0.3.0` are earlier baselines.
+- **Current published release:** `0.3.5` — draft apply contract, calibration-state and objective-editing fixes; published 2026-12-01.
+- **Published 2026-12-01:** npm `latest`/`next` and GitHub Release `v0.3.5`; exact tarball digest in root `SHA256SUMS`. The candidate passed source gates, 13-version compatibility, protected candidate/promotion gates, and local Web/Desktop human acceptance.
+- **Previous release:** `0.3.4` — opt-in, consent-gated draft calibration: semantic aggregation, readable rewriting, original-vs-calibrated review, `c-*` apply provenance, and real-model calibration status/diagnostics. **Published 2026-11-25** (SHA-256 `954efd67…`).
+- **Earlier release:** `0.3.3` — structured draft extraction and automatic language following; `0.3.2`, `0.3.1`, `0.3.0` are earlier baselines.
 - **Primary DSH baseline:** `0.2.2-rc.5`; 13 declared DSH versions are source-matrix verified.
-- `0.3.4` is published; from this line the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
+- `0.3.5` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
 
 ## Core capabilities
 
@@ -39,28 +39,22 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Install
 
-The latest published release is `0.3.4`:
+The latest published release is `0.3.5`:
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.3.4
+dsh plugin --profile web add dsh-charter@0.3.5
 # offline / exact artifact:
-npm pack dsh-charter@0.3.4
-dsh plugin --profile web add ./dsh-charter-0.3.4.tgz
-```
-
-`0.3.4` is the current published release. For the local `0.3.5` candidate, pack and install the local tarball explicitly:
-
-```bash
-npm pack
-# local review candidate, not from npm:
+npm pack dsh-charter@0.3.5
 dsh plugin --profile web add ./dsh-charter-0.3.5.tgz
 ```
+
+`0.3.5` is the current published release.
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.
 
 ### Update and rollback
 
-Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.3.4` is current published; `0.3.3` is previous); records written by `0.3.2`/`0.3.3`/`0.3.4` remain readable without migration.
+Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.3.5` is current published; `0.3.4` is previous); records written by `0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` remain readable without migration.
 
 ### Requirements
 

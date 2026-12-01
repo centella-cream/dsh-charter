@@ -35,7 +35,7 @@ This document answers three questions:
 | `0.2.2-rc.5` | Supported (primary development baseline) | typecheck, build, Vitest suite, remote/client smoke, thirteen-version source matrix |
 | `0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.5-rc.3` | Not supported | contract differences too large; see section 4 |
 | `0.1.6-alpha.x` | Not supported | same generation as 0.1.5; not individually verified |
-| `0.2.2-alpha.2` / `0.2.2-alpha.3` | Not supported | strict-peer install fails because these alpha lines require a Cordis 4.0.6 alpha graph; the 0.2.2-rc.1 line pins Cordis 4.1.0. No tests run. |
+| `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | Not supported | strict-peer install fails because these alpha lines require incompatible Cordis alpha graphs (0.2.3-alpha.3 requires `cordis ~4.2.0-alpha.2`); the supported line pins Cordis 4.1.0. No tests run. |
 | `0.3.x` | Not declared | major upgrade requires re-verification |
 
 Upgrade-guide review for `0.2.2-rc.3`/`0.2.2-rc.4` → `0.2.2-rc.5`: the only documented changes are the

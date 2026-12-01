@@ -17,5 +17,10 @@
     "phase": "install",
     "peer": "@deepseek-ai/cordis",
     "reason": "DSH 0.2.3-alpha.2 requires an incompatible Cordis generation; strict-peer install rejects it before tests run."
+  },
+  "0.2.3-alpha.3": {
+    "phase": "install",
+    "peer": "@deepseek-ai/cordis",
+    "reason": "DSH 0.2.3-alpha.3 requires Cordis ~4.2.0-alpha.2; the isolated graph resolves 4.1.0 and strict-peer install rejects it before tests run."
   }
 }

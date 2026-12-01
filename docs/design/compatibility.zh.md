@@ -35,7 +35,7 @@
 | `0.2.2-rc.5` | 支持（主开发基线） | typecheck/build/Vitest/remote/client smoke + 十三版本源码矩阵 |
 | `0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.5-rc.3` | 不支持 | 契约差异过大，见第 4 节 |
 | `0.1.6-alpha.x` | 不支持 | 与 0.1.5 同代，未逐一验证 |
-| `0.2.2-alpha.2` / `0.2.2-alpha.3` | 不支持 | strict-peer 安装失败：这些 alpha 版本要求 Cordis 4.0.6 alpha 图；0.2.2-rc.1 线固定 Cordis 4.1.0，不进入测试 |
+| `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | 不支持 | strict-peer 安装失败：这些 alpha 版本要求不兼容的 Cordis alpha 图（0.2.3-alpha.3 要求 `cordis ~4.2.0-alpha.2`）；支持线固定 Cordis 4.1.0，不进入测试 |
 | `0.3.x` | 未声明 | 大版本升级需要重新核验 |
 
 对 `0.2.2-rc.3`/`0.2.2-rc.4` → `0.2.2-rc.5` 的升级指南已核对：文档化变更只有 DeepSeek 内容拒答错误码与

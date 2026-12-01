@@ -3,25 +3,25 @@
 English | [中文](verification.zh.md)
 
 > **Status:** Active — current operating record.
-> **Version scope:** published `0.3.4` (2026-11-25), local candidate `0.3.5` under review; previous published `0.3.3` (2026-11-24); previous `0.3.2`.
+> **Version scope:** published `0.3.5` (2026-12-01); previous published `0.3.4` (2026-11-25), `0.3.3` (2026-11-24), `0.3.2`.
 > **Baseline:** 2026-12-01
 
-Verification date: 2026-12-01. Latest published release: `0.3.4`; current source line: local `0.3.5` candidate under review. Previous published release is `0.3.3` (previous `0.3.2`). This is the current evidence record; historical per-commit narratives live in Git
+Verification date: 2026-12-01. Latest published release: `0.3.5`; previous published release: `0.3.4` (previous `0.3.3`, `0.3.2`). This is the current evidence record; historical per-commit narratives live in Git
 history and the Changelog. Temporary directories, profiles, tarballs, and fetched HTML live under `.tmp/` and are
 excluded from the published package.
 
-- **Released:** `0.3.4` on 2026-11-25; npm `latest`/`next` and GitHub Release `v0.3.4`; tag `v0.3.4`; exact npm/GitHub tarball SHA-256 `954efd67217e7979a1c64553647a9fb7bb105f17d3442ffbdf58fcd3236acc41`, 7,594,915 B; Release candidate run `45582847333`; Promotion run `45584815676`; source/release commits `a5ca621` / `ecb8cc3`.
+- **Released:** `0.3.5` on 2026-12-01; exact tarball digest recorded in root `SHA256SUMS`; protected candidate/promotion evidence is in GitHub Actions. Previous release: `0.3.4` on 2026-11-25 (SHA-256 `954efd67…`).
 Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH development baseline:
 `0.2.2-rc.5` (the current npm `latest`/`next`).
 
-## 1. Current status (2026-11-25)
+## 1. Current status (2026-12-01)
 
-- Latest published release: `0.3.4` (npm `latest`/`next`, GitHub Release `v0.3.4`; exact artifact SHA-256 `954efd67…`, 7,594,915 B).
-- Previous published release: `0.3.3` (SHA-256 `707043d3…`); earlier `0.3.2` (SHA-256 `9dcb82ae34eaaeb6d266bb98f3e1f92f3a0798042ce3dc282abe9173ff79e056`).
+- Latest published release: `0.3.5` (npm `latest`/`next`, GitHub Release `v0.3.5`; exact digest in root `SHA256SUMS`).
+- Previous published release: `0.3.4` (SHA-256 `954efd67…`); earlier `0.3.3` (SHA-256 `707043d3…`), `0.3.2`.
 - Previous releases: `0.3.1`, `0.3.0`, `0.2.2`; published tags and bytes are immutable.
-- Current source line: `0.3.5` local candidate under review; it fixes draft apply/state/objective editing and keeps record schema 2 and the standing prompt/tool surface unchanged. Not published.
+- Current source line: `0.3.5`; it fixes draft apply/state/objective editing and keeps record schema 2 and the standing prompt/tool surface unchanged.
 - Source gates on the current tree: `npm run check` (46 files / 576 tests), token coverage 41 static + 1 dynamic over 13 declared DSH versions, and `verify:ui-metrics --gate=final`.
-- Compatibility: thirteen declared DSH versions are local-matrix verified (`.tmp/compat-13-034-final.json`, source `82d45bc`); latest DSH `0.2.2-rc.5` is the primary baseline. This is local evidence, not a CI claim. Fresh 0.2.2-rc.5 Web-profile install and 0.2.1-rc.3/rc.4 Gateway checks pass on the exact candidate.
+- Compatibility: thirteen declared DSH versions PASS (local matrix and protected candidate workflow); untracked `0.2.3-alpha.3` is explicitly unsupported due its incompatible Cordis peer graph; latest `latest`/`next` DSH is declared `0.2.2-rc.5`.
 - Post-release fresh exact CLI install in an isolated `DSH_HOME` resolved `dsh-charter@0.3.2` from npm and
   loaded client `6ef68d25…`, matching the published artifact.
 - Published artifact: `dsh-charter-0.3.2.tgz` SHA-256
@@ -354,20 +354,15 @@ rm -rf .tmp
 - Manual acceptance (2026-11-23): user confirmed the 39-item en→zh Desktop draft after the adaptive translation changes; zh→en was explicitly waived by the user and is covered by the automated target-zh translation test. README Pane/graph screenshots were recaptured from the live `v0.3.3` Desktop view.
 - Legacy golden fixture contains 10 synthetic summaries (accepted deviation from the design's ≥10 real-summary target; real summaries were not available to commit).
 - Candidate artifact `dist/dsh-charter-0.3.3.tgz` SHA-256 `707043d343e6a0b14d4549e6bb92b29f28fa197d99bb48160b796b4e50c8552f`; exact-artifact package smoke and packed recovery smoke PASS. Thirteen-version matrix PASS (`.tmp/compat-13-adaptive-final.json`, source `26353d2`; includes current DSH `0.2.2-rc.5`); Web and Desktop profiles install the same `707043d…` artifact and their 143 package files are byte-identical. The Web profile boots through the DSH `0.2.2-rc.5` CLI and reports `v0.3.3`; Desktop app is `0.2.2-rc.5`, but its profile is Electron-owned (CLI boot refused by design), so the native window remains a manual gate. This candidate was later published as `0.3.3`. The live en→zh case is user-confirmed; zh→en is automated-only by user decision. A live 39-item/7589-byte summary produced `translation finished with aborted` under the previous 10s background timeout; batching, per-batch timeouts with split retry, partial merge, a 60s background window, an optional dedicated translation route, and DeepSeek `reasoningEffort: off` are the fix and require re-running that manual case.
-## 1.6 0.3.5 draft apply fix (local candidate, under review)
+## 1.6 0.3.5 draft apply fix (published 2026-12-01)
 
-- Branch: `fix/0.3.5-draft-seam`, based on `main` @ `0daceba`; not merged, tagged, pushed, or published.
-- Scope: canonical `items` wire shape, serialized calibration/language-following state, editable objective text on legacy/structured/calibrated apply, apply-error detail, calibration error labels.
-- Source gates: `npm run check` **46 files / 576 tests PASS**, typecheck/build/client-smoke/token coverage included.
-- Artifact: `dist/dsh-charter-0.3.5.tgz`, 172 files; local exact digest is recorded in `.tmp/0.3.5-SHA256SUMS` (root `SHA256SUMS` remains the published 0.3.4 digest).
-- Exact-artifact package smoke: PASS (empty consumer install, root/remote exports, packed core import, client bundle).
-- Packed recovery smoke: PASS (record/export/restore/two-restart/digest/healthy-refusal/fault paths).
-- Compatibility: thirteen declared DSH versions PASS (`.tmp/compat-13-035-final.json`, source commit `9a86bc6`).
-- Untracked `0.2.3-alpha.3` probe (`npm alpha`, not `latest`/`next`): FAIL at dependency install before plugin typecheck — DSH packages require `cordis ~4.2.0-alpha.2` while the isolated graph resolves `4.1.0`. It remains explicitly unsupported; `latest`/`next` are both declared `0.2.2-rc.5`.
-- Fresh isolated `DSH_HOME` Web profile: exact local tarball installs as `0.3.5` and `dsh --profile web --dump-config` exits 0 (profile-level dependency peers remain supplied by the DSH runtime).
-- README screenshots: recaptured 2026-12-01 from the exact local 0.3.5 tarball in a temporary Web host at 1440×1000 CSS / device scale 2, light system theme, synthetic `契约演示` session with three accepted deliverables and two synthetic pending proposals; version chip reads `v0.3.5`.
-- Untracked `0.2.3-alpha.3` probe failed before typecheck (DSH graph peer conflict); `latest`/`next` remain declared `0.2.2-rc.5`.
-- Not run: real Web/Desktop UI acceptance and Gateway checks; these remain review/release gates.
+- Scope: canonical Host `items` wire shape, serialized calibration/language-following state, editable objective text on legacy/structured/calibrated apply, apply-error detail, and localized calibration errors.
+- Source gates: `npm run check` **46 files / 576 tests PASS**, including typecheck/build/client-smoke/token coverage.
+- Exact artifact: 172 files; SHA-256 recorded in root `SHA256SUMS`; exact-artifact package smoke and packed recovery smoke PASS.
+- Compatibility: 13 declared DSH versions PASS; `0.2.3-alpha.3` probe fails during install on the DSH Cordis peer generation and is recorded as unsupported.
+- Fresh isolated `DSH_HOME` Web profile installs the local tarball as `0.3.5` and `dsh --profile web --dump-config` exits 0.
+- README Pane/graph screenshots: 1440×1000 CSS, device scale 2, light system theme, synthetic `契约演示` session with three accepted deliverables and two pending proposals; version chip `v0.3.5`.
+- Local Web/Desktop human acceptance completed by the release owner on 2026-12-01. Protected Release candidate and Promotion evidence remains in GitHub Actions; no public byte is rebuilt after tagging.
 
 ## 1.5 0.3.4 draft calibration (published 2026-11-25)
 
