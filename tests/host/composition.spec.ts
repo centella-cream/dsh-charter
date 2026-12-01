@@ -2286,6 +2286,13 @@ describe('structured bootstrap draft', () => {
     const draft = await service.bootstrapDraft(session.id, 'en')
     if (!draft.available) throw new Error('draft unavailable')
     const objective = draft.proposal.items.find(item => item.kind === 'objective')!
+    expect(await service.applyBootstrap({
+      sessionId: session.id,
+      mutationId: 'structured-objective-wrong-ref',
+      baseRevision: 0,
+      draftHandle: draft.proposal.draftHandle!,
+      ops: [{ type: 'objective.initialize', clientRef: 'd-obj-999', text: 'Ship the reviewed release.' }],
+    })).toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' })
     const applied = await service.applyBootstrap({
       sessionId: session.id,
       mutationId: 'structured-objective-edited',
@@ -2545,6 +2552,8 @@ describe('automatic draft language follow', () => {
       draftHandle: draft.proposal.draftHandle!,
       calibrationRunId: run.runId,
     }
+    expect(await service.applyBootstrap({ ...base, ops: [{ type: 'objective.initialize', clientRef: 'c-999', text: 'Unknown objective' }] }))
+      .toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' })
     expect(await service.applyBootstrap({ ...base, ops: [{ type: 'objective.initialize', clientRef: 'c-0', text: 'Edited calibrated objective' }] }))
       .toMatchObject({ ok: true })
     expect(service.view(session).objective?.current.text).toBe('Edited calibrated objective')

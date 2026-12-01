@@ -2375,8 +2375,8 @@ export class CharterService extends Service {
         if (op.clientRef !== undefined && candidate === undefined) {
           return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'calibrated objective clientRef is not a reviewed candidate'))
         }
-        // Text is user-editable review content; candidate ref provenance is
-        // still required when a candidate exists.
+        // Text is user-editable review content. If a ref is supplied it must
+        // resolve to a reviewed objective candidate; the text is not compared.
         ops.push(op)
         continue
       }
