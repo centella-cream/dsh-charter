@@ -14,6 +14,7 @@ import {
   CharterDraft,
   attemptMutationId,
   bootstrapReplayPending,
+  classifyBootstrapApplyRefs,
   editReplayPending,
   maintenanceAttempt,
   maintenanceReplayPending,
@@ -94,6 +95,20 @@ function source(handlers: {
     retry: () => undefined,
   } as unknown as CharterSessionSource
 }
+
+describe('bootstrap apply namespaces', () => {
+  it('classifies one namespace and rejects mixed candidate refs', () => {
+    const item = (clientRef: string) => ({
+      type: 'item.add' as const,
+      item: { clientRef, kind: 'invariant' as const, text: 'x', order: 0 },
+    })
+    expect(classifyBootstrapApplyRefs([item('d-inv-0')])).toBe('structured')
+    expect(classifyBootstrapApplyRefs([item('c-0')])).toBe('calibration')
+    expect(classifyBootstrapApplyRefs([item('bootstrap-inv-0')])).toBe('legacy')
+    expect(classifyBootstrapApplyRefs([])).toBe('none')
+    expect(classifyBootstrapApplyRefs([item('c-0'), item('d-inv-0')])).toBe('mixed')
+  })
+})
 
 describe('per-Session draft ownership', () => {
   it('keeps staged work when the view binding unmounts and remounts', () => {

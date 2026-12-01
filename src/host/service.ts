@@ -2268,9 +2268,8 @@ export class CharterService extends Service {
         return unavailableResult('INVALID_ARGUMENT', 'bootstrap apply cannot create objective proposals')
       }
       if (op.type === 'objective.initialize') {
-        // The objective is user-owned review content. A draft may present the
-        // extracted text, but the owner may rewrite it before Apply; only the
-        // optional candidate ref has provenance semantics.
+        // Legacy drafts carry no objective ref; the text is user-owned and
+        // editable before Apply.
         ops.push(op)
         continue
       }

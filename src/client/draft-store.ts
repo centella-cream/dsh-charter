@@ -198,6 +198,28 @@ function clientRef(): string {
   return `draft-${globalThis.crypto.randomUUID()}`
 }
 
+/** Namespace of the candidate refs carried by one bootstrap Apply batch. */
+export type BootstrapApplyNamespace =
+  | 'none'
+  | 'legacy'
+  | 'structured'
+  | 'calibration'
+  | 'mixed'
+
+export function classifyBootstrapApplyRefs(ops: readonly CharterOp[]): BootstrapApplyNamespace {
+  const refs = ops.flatMap(op => {
+    if (op.type === 'item.add' || op.type === 'item.propose') return [op.item.clientRef]
+    if (op.type === 'objective.initialize' && op.clientRef !== undefined) return [op.clientRef]
+    return []
+  })
+  const namespaces = new Set(refs.map(ref => ref.startsWith('c-')
+    ? 'calibration'
+    : ref.startsWith('d-') ? 'structured' : 'legacy'))
+  if (namespaces.size === 0) return 'none'
+  if (namespaces.size > 1) return 'mixed'
+  return namespaces.values().next().value as Exclude<BootstrapApplyNamespace, 'none' | 'mixed'>
+}
+
 function sameOp(left: CharterOp, right: CharterOp): boolean {
   return JSON.stringify(left) === JSON.stringify(right)
 }
@@ -1279,6 +1301,22 @@ export class CharterDraft {
     }
   }
 
+  /** Canonical reset for every field that describes a calibration result. */
+  private clearedCalibrationState(): Partial<CharterDraftState> {
+    return {
+      bootstrapCalibrationStatus: undefined,
+      bootstrapCalibrationBusy: false,
+      bootstrapCalibrationError: undefined,
+      bootstrapCalibrationRunId: undefined,
+      bootstrapSourceDraftHandle: undefined,
+      bootstrapCalibrationUsage: undefined,
+      bootstrapCalibrationSummary: undefined,
+      bootstrapCalibrationConflicts: undefined,
+      bootstrapCalibrationFailureCount: 0,
+      bootstrapObjectiveRef: undefined,
+    }
+  }
+
   /** Materialize the review draft; shared by the initial and localized responses. */
   private acceptBootstrapProposal(proposal: import('../host/types.js').CharterBootstrapProposal, requestedRevision: number, mode: 'fresh' | 'localized'): void {
     const structuredItems = (proposal as CharterBootstrapDraftProposal).items
@@ -1286,16 +1324,7 @@ export class CharterDraft {
     const replacesDraft = mode === 'fresh' || this.state.bootstrap === null
     this.update({
       bootstrapPhase: 'draft',
-      ...(replacesDraft ? {
-        bootstrapCalibrationStatus: undefined,
-        bootstrapCalibrationRunId: undefined,
-        bootstrapCalibrationBusy: false,
-        bootstrapCalibrationUsage: undefined,
-        bootstrapCalibrationSummary: undefined,
-        bootstrapCalibrationConflicts: undefined,
-        bootstrapCalibrationError: undefined,
-        bootstrapCalibrationFailureCount: 0,
-      } : {}),
+      ...(replacesDraft ? this.clearedCalibrationState() : {}),
       ...(replacesDraft
         ? (proposal.draftHandle === undefined
             ? { bootstrapSourceDraftHandle: undefined }
@@ -1555,13 +1584,7 @@ export class CharterDraft {
       bootstrapProblem: null,
       bootstrapLanguage: undefined,
       bootstrapDraftLang: undefined,
-      bootstrapCalibrationRunId: undefined,
-      bootstrapSourceDraftHandle: undefined,
-      bootstrapObjectiveRef: undefined,
-      bootstrapCalibrationBusy: false,
-      bootstrapCalibrationError: undefined,
-      bootstrapCalibrationSummary: undefined,
-      bootstrapCalibrationConflicts: undefined,
+      ...this.clearedCalibrationState(),
       bootstrapNeedsStale: false,
       bootstrapBaseRevision: null,
       bootstrapSaving: false,
@@ -1587,13 +1610,7 @@ export class CharterDraft {
       bootstrapObjective: '',
       bootstrapItems: [],
       bootstrapVisibleCount: 40,
-      bootstrapObjectiveRef: undefined,
-      bootstrapCalibrationRunId: undefined,
-      bootstrapSourceDraftHandle: undefined,
-      bootstrapCalibrationBusy: false,
-      bootstrapCalibrationError: undefined,
-      bootstrapCalibrationSummary: undefined,
-      bootstrapCalibrationConflicts: undefined,
+      ...this.clearedCalibrationState(),
       bootstrapNeedsStale: false,
       bootstrapBaseRevision: null,
       bootstrapSaving: false,
@@ -1686,17 +1703,8 @@ export class CharterDraft {
       bootstrapObjective: '',
       bootstrapItems: [],
       bootstrapVisibleCount: 40,
-      bootstrapObjectiveRef: undefined,
       bootstrapProblem: null,
-      bootstrapCalibrationRunId: undefined,
-      bootstrapSourceDraftHandle: undefined,
-      bootstrapCalibrationBusy: false,
-      bootstrapCalibrationStatus: undefined,
-      bootstrapCalibrationUsage: undefined,
-      bootstrapCalibrationSummary: undefined,
-      bootstrapCalibrationConflicts: undefined,
-      bootstrapCalibrationError: undefined,
-      bootstrapCalibrationFailureCount: 0,
+      ...this.clearedCalibrationState(),
       bootstrapNeedsStale: false,
       bootstrapBaseRevision: null,
       feedback: counts.pending > 0
@@ -1849,20 +1857,14 @@ export class CharterDraft {
     // Keep one coherent namespace per Apply. Fresh/localized acceptance and the
     // calibration guards should make mixed drafts unreachable; this guard keeps
     // a future regression from becoming an opaque Host INVALID_ARGUMENT.
-    const refs = plan.ops.flatMap(op => {
-      if (op.type === 'item.add' || op.type === 'item.propose') return [op.item.clientRef]
-      if (op.type === 'objective.initialize' && op.clientRef !== undefined) return [op.clientRef]
-      return []
-    })
-    const calibrationRefs = refs.filter(ref => ref.startsWith('c-'))
-    const structuredRefs = refs.filter(ref => ref.startsWith('d-'))
-    const usesCalibration = calibrationRefs.length > 0
-    if (usesCalibration && (structuredRefs.length > 0 || calibrationRefs.length !== refs.length)) {
+    const namespace = classifyBootstrapApplyRefs(plan.ops)
+    const usesCalibration = namespace === 'calibration'
+    if (namespace === 'mixed') {
       this.update({
         bootstrapProblem: {
           kind: 'save-failed',
           code: 'INVALID_ARGUMENT',
-          detail: 'draft candidates mix calibration and structured refs; reopen the draft',
+          detail: 'draft candidates mix candidate ref namespaces; reopen the draft',
         },
       })
       return
