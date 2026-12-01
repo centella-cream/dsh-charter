@@ -2221,15 +2221,8 @@ describe('charter bootstrap', () => {
       draftHandle,
       ops: [{ type: 'objective.initialize', text: 'A different objective' }],
     })
-    expect(modifiedObjective).toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' })
-    const exactObjective = await service.applyBootstrap({
-      sessionId: session.id,
-      mutationId: 'bootstrap-objective-exact',
-      baseRevision: 3,
-      draftHandle,
-      ops: [{ type: 'objective.initialize', text: 'Keep the tab last.' }],
-    })
-    expect(exactObjective).toMatchObject({ ok: true })
+    expect(modifiedObjective).toMatchObject({ ok: true })
+    expect(service.view(session).objective?.current.text).toBe('A different objective')
   })
 })
 
@@ -2275,6 +2268,33 @@ describe('structured bootstrap draft', () => {
     })
     expect(applied).toMatchObject({ ok: true })
     expect(service.view(session).items.map(item => item.text)).toContain('验证中文草案。')
+  })
+
+  it('accepts a user-edited structured objective', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-charter-structured-objective-'))
+    roots.push(root)
+    const ctx = await mount(root)
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('structured-objective'), {
+      meta: { cwd: root, createdAt: 1_700_000_002_050 },
+    })
+    await waitForReady(service, session)
+    const append = session as unknown as { append(type: string, data: unknown): unknown }
+    append.append('compaction/summary', {
+      summary: [{ type: 'text', text: '## Primary Request\n- Keep the tab last.\n## Pending Jobs\n- Verify.\n' }],
+    })
+    const draft = await service.bootstrapDraft(session.id, 'en')
+    if (!draft.available) throw new Error('draft unavailable')
+    const objective = draft.proposal.items.find(item => item.kind === 'objective')!
+    const applied = await service.applyBootstrap({
+      sessionId: session.id,
+      mutationId: 'structured-objective-edited',
+      baseRevision: 0,
+      draftHandle: draft.proposal.draftHandle!,
+      ops: [{ type: 'objective.initialize', clientRef: objective.ref, text: 'Ship the reviewed release.' }],
+    })
+    expect(applied).toMatchObject({ ok: true })
+    expect(service.view(session).objective?.current.text).toBe('Ship the reviewed release.')
   })
 
   it('falls back to source language when no model is available', async () => {
@@ -2525,11 +2545,9 @@ describe('automatic draft language follow', () => {
       draftHandle: draft.proposal.draftHandle!,
       calibrationRunId: run.runId,
     }
-    expect(await service.applyBootstrap({ ...base, ops: [{ type: 'objective.initialize', clientRef: 'c-0', text: 'Wrong objective' }] }))
-      .toMatchObject({ ok: false, code: 'INVALID_ARGUMENT' })
-    expect(await service.applyBootstrap({ ...base, mutationId: 'calibration-objective-apply-ok', ops: [{ type: 'objective.initialize', clientRef: 'c-0', text: 'Calibrated objective' }] }))
+    expect(await service.applyBootstrap({ ...base, ops: [{ type: 'objective.initialize', clientRef: 'c-0', text: 'Edited calibrated objective' }] }))
       .toMatchObject({ ok: true })
-    expect(service.view(session).objective?.current.text).toBe('Calibrated objective')
+    expect(service.view(session).objective?.current.text).toBe('Edited calibrated objective')
   })
 
   it('coalesces concurrent calibration calls and serves the result from cache', async () => {

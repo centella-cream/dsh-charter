@@ -39,7 +39,7 @@ Host 通过会话当前模型做一次严格 JSON 批量翻译；模型不可用
 | bootstrap wire | `charterBootstrapProposalSchema` **strict**，候选是裸 `string[]` | [wire.ts:489-499](../../src/remote/wire.ts) |
 | apply 请求 | `charterBootstrapApplyRequestSchema = charterEditRequestSchema.extend({draftHandle}).strict()` | [schemas.ts:254-256](../../src/core/schemas.ts) |
 | apply 校验（条目） | clientRef `bootstrap-(inv\|del)-<index>` 定位候选；`contentModified = text !== candidates[index]`（`withModified`） | [service.ts:1740-1790](../../src/host/service.ts) |
-| apply 校验（objective） | `objective.initialize` 仅当 `op.text === extraction.proposal.objective` **逐字相等**；`objective.propose`/`redirect` 一律拒绝 | service.ts:1745-1756 |
+| apply 校验（objective） | `objective.initialize` 的 `clientRef`（若有）必须匹配抽取候选；**`op.text` 允许用户改写/缩短**；`objective.propose`/`redirect` 一律拒绝 | service.ts 的 bootstrap apply 分支 |
 | edit 内部通道 | `this.edit(request, actor, bootstrapSource?, opts?)` —— actor/source/opts 是**不经 wire 的宿主侧参数**；request 本体经 `normalizeEditRequest` strict 重解析 | service.ts:1797-1808、[normalize.ts:144-156](../../src/core/normalize.ts) |
 | 条目创建 | `itemFromInput` 复制 contentModified/requires/proposedRequires 等，**不复制 evidence** | [commands.ts:39-69](../../src/core/commands.ts) |
 
@@ -210,17 +210,16 @@ clientRef 命名空间分派：
 | op | 规则 |
 | --- | --- |
 | `item.add` / `item.propose`，ref=`d-inv-*` / `d-del-*` | ref 必须解析到当前重抽取的对应候选（含折叠组成员 ref）；kind 必须匹配；文本与候选不等 → `contentModified=true`（既有语义）；**ref 指向 `oversized` 或截断候选且文本未经编辑 → `INVALID_ARGUMENT`（message 注明 oversized-unedited）**，编辑后按不等文本规则通过 |
-| `objective.initialize`，携带可选 `clientRef: 'd-obj-0'` | `clientRef` 为 **op schema 的 additive optional 字段**（仅结构化命名空间使用；旧 host 收到含该字段的请求会 strict 拒绝，但新 client 只在 `bootstrapDraft` 成功后才可能构造它——skew 安全）。校验：结构化抽取存在 objective 候选，且 `op.text` 与其**逐字相等**（维持现行严格度：bootstrap 阶段不接受修改版 objective；用户改写走初始化后的常规编辑/redirect 流程）。记录已有 objective → 既有 core `INVALID_TRANSITION` 拒绝（不变） |
+| `objective.initialize`，携带可选 `clientRef: 'd-obj-0'` | `clientRef` 为 **op schema 的 additive optional 字段**（仅结构化命名空间使用；旧 host 收到含该字段的请求会 strict 拒绝，但新 client 只在 `bootstrapDraft` 成功后才可能构造它——skew 安全）。校验：若抽取存在 objective 候选，`clientRef` 必须匹配该候选；**`op.text` 允许用户改写/缩短**（objective 是用户 review 内容，不受 item `contentModified` 约束；record 没有 objective evidence 槽位）。若抽取没有 objective 候选，也允许用户主动填写目标文本。记录已有 objective → 既有 core `INVALID_TRANSITION` 拒绝（不变） |
 | `objective.propose` / `objective.redirect` | 维持拒绝（与现状一致；objective 提案属消息提案流程） |
 
-**objective 的 `clientRef` 缺省行为**：不带 `clientRef` 的 `objective.initialize` 继续按现行
-legacy 规则校验（= legacy 抽取 objective 逐字相等），保证旧客户端路径不变。
+**objective 的 `clientRef` 缺省行为**：不带 `clientRef` 的 `objective.initialize` 表示用户改写/主动填写的目标文本；Host 不要求与抽取文本逐字相等。若草案存在 objective 候选且有 `clientRef`，该 ref 仍必须解析到候选，避免串用其他草案。
 
 ### 4.5 与 0.3.4 的衔接
 
 0.3.4 在此合同上追加：`c-*` ref 命名空间（校准候选）、`calibrationRunId` 请求字段、
 objective 校准候选经同一 `objective.initialize + clientRef` 路径（基准文本换为缓存中的校准
-objective，逐字相等规则不变）。详见校准方案 §6/§7；本文的命名空间分派与 handle 语义是其
+candidate，但文本仍可由用户改写）。详见校准方案 §6/§7；本文的命名空间分派与 handle 语义是其
 地基，0.3.4 不得另行发明。
 
 ### 4.6 自动语言归一（0.3.3）
@@ -335,13 +334,14 @@ probe、fresh profile、Promotion、SHA256SUMS/C+1）。0.3.3 特有 P0：**lega
 1. `d-*` ref 语法与确定性规则（§4.3）；
 2. legacy/structured 各自 draftHandle 与命名空间分派（§4.2）；
 3. apply 命名空间分派 + 禁止混用 + Host 重抽取校验 + `contentModified` 基准规则（§4.4）；
-4. `objective.initialize` 可选 `clientRef` 字段与逐字相等规则（§4.4）；
+4. `objective.initialize` 可选 `clientRef` 字段；有候选时 ref 必须匹配，文本允许用户改写（§4.4；0.3.5 修正）；
 5. `extractorVersion` 字段（缓存键与 0.3.4 校准输入的一部分）。
 
 ## 附录 B：变更记录
 
 | 日期 | 变更 |
 | --- | --- |
+| 2026-12-01 | **objective 编辑校准**：`objective.initialize` 不再要求与 bootstrap/校准候选逐字相等；ref（若存在）继续绑定候选，文本由用户拥有、可缩短/改写。同步修正 §2 apply 校验、§4.4、附录 A 与校准方案 §6.6。 |
 | 2026-11-23 | 创建提案 v1（Proposed）：从校准方案拆出确定性层。 |
 | 2026-11-23 | **评审修订 v2**：P0-B → §4.4 完整 apply 模型；P1-1 → §4.2 双抽取器模型；P1-3 → 删除 `localeMismatch`；新增 §4.5。 |
 | 2026-11-23 | **实现修订 v3（用户决策）**：0.3.3 加入自动 zh/en 语言归一（§4.6，`ctx.get('llm')` 单轮翻译，模型缺失降级）；状态转 Implemented；新增语言/翻译测试门禁。 |

@@ -2268,9 +2268,9 @@ export class CharterService extends Service {
         return unavailableResult('INVALID_ARGUMENT', 'bootstrap apply cannot create objective proposals')
       }
       if (op.type === 'objective.initialize') {
-        if (legacyExtraction.proposal.objective === null || op.text !== legacyExtraction.proposal.objective) {
-          return unavailableResult('INVALID_ARGUMENT', 'bootstrap objective.initialize must match the reviewed extraction')
-        }
+        // The objective is user-owned review content. A draft may present the
+        // extracted text, but the owner may rewrite it before Apply; only the
+        // optional candidate ref has provenance semantics.
         ops.push(op)
         continue
       }
@@ -2368,10 +2368,15 @@ export class CharterService extends Service {
         return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'calibrated bootstrap cannot propose or redirect an objective'))
       }
       if (op.type === 'objective.initialize') {
-        const candidate = op.clientRef === undefined ? candidates.get('') : candidates.get(op.clientRef)
-        if (op.clientRef === undefined || candidate === undefined || candidate.kind !== 'objective' || op.text !== candidate.text) {
-          return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'calibrated objective.initialize must match the reviewed calibration candidate'))
+        const candidate = op.clientRef === undefined ? undefined : candidates.get(op.clientRef)
+        if (candidate !== undefined && candidate.kind !== 'objective') {
+          return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'calibrated objective reference is invalid'))
         }
+        if (op.clientRef !== undefined && candidate === undefined) {
+          return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'calibrated objective clientRef is not a reviewed candidate'))
+        }
+        // Text is user-editable review content; candidate ref provenance is
+        // still required when a candidate exists.
         ops.push(op)
         continue
       }
@@ -2437,15 +2442,12 @@ export class CharterService extends Service {
       }
       if (op.type === 'objective.initialize') {
         const expected = proposal.items.find(item => item.kind === 'objective')
-        if (expected === undefined) {
-          return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'structured draft has no objective candidate'))
-        }
-        if (op.clientRef !== undefined && op.clientRef !== expected.ref) {
+        if (expected !== undefined && op.clientRef !== undefined && op.clientRef !== expected.ref) {
           return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'structured objective ref does not match the draft'))
         }
-        if (op.text !== expected.text) {
-          return Promise.resolve(unavailableResult('INVALID_ARGUMENT', 'structured objective.initialize must match the reviewed draft'))
-        }
+        // The objective is user-owned review content. Unlike candidates, its
+        // text may be shortened/reworded before Apply; the ref binds it to the
+        // reviewed extraction, not its exact wording.
         ops.push(op)
         continue
       }

@@ -78,7 +78,7 @@ v8/v9 以“批级预算 + 并发 + 部分成功 + run 缓存”控制墙钟与�
 | bootstrap/apply wire schema 全部 `.strict()`；`charterBootstrapApplyRequestSchema = charterEditRequestSchema.extend({draftHandle}).strict()` | [wire.ts:489-511](../../src/remote/wire.ts)、[schemas.ts:254-256](../../src/core/schemas.ts) | 扩展只能走新方法或 additive optional 请求字段；不能改既有响应 DTO |
 | **`edit()` 已有不经 wire 的宿主侧参数通道**：`this.edit(request, actor, bootstrapSource?, opts?)`；request 本体经 `normalizeEditRequest` strict 重解析，ops 内私加字段会被拒绝 | [service.ts:1797-1808](../../src/host/service.ts)、[normalize.ts:144-156](../../src/core/normalize.ts) | 逐条 evidence 附着必须走同一类**宿主内部通道**，不能塞进 op（§6.1） |
 | `itemFromInput` 复制 contentModified/requires/proposedRequires，**不复制 evidence**；record `itemBase.evidence` 字段已存在 | [commands.ts:39-69](../../src/core/commands.ts)、schemas.ts:80 | core 创建路径需要显式扩展 attachment 参数；record 零变更 |
-| `applyBootstrap` 的 `contentModified` 基准 = 抽取候选文本；objective 仅接受与抽取文本**逐字相等**的 `objective.initialize`，`objective.propose/redirect` 拒绝 | service.ts:1740-1790 | 校准候选/校准 objective 的 apply 必须显式定义基准与路径（§6.3/§6.6），否则全部被拒或被误标 |
+| `applyBootstrap` 的 `contentModified` 基准 = 抽取候选文本；0.3.4 的 objective 曾要求与抽取文本**逐字相等**，**0.3.5 起修正为用户可编辑**（ref 绑定候选，文本可改写/缩短）；`objective.propose/redirect` 仍拒绝 | service.ts 的 bootstrap/calibration apply 分支 | 校准候选 item 仍按 contentModified 基准；objective 为无 evidence 槽位的用户 review 文本（§6.6） |
 | Host service 依赖是强注入 `static inject = ['agents','sessions','storageDomain','systemPrompt','tools']` | service.ts:272 | **不得**加 `llm`；`ctx.get('llm')` 运行时可选解析（§5.1） |
 | `charterViewCapabilitiesSchema` strict，仅 `recordMaintenance(+Reason)` | wire.ts:100-103 | 校准能力状态**不能**塞进 capabilities；用独立新方法（§7.2） |
 | 宿主 `@deepseek-ai/dsh-llm`：`ctx.llm`、hand-built one-shot（`system` 槽）、`reasoningEffort`、`maxTokens`、`signal`、`BlockAssembler`、`reasoning` block 分离、`usage.reasoningTokens` | dsh-llm types.d.ts:357-372、:506-536 | L2 全部控制参数有原生 API；凭据由宿主 api-key seam 管理，插件零接触 |
@@ -645,9 +645,9 @@ readonly mergedFrom?: readonly { readonly ref: string; readonly excerpt: string 
   objective 时校准不产出 objective 候选（Host 组装输入前过滤 + §5.6-2 校验双保险）。改目标
   属于 redirect 语义，走常规编辑/消息提案流程，不走 bootstrap；
 - apply：`objective.initialize` 携带 `clientRef: 'c-obj-<id>'`（复用 0.3.3 的 additive optional
-  字段）+ 请求带 `calibrationRunId`；Host 校验：runId 有效、ref 存在于缓存候选、`op.text`
-  与缓存中的校准 objective 文本**逐字相等**（与现行 bootstrap objective 严格度一致；不接受
-  修改版——用户要改写就初始化后走常规编辑）；
+  字段）+ 请求带 `calibrationRunId`；Host 校验：runId 有效、ref（若提供）存在于缓存候选；
+  **`op.text` 允许用户改写/缩短**。objective 是用户 review 内容，记录没有 objective evidence
+  槽位，因此不要求与校准候选逐字相等；用户可在应用前直接编辑目标。
 - 选择集互斥：校准 objective 与 L1 objective（`d-obj-0`）互斥；"用原文"= 换回 `d-obj-0` 的
   initialize；
 - 记录已有 objective 时 core `INVALID_TRANSITION` 兜底不变；
@@ -1006,6 +1006,7 @@ round-trip、peer 图校验、trusted-attachment 防伪造测试、**v8 分批/�
 | 2026-11-24 | **v7（死配置/证据收口）**：从 0.3.4 Config 删除未实现的 `calibration.trigger`/`calibration.cooldownMinutes`，状态对象与诊断 UI 同步移除；修正 docs/README 索引的“单一模型路径”旧表述；§5.7 缓存改为实际 32+32 全局上限；§5.8 明确取消中继未实现；附录 C 补齐 v6/v7；`CALIBRATION_PARAMS_CONFLICT` 已从错误码移除。 |
 | 2026-11-24 | **v8（自适应分批并发校准，用户决策/真实实测驱动）**：真实 Web 10 轮 case 证明 v7 默认 2048 max-tokens 整次失败（Remote `gateway/internal`），调高到 8192 也仅 12/32 候选并 `inputTruncated`；因此改为本地覆盖账本 + 自适应 batch + `mapLimit` 并发 + 单批对半拆批重试 + 跨批本地归并 + partial/失败批隔离；新增 batch/run 缓存、`maxTotalOutputTokens`/`maxConcurrency`/`runTimeoutMs` 等配置；明确不使用 128K 单次输出；披露版本升 2；状态转回 `Proposed`；§5.4–§5.11、§7.1、§8、§10–§13、附录 A/B/C 同步。 |
 | 2026-11-25 | **v10（发布审查修复）**：Remote 业务错误信封与客户端分类、objective/conflicts 收敛与渲染、contractness 硬约束豁免、degraded 跨批 parts 映射、user-guide 配置表与 §5.7/§5.8/§8/§9 文档承诺对齐；`npm run check` 与矩阵/候选复验后重跑。 |
+| 2026-12-01 | **objective 编辑校准**：用户可在 apply 前改写/缩短目标；`clientRef`（若提供）仍须绑定已审阅候选，校准/结构化/legacy 三条 apply 路径一致；同步修正 §6.6 与本表旧基准说明。 |
 
 ## 附录 D：v8 planner / runner / reduce 伪代码
 

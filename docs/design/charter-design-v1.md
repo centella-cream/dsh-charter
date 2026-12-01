@@ -513,7 +513,7 @@ is rejected as a whole.
 - The UI shows a context-budget meter and per-field byte counters; an over-limit field is highlighted and Apply is disabled until the user shortens or deselects it.
 - Manual edits are validated by the Host; an over-limit batch returns `QUOTA_EXCEEDED` and leaves the record unchanged.
 - History-draft items are split at sentence, clause, and finally code-point boundaries into multiple candidates, so text is preserved rather than cut with an ellipsis. Candidates that still exceed an item limit remain visible and marked; the user must shorten them before Apply.
-- The objective is kept whole. If it exceeds the objective budget, the draft shows the full text and an over-limit message; Apply is disabled until the user edits it. This is a deliberate user decision point, not a silent cut.
+- The objective is kept whole. If it exceeds the objective budget, the draft shows the full text and an over-limit message; Apply is disabled until the user edits it. This is a deliberate user decision point, not a silent cut. The bootstrap/apply path accepts the user-edited objective (a matching candidate ref, when present, still binds provenance; the objective text is not required to match the extracted text).
 - If a history draft does not fit the total context budget, the candidates that fit become active; every other
   candidate is imported as a **pending proposal** in the same atomic edit. Nothing is automatically dropped,
   reordered, or summarized away, and Apply is not blocked by an arbitrary per-kind count cap.
