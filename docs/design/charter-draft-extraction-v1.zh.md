@@ -2,7 +2,7 @@
 
 > **状态：** `Active` —— 已随 `0.3.3` 于 2026-11-24 发布；本文是契约草案抽取与语言归一行为的
 > 当前权威。0.3.4 校准层见 [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)。
-> **版本范围：** `0.3.3`（已发布）。确定性抽取 + **自动宿主模型语言归一**：
+> **版本范围：** `0.3.3`（已发布）；`0.3.5` 修正 objective 文本可编辑与 `items`/`draftItems` seam。确定性抽取 + **自动宿主模型语言归一**：
 > 无 record schema 变更、无 prompt 投影变更、无模型工具面变更；wire 面新增
 > `charter/bootstrapDraft` + 一个 additive objective op 字段。
 > **修订：** v3（2026-11-23）——并入评审 P0-A/0-B/P1-1/P1-3，并将“按界面语言生成 zh/en 草案”
