@@ -55,6 +55,20 @@ describe('bootstrap plan', () => {
     expect(utf8Bytes(previewPrompt(view, plan.ops))).toBeLessThanOrEqual(view.limits.maxPromptBytes)
   })
 
+  it('keeps an explicitly omitted objective ref unreferenced when calibration has no objective candidate', () => {
+    const items = [{
+      id: 'c-0',
+      clientRef: 'c-0',
+      kind: 'invariant' as const,
+      text: 'Calibrated constraint',
+      selected: true,
+    }]
+    const plan = buildBootstrapPlan(emptyView(8_192), 'User-written objective', items, true, undefined)
+    expect(plan.ops[0]).toMatchObject({ type: 'objective.initialize', text: 'User-written objective' })
+    expect(plan.ops[0]).not.toHaveProperty('clientRef')
+    expect(plan.ops).toContainEqual(expect.objectContaining({ type: 'item.add', item: expect.objectContaining({ clientRef: 'c-0' }) }))
+  })
+
   it('does not use context budget for unselected candidates', () => {
     const items = candidates(4).map((item, index) => ({ ...item, selected: index < 2 }))
     const plan = buildBootstrapPlan(emptyView(8_192), '', items)

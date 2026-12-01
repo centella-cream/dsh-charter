@@ -79,7 +79,7 @@ export function buildBootstrapPlan(
   objective: string,
   items: readonly BootstrapDraftItem[],
   structuredDraft = false,
-  objectiveClientRef: string | undefined = 'd-obj-0',
+  objectiveClientRef?: string,
 ): BootstrapPlan {
   // Normalize with the same function the Host uses for admission, so the
   // incremental byte accounting below matches `previewPrompt` exactly even for

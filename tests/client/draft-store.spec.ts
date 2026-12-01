@@ -410,6 +410,103 @@ describe('per-Session draft ownership', () => {
     expect(applies[0]?.ops).toContainEqual(expect.objectContaining({ type: 'item.add', item: expect.objectContaining({ clientRef: 'c-1', text: '编辑后的校准约束' }) }))
   })
 
+  it('applies a user-written objective with calibration items when calibration has no objective candidate', async () => {
+    const applies: import('../../src/core/schemas.js').CharterBootstrapApplyRequest[] = []
+    const fake = source({
+      edit: async () => ({ ok: false, code: 'UNAVAILABLE', message: 'unused' }),
+      bootstrap: async () => ({
+        available: true,
+        proposal: {
+          draftHandle: 'draft-source',
+          objective: null,
+          invariants: ['Source constraint'],
+          deliverables: [],
+          source: { summarySeq: 1, at: 1 },
+          extractorVersion: 2,
+          draftLang: 'en',
+          language: { requested: null, status: 'source' },
+          items: [{ ref: 'd-inv-0', kind: 'invariant', text: 'Source constraint', lang: 'en', oversized: false }],
+        },
+      }),
+      calibrationStatus: async () => ({ status: 'available', consent: { required: 2, acknowledged: 2 } }),
+      calibrateBootstrap: async () => ({
+        runId: 'run-no-objective',
+        pending: false,
+        cached: false,
+        joined: false,
+        promptVersion: 1,
+        resolved: { provider: 'p', model: 'm' },
+        candidates: [{ ref: 'c-0', kind: 'invariant', text: 'Calibrated constraint', uncertain: false }],
+        truncated: false,
+        inputTruncated: false,
+      }),
+      applyBootstrap: async request => {
+        applies.push(request)
+        return { ok: true, replayed: false, committedRevision: 1, ids: {}, view: view(1) }
+      },
+    })
+    const draft = new CharterDraft(sessionId, () => fake)
+    draft.bindLifecycle('life-no-calibration-objective')
+    draft.ensureBootstrap(view(0), true)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await draft.refreshCalibrationStatus()
+    await draft.calibrateBootstrap()
+    expect(draft.getSnapshot().bootstrapCalibrationRunId).toBe('run-no-objective')
+    expect(draft.getSnapshot().bootstrapObjective).toBe('')
+    draft.setBootstrapObjective('User-written objective')
+    draft.updateBootstrapItem('c-0', { selected: true })
+    await draft.applyBootstrap(view(0))
+    expect(applies[0]).toMatchObject({ draftHandle: 'draft-source', calibrationRunId: 'run-no-objective' })
+    expect(applies[0]?.ops[0]).toMatchObject({ type: 'objective.initialize', text: 'User-written objective' })
+    expect(applies[0]?.ops[0]).not.toHaveProperty('clientRef')
+    expect(applies[0]?.ops).toContainEqual(expect.objectContaining({ type: 'item.add', item: expect.objectContaining({ clientRef: 'c-0' }) }))
+  })
+
+  it('lets translation settle after a failed calibration instead of leaving pending', async () => {
+    let releaseLocalization: (() => void) | undefined
+    const localizationGate = new Promise<void>(resolve => { releaseLocalization = resolve })
+    const sourceProposal = {
+      draftHandle: 'draft-source',
+      objective: null,
+      invariants: ['Source invariant'],
+      deliverables: [],
+      source: { summarySeq: 1, at: 1 },
+      extractorVersion: 2,
+      draftLang: 'en',
+      language: { requested: 'zh', status: 'pending' as const },
+      items: [{ ref: 'd-inv-0', kind: 'invariant' as const, text: 'Source invariant', lang: 'en' as const, oversized: false }],
+    }
+    const localizedProposal = {
+      ...sourceProposal,
+      draftHandle: 'draft-localized',
+      invariants: ['已翻译约束'],
+      language: { requested: 'zh', status: 'translated' as const },
+      items: [{ ref: 'd-inv-0', kind: 'invariant' as const, text: '已翻译约束', lang: 'zh' as const, oversized: false }],
+    }
+    const fake = source({
+      edit: async () => ({ ok: false, code: 'UNAVAILABLE', message: 'unused' }),
+      bootstrap: async () => ({ available: true, proposal: sourceProposal as unknown as import('../../src/host/types.js').CharterBootstrapDraftProposal }),
+      localizeBootstrap: async () => {
+        await localizationGate
+        return { available: true, proposal: localizedProposal as unknown as import('../../src/host/types.js').CharterBootstrapDraftProposal }
+      },
+      calibrationStatus: async () => ({ status: 'available', consent: { required: 2, acknowledged: 2 } }),
+      calibrateBootstrap: async () => { throw new Error('calibration failed') },
+    })
+    const draft = new CharterDraft(sessionId, () => fake)
+    draft.bindLifecycle('life-calibration-failed-translation')
+    draft.ensureBootstrap(view(0), true)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await draft.refreshCalibrationStatus()
+    await draft.calibrateBootstrap()
+    expect(draft.getSnapshot().bootstrapCalibrationError).toContain('calibration failed')
+    releaseLocalization?.()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(draft.getSnapshot().bootstrapLanguage?.status).toBe('translated')
+    expect(draft.getSnapshot().bootstrapItems[0]?.text).toBe('已翻译约束')
+  })
+
   it('uses structured refs and language status from bootstrapDraft', async () => {
     const requests: import('../../src/core/schemas.js').CharterBootstrapApplyRequest[] = []
     const fake = source({

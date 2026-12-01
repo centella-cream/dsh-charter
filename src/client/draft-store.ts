@@ -1177,7 +1177,10 @@ export class CharterDraft {
   }
 
   bootstrapPlan(view: CharterView): BootstrapPlan {
-    return buildBootstrapPlan(view, this.state.bootstrapObjective, this.visibleBootstrapItems(), this.state.bootstrap?.extractorVersion === 2, this.state.bootstrapObjectiveRef ?? (this.state.bootstrapCalibrationRunId === undefined ? 'd-obj-0' : undefined))
+    const structured = this.state.bootstrap?.extractorVersion === 2
+    const objectiveClientRef = this.state.bootstrapObjectiveRef
+      ?? (structured && this.state.bootstrapCalibrationRunId === undefined ? 'd-obj-0' : undefined)
+    return buildBootstrapPlan(view, this.state.bootstrapObjective, this.visibleBootstrapItems(), structured, objectiveClientRef)
   }
 
   /** Ask for a draft when the Session is empty and no attempt has been made yet. */
@@ -1268,7 +1271,7 @@ export class CharterDraft {
   }
 
   /** Materialize the review draft; shared by the initial and localized responses. */
-  private acceptBootstrapProposal(proposal: import('../host/types.js').CharterBootstrapProposal, requestedRevision: number, mode: 'fresh' | 'localized' = 'fresh'): void {
+  private acceptBootstrapProposal(proposal: import('../host/types.js').CharterBootstrapProposal, requestedRevision: number, mode: 'fresh' | 'localized'): void {
     const structuredItems = (proposal as CharterBootstrapDraftProposal).items
     const objectiveRef = structuredItems?.find(item => item.kind === 'objective')?.ref
     const replacesDraft = mode === 'fresh' || this.state.bootstrap === null
@@ -1351,7 +1354,7 @@ export class CharterDraft {
     if (this.state.bootstrapPhase !== 'draft' || this.state.bootstrap !== initialProposal) return
     // Calibration owns the draft once the user starts it. A late translation
     // must not re-accept the L1 draft and strand a calibration run id/ref.
-    if (this.state.bootstrapCalibrationBusy || this.state.bootstrapCalibrationRunId !== undefined) return
+    if (this.state.bootstrapCalibrationRunId !== undefined) return
     if (this.state.bootstrapSaving || this.state.bootstrapNeedsStale || this.state.ops.length > 0) return
     const pristine = this.state.bootstrapObjective === (initialProposal.objective ?? '')
       && !this.state.bootstrapItems.some(item => item.selected)
@@ -1392,6 +1395,11 @@ export class CharterDraft {
     const draftHandle = this.state.bootstrapSourceDraftHandle ?? this.state.bootstrap?.draftHandle
     if (status?.status !== 'available' || source?.calibrateBootstrap === undefined || draftHandle === undefined) return
     if (this.state.bootstrapCalibrationBusy) return
+    const generation = this.bootstrapGeneration
+    const lifecycle = this.state.lifecycle
+    const current = (): boolean => this.bootstrapGeneration === generation
+      && this.state.lifecycle === lifecycle
+      && this.resolveSource() === source
     this.update({ bootstrapCalibrationBusy: true, bootstrapCalibrationError: undefined, bootstrapCalibrationConflicts: undefined })
     try {
       // Two-phase: return quickly with a run id, then join the same Host job.
@@ -1409,8 +1417,10 @@ export class CharterDraft {
           })
         : pending
       if (result === undefined) throw new Error('calibration request failed')
+      if (!current()) return
       this.applyCalibrationResult(result)
     } catch (error) {
+      if (!current()) return
       const message = error instanceof Error ? error.message : String(error)
       const code = error instanceof CharterCalibrationCallError ? error.code : undefined
       this.update({
@@ -1653,6 +1663,12 @@ export class CharterDraft {
       bootstrapCalibrationRunId: undefined,
       bootstrapSourceDraftHandle: undefined,
       bootstrapCalibrationBusy: false,
+      bootstrapCalibrationStatus: undefined,
+      bootstrapCalibrationUsage: undefined,
+      bootstrapCalibrationSummary: undefined,
+      bootstrapCalibrationConflicts: undefined,
+      bootstrapCalibrationError: undefined,
+      bootstrapCalibrationFailureCount: 0,
       bootstrapNeedsStale: false,
       bootstrapBaseRevision: null,
       feedback: counts.pending > 0
@@ -1802,9 +1818,9 @@ export class CharterDraft {
       })
       return
     }
-    // Keep one coherent namespace per Apply. The state machine above makes
-    // mixed drafts unreachable; this guard catches a future regression before
-    // it becomes an opaque Host INVALID_ARGUMENT.
+    // Keep one coherent namespace per Apply. Fresh/localized acceptance and the
+    // calibration guards should make mixed drafts unreachable; this guard keeps
+    // a future regression from becoming an opaque Host INVALID_ARGUMENT.
     const refs = plan.ops.flatMap(op => {
       if (op.type === 'item.add' || op.type === 'item.propose') return [op.item.clientRef]
       if (op.type === 'objective.initialize' && op.clientRef !== undefined) return [op.clientRef]
