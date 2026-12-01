@@ -362,7 +362,7 @@ rm -rf .tmp
 - Artifact: `dist/dsh-charter-0.3.5.tgz`, 168 files; local exact digest is recorded in `.tmp/0.3.5-SHA256SUMS` (root `SHA256SUMS` remains the published 0.3.4 digest).
 - Exact-artifact package smoke: PASS (empty consumer install, root/remote exports, packed core import, client bundle).
 - Packed recovery smoke: PASS (record/export/restore/two-restart/digest/healthy-refusal/fault paths).
-- Compatibility: thirteen declared DSH versions PASS (`.tmp/compat-13-035.json`).
+- Compatibility: thirteen declared DSH versions PASS (`.tmp/compat-13-035-final.json`).
 - Not run: real Web/Desktop UI acceptance, fresh profile DSH install/Gateway checks; these remain review/release gates.
 
 ## 1.5 0.3.4 draft calibration (published 2026-11-25)
