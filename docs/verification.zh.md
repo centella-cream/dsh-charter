@@ -17,7 +17,7 @@ tarball 和抓取内容位于 `.tmp/`，不进入发布包。
 - 上一个已发布版本：`0.3.3`（SHA-256 `707043d3…`）；更早 `0.3.2`（SHA-256 `9dcb82ae34eaaeb6d266bb98f3e1f92f3a0798042ce3dc282abe9173ff79e056`）。
 - 更早发布：`0.3.1`、`0.3.0`、`0.2.2`；已发布 tag 与字节不可变。
 - 当前源码线：`0.3.5` 本地候选，审查中；修复草案 apply/状态/目标编辑，record schema 仍为 2，standing prompt/工具面未变。未发布。
-- 当前源码门禁：`npm run check`（46 文件 / 574 测试）、token 覆盖 41 static + 1 dynamic、
+- 当前源码门禁：`npm run check`（46 文件 / 575 测试）、token 覆盖 41 static + 1 dynamic、
   13 个声明 DSH 版本，以及 `verify:ui-metrics --gate=final`。
 - 兼容矩阵：13 个声明版本通过本地矩阵（`.tmp/compat-13-034-final.json`（source `82d45bc`））；最新 DSH `0.2.2-rc.5` 为主基线。这是本地证据，不是 CI 结论。
 - 发布后在隔离 `DSH_HOME` 做 exact CLI 安装，npm 解析到 `dsh-charter@0.3.2`，client `6ef68d25…` 与已发布
@@ -307,19 +307,20 @@ rm -rf .tmp
 
 - 分支：`fix/0.3.5-draft-seam`，基于 `main` @ `0daceba`；未合并、未 tag、未推送、未发布。
 - 范围：Host `items` 与 client 读端统一、校准/翻译状态串行化、legacy/structured/calibrated apply 允许目标文本编辑、apply 错误详情、校准错误文案。
-- 源码门禁：`npm run check` **46 文件 / 574 测试 PASS**，含 typecheck/build/client smoke/token coverage。
+- 源码门禁：`npm run check` **46 文件 / 575 测试 PASS**，含 typecheck/build/client smoke/token coverage。
 - Artifact：`dist/dsh-charter-0.3.5.tgz`，168 files；本地精确 digest 记录在 `.tmp/0.3.5-SHA256SUMS`（根 `SHA256SUMS` 仍是已发布 0.3.4 digest）。
 - exact-artifact package smoke：PASS（空 consumer 安装、root/remote exports、packed core import、client bundle）。
 - packed recovery smoke：PASS（record/export/restore/two-restart/digest/healthy-refusal/fault）。
 - 兼容矩阵：13 个声明 DSH 版本 PASS（`.tmp/compat-13-035-final.json`）。
-- 未执行：真实 Web/Desktop UI 验收、fresh profile DSH 安装/Gateway 检查；这些仍是审查/发布门禁。
+- 隔离 `DSH_HOME` 的全新 Web profile：本地 tarball 精确安装为 `0.3.5`，`dsh --profile web --dump-config` 退出 0（profile 的 DSH runtime peer 由运行时提供）。
+- 未执行：真实 Web/Desktop UI 验收、Gateway 检查；这些仍是审查/发布门禁。
 
 ## 1.5 0.3.4 草案校准（2026-11-25 已发布）
 
 - 源码门禁：`npm run check` = 46 文件 / 567 测试 PASS；13 个声明 DSH 版本 token 覆盖 PASS；`verify:ui-metrics --gate=final` PASS。
 - 已实现：opt-in 校准配置/consent 门禁、Host `ctx.llm` 单轮严格 JSON 调用、语义聚合/可读改写校验、`c-*` 候选与 `mergedFrom`、Host-only evidence excerpt、`applyBootstrap.calibrationRunId`、两个新 Remote 方法及基础审阅 UI（校准、uncertain/merge/split、原文、用原文、consent 披露、objective 提醒、诊断 usage）。
 - README/README.zh 已精简并更新为当前构建：0.3.4 Pane 截图在 1440×1000 Web profile 视口下裁剪右侧 `.charter-root`，依赖图裁剪图元素并使用更高视口；均跟随系统浅色主题；UI 与契约文本同 README 语言一致（中文复用 `0.3.3` 演示会话的三条中文交付物，因为该 live 会话不能同时从 Web profile 打开）；`package:smoke` 现在校验本地化 `locale/en.json`/`locale/zh.json` metadata 且 description 包含包版本。Web Plugin Manager 在中英文下均渲染了本地化标题/描述和版本说明。
-- v11 源码候选 `dist/dsh-charter-0.3.4.tgz` SHA-256 `e86909fb8ba6fdfe1213a68868d0dc1e631619752ffa6957a81e07c598c8857b`（167 文件）；`npm run check`（46 文件 / 574 测试）、13 版本源码矩阵（`.tmp/compat-13-034-final.json`，source `82d45bc`）、exact-artifact package smoke、packed recovery smoke、fresh DSH 0.2.2-rc.5 Web profile 安装/启动 smoke、DSH 0.2.1-rc.3/rc.4 Gateway acceptance（各 20 项授权检查）PASS。发布负责人验收已记录；A/B、zh→en、完整 L4 与 Desktop 正式证据均对 0.3.4 waived；剩余发布步骤为 candidate/promotion workflow。
+- v11 源码候选 `dist/dsh-charter-0.3.4.tgz` SHA-256 `e86909fb8ba6fdfe1213a68868d0dc1e631619752ffa6957a81e07c598c8857b`（167 文件）；`npm run check`（46 文件 / 567 测试）、13 版本源码矩阵（`.tmp/compat-13-034-final.json`，source `82d45bc`）、exact-artifact package smoke、packed recovery smoke、fresh DSH 0.2.2-rc.5 Web profile 安装/启动 smoke、DSH 0.2.1-rc.3/rc.4 Gateway acceptance（各 20 项授权检查）PASS。发布负责人验收已记录；A/B、zh→en、完整 L4 与 Desktop 正式证据均对 0.3.4 waived；剩余发布步骤为 candidate/promotion workflow。
 - P1-5 覆盖收口（2026-11-24）：另补 failure matrix（malformed/schema/text/tool-call/非 stop/超时）、effort 枚举拒绝与 0.3.2/0.3.3 实际 record fixture；0.3.2/0.3.3 实际产生的 v2 record fixture 在当前 strict schema 下无损解析；新增 capability 四态、缓存/单飞、30 分钟 run TTL、objective c-* 逐字、consent、混用命名空间、missing/expired run、wire evidence、run/handle、翻译回退、mergedFrom 与 oversized split 测试。
 - P2 收口（2026-11-24）：移除未实现的 `calibration.trigger`/`calibration.cooldownMinutes` 配置与诊断 UI；补 non-owner calibration Remote 守卫测试；docs/README 索引改为“保留 0.3.3 翻译回退”并标记 pending release acceptance；英文披露文案改由共享 `CALIBRATION_DISCLOSURE` 常量单一来源。
 - 插件详情本地化验证（2026-11-25）：使用已安装 DSH 0.2.2-rc.5 的 `@deepseek-ai/dsh-plugin-detail` 选择器，修改前 zh-CN 与 en-US 都解析到 `README.md`；fallback README 探测不包含 `README.zh.md`。在 `locale/zh.json` 增加 `meta.detail: "README.zh.md"`、`locale/en.json` 增加 `meta.detail: "README.md"` 后，同一选择器 zh-CN 解析到 `README.zh.md`、en-US 解析到 `README.md`。文件名不变；package smoke 校验两个 detail 路径存在。

@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-13%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.3.4 published](https://img.shields.io/badge/status-0.3.4%20published-brightgreen)](#status)
+[![Status: 0.3.5 local candidate](https://img.shields.io/badge/status-0.3.5%20local%20candidate-orange)](#status)
 
 English | [中文](README.zh.md)
 
@@ -16,11 +16,12 @@ English | [中文](README.zh.md)
 
 ![Dependency graph](docs/assets/charter-graph-0.3.4.png)
 
-The Pane keeps the workspace, Review Center, and Diagnostics in one document column. Screenshots crop to the right-hand Pane, follow the current system theme, and use synthetic demo data whose UI and contract text match the README language; the Chinese images reuse the three Chinese deliverables from the `0.3.3` demo session.
+The Pane keeps the workspace, Review Center, and Diagnostics in one document column. Screenshots crop to the right-hand Pane, follow the current system theme, and use synthetic demo data whose UI and contract text match the README language; the Chinese images reuse the three Chinese deliverables from the `0.3.3` demo session. The 0.3.4 Pane images remain representative of the 0.3.5 local candidate: the 0.3.5 changes are apply/error behavior, not default Pane layout.
 
 ## Status
 
 - **Current published release:** `0.3.4` — opt-in draft calibration; previous `0.3.3` is structured draft extraction and language following.
+- **Current local candidate:** `0.3.5` — draft apply contract/state/objective-editing fixes. It is not published, tagged, or approved for merge; local self-regression passed.
 - **Published release:** `0.3.4` — opt-in, consent-gated draft calibration: semantic aggregation, readable rewriting, original-vs-calibrated review, `c-*` apply provenance, and real-model calibration status/diagnostics. **Published 2026-11-25:** npm `latest`/`next` and GitHub Release `v0.3.4`; exact npm tarball SHA-256 `954efd67…` (7,594,915 B). v8/v9/v10/v11 pass the real default 10-turn engineering run and latest real-summary review; Web profile calibration flow manually accepted; A/B, zh→en, full L4 and Desktop formal evidence waived for 0.3.4.
 - **Previous release:** `0.3.3` — structured draft extraction and automatic language following; `0.3.2`, `0.3.1`, `0.3.0` are earlier baselines.
 - **Primary DSH baseline:** `0.2.2-rc.5`; 13 declared DSH versions are source-matrix verified.
@@ -47,11 +48,12 @@ npm pack dsh-charter@0.3.4
 dsh plugin --profile web add ./dsh-charter-0.3.4.tgz
 ```
 
-`0.3.4` is the current published release:
+`0.3.4` is the current published release. For the local `0.3.5` candidate, pack and install the local tarball explicitly:
 
 ```bash
 npm pack
-dsh plugin --profile web add ./dsh-charter-0.3.4.tgz
+# local review candidate, not from npm:
+dsh plugin --profile web add ./dsh-charter-0.3.5.tgz
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.

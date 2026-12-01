@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-13%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.3.4 published](https://img.shields.io/badge/status-0.3.4%20published-brightgreen)](#状态)
+[![Status: 0.3.5 local candidate](https://img.shields.io/badge/status-0.3.5%20local%20candidate-orange)](#状态)
 
 [English](README.md) | 中文
 
@@ -16,11 +16,12 @@
 
 ![依赖关系图](docs/assets/charter-graph-0.3.4.zh.png)
 
-Pane 把工作区、审阅中心和诊断放在同一文档列中。截图只裁剪右侧 Pane、跟随当前系统主题，并使用与 README 语言一致的合成演示数据；中文图复用 `0.3.3` 演示会话的三条中文交付物。
+Pane 把工作区、审阅中心和诊断放在同一文档列中。截图只裁剪右侧 Pane、跟随当前系统主题，并使用与 README 语言一致的合成演示数据；中文图复用 `0.3.3` 演示会话的三条中文交付物。0.3.4 的 Pane 图仍代表 0.3.5 本地候选：0.3.5 改动集中在 apply/错误行为，不改变默认 Pane 布局。
 
 ## 状态
 
 - **当前已发布：**`0.3.4` — opt-in 草案校准；此前 `0.3.3` 为结构化草案抽取与语言跟随。
+- **当前本地候选：**`0.3.5` — 草案 apply 合同/状态/目标编辑修复；未发布、未 tag、未获合并许可，本地自回归已通过。
 - **已发布版本：**`0.3.4` — opt-in、consent 门禁的草案校准：语义聚合、可读改写、原文/校准稿审阅、`c-*` apply provenance、真实模型校准状态与诊断。**2026-11-25 已发布：**npm `latest`/`next` 与 GitHub Release `v0.3.4`；npm tarball SHA-256 `954efd67…`（7,594,915 B）。v8/v9/v10/v11 已通过真实 10 轮默认参数工程测试和最新真实 summary 审阅；Web profile 校准流程已人工验收；A/B、zh→en、完整 L4 与 Desktop 正式证据对 0.3.4 waived。
 - **上一版本：**`0.3.3` — 结构化草案抽取与自动语言跟随；`0.3.2`、`0.3.1`、`0.3.0` 是更早基线。
 - **主要 DSH 基线：**`0.2.2-rc.5`；十三个声明版本通过源码矩阵验证。
@@ -47,11 +48,12 @@ npm pack dsh-charter@0.3.4
 dsh plugin --profile web add ./dsh-charter-0.3.4.tgz
 ```
 
-`0.3.4` 是当前已发布版本：
+`0.3.4` 是当前已发布版本。安装本地 `0.3.5` 候选时，显式打包并安装本地 tarball：
 
 ```bash
 npm pack
-dsh plugin --profile web add ./dsh-charter-0.3.4.tgz
+# 本地审查候选，不是 npm 版本：
+dsh plugin --profile web add ./dsh-charter-0.3.5.tgz
 ```
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。
