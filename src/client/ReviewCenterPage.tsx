@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { PaneScope } from './pane-scope.js'
 import { ActionButton, ErrorDetails, StatusTag } from './pane-ui.js'
-import { bootstrapProblemText, formatBytes, normalizedBytes, shortText, textIssueMessage } from './pane-format.js'
+import { bootstrapProblemText, errorLabel, formatBytes, normalizedBytes, shortText, textIssueMessage } from './pane-format.js'
 import { inspectUserText } from '../core/normalize.js'
 import { PAGE_ORDER } from './page-order.js'
 
@@ -370,6 +370,10 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                     {bootstrapCalibrationError !== undefined && (
                       <div className="charter-notice charter-notice--warning" role="alert">
                         {t('bootstrap.calibrationFailed')}
+                        {(() => {
+                          const code = /^([A-Z_]+): /u.exec(bootstrapCalibrationError)?.[1]
+                          return code === undefined ? null : <span>{errorLabel(code, t)}</span>
+                        })()}
                         <ErrorDetails detail={bootstrapCalibrationError} t={t}/>
                       </div>
                     )}
