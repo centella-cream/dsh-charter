@@ -556,6 +556,7 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                       </div>)}
                     {bootstrapProblem !== null && bootstrapProblem.kind === 'save-failed' && (<div className="charter-notice charter-notice--warning" role="alert">
                         {bootstrapProblemText(bootstrapProblem, t)}
+                        <ErrorDetails detail={bootstrapProblem.detail} t={t}/>
                       </div>)}
                     <div className="charter-bootstrap__actions">
                       <ActionButton variant="primary" className="charter-actionbar__primary" disabled={bootstrapReplay ? bootstrapSaving : !canApplyBootstrap} ariaDescribedBy={applyHintId} onClick={applyBootstrapDraft} busy={bootstrapSaving}>
