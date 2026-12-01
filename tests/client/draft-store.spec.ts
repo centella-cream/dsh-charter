@@ -513,7 +513,9 @@ describe('per-Session draft ownership', () => {
 
   it('lets translation settle after a failed calibration instead of leaving pending', async () => {
     let releaseLocalization: (() => void) | undefined
+    let rejectCalibration: ((error: Error) => void) | undefined
     const localizationGate = new Promise<void>(resolve => { releaseLocalization = resolve })
+    const calibrationGate = new Promise<never>((_resolve, reject) => { rejectCalibration = reject })
     const sourceProposal = {
       draftHandle: 'draft-source',
       objective: null,
@@ -540,20 +542,24 @@ describe('per-Session draft ownership', () => {
         return { available: true, proposal: localizedProposal as unknown as import('../../src/host/types.js').CharterBootstrapDraftProposal }
       },
       calibrationStatus: async () => ({ status: 'available', consent: { required: 2, acknowledged: 2 } }),
-      calibrateBootstrap: async () => { throw new Error('calibration failed') },
+      calibrateBootstrap: async () => calibrationGate,
     })
     const draft = new CharterDraft(sessionId, () => fake)
     draft.bindLifecycle('life-calibration-failed-translation')
     draft.ensureBootstrap(view(0), true)
     await new Promise(resolve => setTimeout(resolve, 0))
     await draft.refreshCalibrationStatus()
-    await draft.calibrateBootstrap()
-    expect(draft.getSnapshot().bootstrapCalibrationError).toContain('calibration failed')
+    const calibration = draft.calibrateBootstrap()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(draft.getSnapshot().bootstrapCalibrationBusy).toBe(true)
     releaseLocalization?.()
     await new Promise(resolve => setTimeout(resolve, 0))
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(draft.getSnapshot().bootstrapLanguage?.status).toBe('translated')
     expect(draft.getSnapshot().bootstrapItems[0]?.text).toBe('已翻译约束')
+    rejectCalibration?.(new Error('calibration failed'))
+    await calibration
+    expect(draft.getSnapshot().bootstrapCalibrationError).toContain('calibration failed')
   })
 
   it('falls back to d-obj-0 when a calibration-only objective has no selected calibration item', async () => {
