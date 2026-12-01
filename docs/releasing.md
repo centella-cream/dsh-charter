@@ -12,7 +12,7 @@ tagging.
 
 ## Current state (2026-12-01)
 
-- **Released:** `0.3.5` — draft apply contract/state/target-edit fixes; published 2026-12-01 via the protected Release candidate and Promotion workflows. Exact tarball digest is in root `SHA256SUMS`.
+- **Released:** `0.3.5` — draft apply contract/state/target-edit fixes; published 2026-12-01 via protected Release candidate run `46689042788` and Promotion run `46692366346`. Exact tarball SHA-256 `b13f7c68…` (root `SHA256SUMS`); tag `v0.3.5` targets `1046e49`; npm `latest`/`next` and GitHub Release `v0.3.5` are public.
 - **Previous release:** `0.3.4` — opt-in draft calibration; published 2026-11-25 (SHA-256 `954efd67…`).
 - **Earlier release:** `0.3.3` — structured draft extraction + non-blocking zh/en language following; published 2026-11-24.
 - **Published:** `0.3.2` — npm `latest`/`next`, GitHub Release `v0.3.2`; exact artifact

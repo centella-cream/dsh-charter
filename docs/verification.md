@@ -10,13 +10,13 @@ Verification date: 2026-12-01. Latest published release: `0.3.5`; previous publi
 history and the Changelog. Temporary directories, profiles, tarballs, and fetched HTML live under `.tmp/` and are
 excluded from the published package.
 
-- **Released:** `0.3.5` on 2026-12-01; exact tarball digest recorded in root `SHA256SUMS`; protected candidate/promotion evidence is in GitHub Actions. Previous release: `0.3.4` on 2026-11-25 (SHA-256 `954efd67…`).
+- **Released:** `0.3.5` on 2026-12-01; npm `latest`/`next` and GitHub Release `v0.3.5`; tag `v0.3.5` targets `1046e49`; exact tarball SHA-256 `b13f7c68176da311fbab68f566025e9e91087643acfe3302e03271f65141fc9e` (8,250,650 B); Release candidate run `46689042788`; Promotion run `46692366346`; source/release commits `ad7df31` / `1046e49`. Previous release: `0.3.4` on 2026-11-25 (SHA-256 `954efd67…`).
 Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH development baseline:
 `0.2.2-rc.5` (the current npm `latest`/`next`).
 
 ## 1. Current status (2026-12-01)
 
-- Latest published release: `0.3.5` (npm `latest`/`next`, GitHub Release `v0.3.5`; exact digest in root `SHA256SUMS`).
+- Latest published release: `0.3.5` (npm `latest`/`next`, GitHub Release `v0.3.5`; exact SHA-256 `b13f7c68…`).
 - Previous published release: `0.3.4` (SHA-256 `954efd67…`); earlier `0.3.3` (SHA-256 `707043d3…`), `0.3.2`.
 - Previous releases: `0.3.1`, `0.3.0`, `0.2.2`; published tags and bytes are immutable.
 - Current source line: `0.3.5`; it fixes draft apply/state/objective editing and keeps record schema 2 and the standing prompt/tool surface unchanged.
@@ -358,11 +358,11 @@ rm -rf .tmp
 
 - Scope: canonical Host `items` wire shape, serialized calibration/language-following state, editable objective text on legacy/structured/calibrated apply, apply-error detail, and localized calibration errors.
 - Source gates: `npm run check` **46 files / 576 tests PASS**, including typecheck/build/client-smoke/token coverage.
-- Exact artifact: 172 files; SHA-256 recorded in root `SHA256SUMS`; exact-artifact package smoke and packed recovery smoke PASS.
+- Exact artifact: 172 files, SHA-256 `b13f7c68176da311fbab68f566025e9e91087643acfe3302e03271f65141fc9e` (8,250,650 B); exact-artifact package smoke and packed recovery smoke PASS.
 - Compatibility: 13 declared DSH versions PASS; `0.2.3-alpha.3` probe fails during install on the DSH Cordis peer generation and is recorded as unsupported.
 - Fresh isolated `DSH_HOME` Web profile installs the local tarball as `0.3.5` and `dsh --profile web --dump-config` exits 0.
 - README Pane/graph screenshots: 1440×1000 CSS, device scale 2, light system theme, synthetic `契约演示` session with three accepted deliverables and two pending proposals; version chip `v0.3.5`.
-- Local Web/Desktop human acceptance completed by the release owner on 2026-12-01. Protected Release candidate and Promotion evidence remains in GitHub Actions; no public byte is rebuilt after tagging.
+- Local Web/Desktop human acceptance completed by the release owner on 2026-12-01. Candidate run `46689042788` and Promotion run `46692366346` passed; tag `v0.3.5` targets the checksum commit `1046e49`; no public byte is rebuilt after tagging.
 
 ## 1.5 0.3.4 draft calibration (published 2026-11-25)
 

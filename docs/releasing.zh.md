@@ -11,7 +11,7 @@ tag、不删除已发布 Release、不在打 tag 后重建字节。
 
 ## 当前状态（2026-12-01）
 
-- **已发布：** `0.3.5` — 草案 apply 合同/状态/目标编辑修复；2026-12-01 通过受保护的 Release candidate 与 Promotion 工作流发布。精确 tarball digest 记录在根 `SHA256SUMS`。
+- **已发布：** `0.3.5` — 草案 apply 合同/状态/目标编辑修复；2026-12-01 通过受保护的 Release candidate run `46689042788` 与 Promotion run `46692366346` 发布。精确 tarball SHA-256 `b13f7c68…`（根 `SHA256SUMS`）；tag `v0.3.5` 指向 `1046e49`；npm `latest`/`next` 与 GitHub Release `v0.3.5` 已公开。
 - **上一版本：** `0.3.4` — opt-in 草案校准；2026-11-25 发布（SHA-256 `954efd67…`）。
 - **更早版本：** `0.3.3` — 结构化草案抽取 + 非阻塞中英文语言跟随；2026-11-24 发布。
 - **上一版本：** `0.3.1` — GitHub Release `v0.3.1`。

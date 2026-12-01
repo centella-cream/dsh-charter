@@ -13,7 +13,8 @@ tarball 和抓取内容位于 `.tmp/`，不进入发布包。
 
 ## 1. 当前状态（2026-12-01）
 
-- 最新已发布版本：`0.3.5`（npm `latest`/`next`，GitHub Release `v0.3.5`；精确 digest 记录在根 `SHA256SUMS`）。
+- 最新已发布版本：`0.3.5`（npm `latest`/`next`，GitHub Release `v0.3.5`；精确 SHA-256 `b13f7c68…`）。
+- 发布证据：tag `v0.3.5` 指向 checksum commit `1046e49`；candidate run `46689042788`；Promotion run `46692366346`。
 - 上一已发布版本：`0.3.4`（SHA-256 `954efd67…`）；更早 `0.3.3`（SHA-256 `707043d3…`）、`0.3.2`。
 - 更早发布：`0.3.1`、`0.3.0`、`0.2.2`；已发布 tag 与字节不可变。
 - 当前源码线：`0.3.5`；修复草案 apply/状态/目标编辑，record schema 仍为 2，standing prompt/工具面未变。
@@ -307,11 +308,11 @@ rm -rf .tmp
 
 - 范围：Host `items` 与 client 读端统一、校准/翻译状态串行化、legacy/structured/calibrated apply 允许目标文本编辑、apply 错误详情、校准错误文案。
 - 源码门禁：`npm run check` **46 文件 / 576 测试 PASS**，含 typecheck/build/client smoke/token coverage。
-- 精确 artifact：172 files；SHA-256 记录在根 `SHA256SUMS`；exact-artifact package smoke 与 packed recovery smoke PASS。
+- 精确 artifact：172 files，SHA-256 `b13f7c68176da311fbab68f566025e9e91087643acfe3302e03271f65141fc9e`（8,250,650 B）；exact-artifact package smoke 与 packed recovery smoke PASS。
 - 兼容矩阵：13 个声明 DSH 版本 PASS；`0.2.3-alpha.3` 探测在安装阶段因 DSH Cordis peer 冲突失败，记录为明确不支持。
 - 隔离 `DSH_HOME` 的全新 Web profile 精确安装为 `0.3.5`，`dsh --profile web --dump-config` 退出 0。
 - README Pane/依赖图截图：1440×1000 CSS、device scale 2、系统浅色主题、合成 `契约演示` 会话（3 条已接受交付物 + 2 条待审提案）；版本芯片 `v0.3.5`。
-- 本地 Web/Desktop 人工验收已由发布负责人于 2026-12-01 完成；受保护的 Release candidate/Promotion 证据保留在 GitHub Actions，tag 后不重建任何公开字节。
+- 本地 Web/Desktop 人工验收已由发布负责人于 2026-12-01 完成；candidate run `46689042788` 与 Promotion run `46692366346` 均成功；tag `v0.3.5` 指向 checksum commit `1046e49`，tag 后不重建任何公开字节。
 
 ## 1.5 0.3.4 草案校准（2026-11-25 已发布）
 
