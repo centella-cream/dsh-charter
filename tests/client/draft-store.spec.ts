@@ -337,6 +337,79 @@ describe('per-Session draft ownership', () => {
     expect('proposalSource' in requests[0]!).toBe(false)
   })
 
+  it('does not let a late translation replace a calibration result', async () => {
+    let releaseLocalization: (() => void) | undefined
+    const localizationGate = new Promise<void>(resolve => { releaseLocalization = resolve })
+    const applies: import('../../src/core/schemas.js').CharterBootstrapApplyRequest[] = []
+    const sourceProposal = {
+      draftHandle: 'draft-source',
+      objective: 'Source objective',
+      invariants: ['Source invariant'],
+      deliverables: [],
+      source: { summarySeq: 1, at: 1 },
+      extractorVersion: 2,
+      draftLang: 'en',
+      language: { requested: 'zh', status: 'pending' as const },
+      items: [
+        { ref: 'd-obj-0', kind: 'objective' as const, text: 'Source objective', lang: 'en' as const, oversized: false },
+        { ref: 'd-inv-0', kind: 'invariant' as const, text: 'Source invariant', lang: 'en' as const, oversized: false },
+      ],
+    }
+    const localizedProposal = {
+      ...sourceProposal,
+      draftHandle: 'draft-localized',
+      objective: '已翻译目标',
+      language: { requested: 'zh', status: 'translated' as const },
+      items: [
+        { ref: 'd-obj-0', kind: 'objective' as const, text: '已翻译目标', lang: 'zh' as const, oversized: false },
+        { ref: 'd-inv-0', kind: 'invariant' as const, text: '已翻译约束', lang: 'zh' as const, oversized: false },
+      ],
+    }
+    const fake = source({
+      edit: async () => ({ ok: false, code: 'UNAVAILABLE', message: 'unused' }),
+      bootstrap: async () => ({ available: true, proposal: sourceProposal as unknown as import('../../src/host/types.js').CharterBootstrapDraftProposal }),
+      localizeBootstrap: async () => {
+        await localizationGate
+        return { available: true, proposal: localizedProposal as unknown as import('../../src/host/types.js').CharterBootstrapDraftProposal }
+      },
+      calibrationStatus: async () => ({ status: 'available', consent: { required: 2, acknowledged: 2 } }),
+      calibrateBootstrap: async () => ({
+        runId: 'run-race',
+        pending: false,
+        cached: false,
+        joined: false,
+        promptVersion: 1,
+        resolved: { provider: 'p', model: 'm' },
+        candidates: [
+          { ref: 'c-0', kind: 'objective', text: '校准后的目标', uncertain: false },
+          { ref: 'c-1', kind: 'invariant', text: '校准后的约束', uncertain: false },
+        ],
+        truncated: false,
+        inputTruncated: false,
+      }),
+      applyBootstrap: async request => {
+        applies.push(request)
+        return { ok: true, replayed: false, committedRevision: 1, ids: {}, view: view(1) }
+      },
+    })
+    const draft = new CharterDraft(sessionId, () => fake)
+    draft.bindLifecycle('life-calibration-translation')
+    draft.ensureBootstrap(view(0), true)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await draft.refreshCalibrationStatus()
+    await draft.calibrateBootstrap()
+    expect(draft.getSnapshot().bootstrapCalibrationRunId).toBe('run-race')
+    releaseLocalization?.()
+    await new Promise(resolve => setTimeout(resolve, 0))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(draft.getSnapshot().bootstrapCalibrationRunId).toBe('run-race')
+    expect(draft.getSnapshot().bootstrapItems[0]?.clientRef).toBe('c-1')
+    draft.updateBootstrapItem('c-1', { text: '编辑后的校准约束', selected: true })
+    await draft.applyBootstrap(view(0))
+    expect(applies[0]).toMatchObject({ draftHandle: 'draft-source', calibrationRunId: 'run-race' })
+    expect(applies[0]?.ops).toContainEqual(expect.objectContaining({ type: 'item.add', item: expect.objectContaining({ clientRef: 'c-1', text: '编辑后的校准约束' }) }))
+  })
+
   it('uses structured refs and language status from bootstrapDraft', async () => {
     const requests: import('../../src/core/schemas.js').CharterBootstrapApplyRequest[] = []
     const fake = source({
@@ -355,7 +428,7 @@ describe('per-Session draft ownership', () => {
           extractorVersion: 2,
           draftLang: 'en',
           language: { requested: 'en', status: 'translated', provider: 'p', model: 'm' },
-          draftItems: [
+          items: [
             { ref: 'd-obj-0', kind: 'objective', text: 'Normalized objective', lang: 'en', oversized: false },
             { ref: 'd-inv-0', kind: 'invariant', text: 'Normalized invariant', lang: 'en', oversized: true },
           ],
@@ -373,10 +446,11 @@ describe('per-Session draft ownership', () => {
       originalText: 'Normalized invariant',
     })
     expect(draft.getSnapshot().bootstrapLanguage?.status).toBe('translated')
+    draft.setBootstrapObjective('Edited objective')
     draft.updateBootstrapItem('d-inv-0', { selected: true })
     await draft.applyBootstrap(view(0))
     expect(requests[0]?.ops).toMatchObject([
-      { type: 'objective.initialize', clientRef: 'd-obj-0' },
+      { type: 'objective.initialize', clientRef: 'd-obj-0', text: 'Edited objective' },
       { type: 'item.add', item: { clientRef: 'd-inv-0' } },
     ])
   })
@@ -394,10 +468,6 @@ describe('per-Session draft ownership', () => {
           extractorVersion: 2,
           draftLang: 'zh',
           language: { requested: 'en', status: 'pending', provider: 'p', model: 'm' },
-          draftItems: [
-            { ref: 'd-obj-0', kind: 'objective', text: 'Source objective', lang: 'zh', oversized: false },
-            { ref: 'd-inv-0', kind: 'invariant', text: 'Source invariant', lang: 'zh', oversized: false },
-          ],
           items: [
             { ref: 'd-obj-0', kind: 'objective', text: 'Source objective', lang: 'zh', oversized: false },
             { ref: 'd-inv-0', kind: 'invariant', text: 'Source invariant', lang: 'zh', oversized: false },
@@ -414,10 +484,6 @@ describe('per-Session draft ownership', () => {
           extractorVersion: 2,
           draftLang: 'en',
           language: { requested: 'en', status: 'translated', provider: 'p', model: 'm' },
-          draftItems: [
-            { ref: 'd-obj-0', kind: 'objective', text: 'Translated objective', lang: 'en', oversized: false },
-            { ref: 'd-inv-0', kind: 'invariant', text: 'Translated invariant', lang: 'en', oversized: false },
-          ],
           items: [
             { ref: 'd-obj-0', kind: 'objective', text: 'Translated objective', lang: 'en', oversized: false },
             { ref: 'd-inv-0', kind: 'invariant', text: 'Translated invariant', lang: 'en', oversized: false },
@@ -453,7 +519,7 @@ describe('per-Session draft ownership', () => {
           extractorVersion: 2,
           draftLang: 'en',
           language: { requested: 'en', status: 'source' },
-          draftItems: [
+          items: [
             { ref: 'd-obj-0', kind: 'objective', text: 'L1 objective', lang: 'en', oversized: false },
             { ref: 'd-inv-0', kind: 'invariant', text: 'L1 invariant', lang: 'en', oversized: false },
           ],
@@ -506,7 +572,7 @@ describe('per-Session draft ownership', () => {
           extractorVersion: 2,
           draftLang: 'en',
           language: { requested: 'en', status: 'source' },
-          draftItems: [
+          items: [
             { ref: 'd-obj-0', kind: 'objective', text: 'L1 objective', lang: 'en', oversized: false },
             { ref: 'd-inv-0', kind: 'invariant', text: 'L1 invariant', lang: 'en', oversized: false },
           ],
@@ -562,7 +628,7 @@ describe('per-Session draft ownership', () => {
           extractorVersion: 2,
           draftLang: 'en',
           language: { requested: 'en', status: 'source' },
-          draftItems: [{ ref: 'd-inv-0', kind: 'invariant', text: 'L1 invariant', lang: 'en', oversized: false }],
+          items: [{ ref: 'd-inv-0', kind: 'invariant', text: 'L1 invariant', lang: 'en', oversized: false }],
         },
       }),
       calibrationStatus: async () => ({ status: 'available', consent: { required: 2, acknowledged: 2 } }),
@@ -595,7 +661,7 @@ describe('per-Session draft ownership', () => {
           extractorVersion: 2,
           draftLang: 'en',
           language: { requested: 'en', status: 'source' },
-          draftItems: [{ ref: 'd-inv-0', kind: 'invariant', text: 'L1 invariant', lang: 'en', oversized: false }],
+          items: [{ ref: 'd-inv-0', kind: 'invariant', text: 'L1 invariant', lang: 'en', oversized: false }],
         },
       }),
       calibrationStatus: async () => ({ status: 'available', consent: { required: 2, acknowledged: 2 } }),
@@ -643,7 +709,7 @@ describe('per-Session draft ownership', () => {
           extractorVersion: 2,
           draftLang: 'zh',
           language: { requested: 'en', status: 'pending' },
-          draftItems: [{ ref: 'd-inv-0', kind: 'invariant', text: 'Source invariant', lang: 'zh', oversized: false }],
+          items: [{ ref: 'd-inv-0', kind: 'invariant', text: 'Source invariant', lang: 'zh', oversized: false }],
         },
       }),
       localizeBootstrap: async () => {
@@ -659,7 +725,6 @@ describe('per-Session draft ownership', () => {
             extractorVersion: 2,
             draftLang: 'en',
             language: { requested: 'en', status: 'translated' },
-            draftItems: [{ ref: 'd-inv-0', kind: 'invariant', text: 'Translated invariant', lang: 'en', oversized: false }],
             items: [{ ref: 'd-inv-0', kind: 'invariant', text: 'Translated invariant', lang: 'en', oversized: false }],
           },
         }

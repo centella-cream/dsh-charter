@@ -250,7 +250,7 @@ export interface CharterBootstrapProposal {
   readonly deliverables: string[]
   readonly source: CharterBootstrapSource
   /** Structured candidates are present only on the additive `bootstrapDraft` method. */
-  readonly draftItems?: readonly CharterBootstrapDraftItem[]
+  readonly items?: readonly CharterBootstrapDraftItem[]
   readonly draftLang?: CharterDraftLanguage
   readonly language?: CharterBootstrapLanguage
   readonly extractorVersion?: 2

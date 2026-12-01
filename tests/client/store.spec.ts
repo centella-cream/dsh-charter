@@ -994,7 +994,7 @@ describe('structured bootstrap fallback', () => {
         extractorVersion: 2 as const,
         draftLang: 'en' as const,
         language: { requested: null, status: 'source' as const },
-        draftItems: [{ ref: 'd-inv-0', kind: 'invariant' as const, text: 'Keep it', lang: 'en' as const, oversized: false }],
+        items: [{ ref: 'd-inv-0', kind: 'invariant' as const, text: 'Keep it', lang: 'en' as const, oversized: false }],
       },
     }
     const remote = {
@@ -1004,7 +1004,7 @@ describe('structured bootstrap fallback', () => {
     ;(source as unknown as { remote: unknown }).remote = remote
     const result = await source.bootstrap()
     expect(requests).toEqual([{ sessionId: 'structured-fr', awaitTranslation: false }])
-    expect(result).toMatchObject({ available: true, proposal: { draftItems: draftResult.proposal.draftItems } })
+    expect(result).toMatchObject({ available: true, proposal: { items: draftResult.proposal.items } })
     expect(await source.localizeBootstrap()).toMatchObject({ available: true })
     expect(requests).toEqual([{ sessionId: 'structured-fr', awaitTranslation: false }, { sessionId: 'structured-fr', awaitTranslation: true }])
     await source.dispose()

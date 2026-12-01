@@ -1177,7 +1177,7 @@ export class CharterDraft {
   }
 
   bootstrapPlan(view: CharterView): BootstrapPlan {
-    return buildBootstrapPlan(view, this.state.bootstrapObjective, this.visibleBootstrapItems(), this.state.bootstrap?.extractorVersion === 2, this.state.bootstrapObjectiveRef ?? 'd-obj-0')
+    return buildBootstrapPlan(view, this.state.bootstrapObjective, this.visibleBootstrapItems(), this.state.bootstrap?.extractorVersion === 2, this.state.bootstrapObjectiveRef ?? (this.state.bootstrapCalibrationRunId === undefined ? 'd-obj-0' : undefined))
   }
 
   /** Ask for a draft when the Session is empty and no attempt has been made yet. */
@@ -1251,7 +1251,7 @@ export class CharterDraft {
         return
       }
       const proposal = outcome.proposal
-      this.acceptBootstrapProposal(proposal, requestedRevision)
+      this.acceptBootstrapProposal(proposal, requestedRevision, 'fresh')
       // 0.3.3 language following remains the fallback and runs independently of
       // optional calibration; calibration consumes the L1 source handle instead.
       if (proposal.language?.status === 'pending') {
@@ -1268,11 +1268,13 @@ export class CharterDraft {
   }
 
   /** Materialize the review draft; shared by the initial and localized responses. */
-  private acceptBootstrapProposal(proposal: import('../host/types.js').CharterBootstrapProposal, requestedRevision: number): void {
-    const structuredItems = (proposal as CharterBootstrapDraftProposal).draftItems
+  private acceptBootstrapProposal(proposal: import('../host/types.js').CharterBootstrapProposal, requestedRevision: number, mode: 'fresh' | 'localized' = 'fresh'): void {
+    const structuredItems = (proposal as CharterBootstrapDraftProposal).items
+    const objectiveRef = structuredItems?.find(item => item.kind === 'objective')?.ref
+    const replacesDraft = mode === 'fresh' || this.state.bootstrap === null
     this.update({
       bootstrapPhase: 'draft',
-      ...(this.state.bootstrap === null ? {
+      ...(replacesDraft ? {
         bootstrapCalibrationStatus: undefined,
         bootstrapCalibrationRunId: undefined,
         bootstrapCalibrationUsage: undefined,
@@ -1281,9 +1283,13 @@ export class CharterDraft {
         bootstrapCalibrationError: undefined,
         bootstrapCalibrationFailureCount: 0,
       } : {}),
-      ...(this.state.bootstrapSourceDraftHandle === undefined && proposal.draftHandle !== undefined
-        ? { bootstrapSourceDraftHandle: proposal.draftHandle }
-        : {}),
+      ...(replacesDraft
+        ? (proposal.draftHandle === undefined
+            ? { bootstrapSourceDraftHandle: undefined }
+            : { bootstrapSourceDraftHandle: proposal.draftHandle })
+        : (this.state.bootstrapSourceDraftHandle === undefined && proposal.draftHandle !== undefined
+            ? { bootstrapSourceDraftHandle: proposal.draftHandle }
+            : {})),
       bootstrap: proposal,
       // Freeze the revision the extraction was requested against: the
       // eventual Apply must use it, never a newer view revision.
@@ -1319,6 +1325,7 @@ export class CharterDraft {
             ...(item.foldCount === undefined ? {} : { foldCount: item.foldCount }),
           })),
       bootstrapVisibleCount: 40,
+      bootstrapObjectiveRef: objectiveRef,
       bootstrapProblem: null,
       ...(proposal.language === undefined ? {} : { bootstrapLanguage: proposal.language }),
       ...(proposal.draftLang === undefined ? {} : { bootstrapDraftLang: proposal.draftLang }),
@@ -1342,6 +1349,9 @@ export class CharterDraft {
     const localized = await source.localizeBootstrap()
     if (!current()) return
     if (this.state.bootstrapPhase !== 'draft' || this.state.bootstrap !== initialProposal) return
+    // Calibration owns the draft once the user starts it. A late translation
+    // must not re-accept the L1 draft and strand a calibration run id/ref.
+    if (this.state.bootstrapCalibrationBusy || this.state.bootstrapCalibrationRunId !== undefined) return
     if (this.state.bootstrapSaving || this.state.bootstrapNeedsStale || this.state.ops.length > 0) return
     const pristine = this.state.bootstrapObjective === (initialProposal.objective ?? '')
       && !this.state.bootstrapItems.some(item => item.selected)
@@ -1365,7 +1375,7 @@ export class CharterDraft {
       })
       return
     }
-    this.acceptBootstrapProposal(localized.proposal, requestedRevision)
+    this.acceptBootstrapProposal(localized.proposal, requestedRevision, 'localized')
   }
 
   /** Read the optional calibration capability for the visible draft. */
@@ -1468,7 +1478,7 @@ export class CharterDraft {
   useOriginalBootstrap(): void {
     const proposal = this.state.bootstrap
     if (proposal === null) return
-    const structuredItems = (proposal as CharterBootstrapDraftProposal).draftItems
+    const structuredItems = (proposal as CharterBootstrapDraftProposal).items
     this.update({
       bootstrapObjective: proposal.objective ?? '',
       bootstrapObjectiveRef: structuredItems?.find(item => item.kind === 'objective')?.ref,
@@ -1510,6 +1520,13 @@ export class CharterDraft {
       bootstrapProblem: null,
       bootstrapLanguage: undefined,
       bootstrapDraftLang: undefined,
+      bootstrapCalibrationRunId: undefined,
+      bootstrapSourceDraftHandle: undefined,
+      bootstrapObjectiveRef: undefined,
+      bootstrapCalibrationBusy: false,
+      bootstrapCalibrationError: undefined,
+      bootstrapCalibrationSummary: undefined,
+      bootstrapCalibrationConflicts: undefined,
       bootstrapNeedsStale: false,
       bootstrapBaseRevision: null,
       bootstrapSaving: false,
@@ -1535,6 +1552,13 @@ export class CharterDraft {
       bootstrapObjective: '',
       bootstrapItems: [],
       bootstrapVisibleCount: 40,
+      bootstrapObjectiveRef: undefined,
+      bootstrapCalibrationRunId: undefined,
+      bootstrapSourceDraftHandle: undefined,
+      bootstrapCalibrationBusy: false,
+      bootstrapCalibrationError: undefined,
+      bootstrapCalibrationSummary: undefined,
+      bootstrapCalibrationConflicts: undefined,
       bootstrapNeedsStale: false,
       bootstrapBaseRevision: null,
       bootstrapSaving: false,
@@ -1624,7 +1648,11 @@ export class CharterDraft {
       bootstrapObjective: '',
       bootstrapItems: [],
       bootstrapVisibleCount: 40,
+      bootstrapObjectiveRef: undefined,
       bootstrapProblem: null,
+      bootstrapCalibrationRunId: undefined,
+      bootstrapSourceDraftHandle: undefined,
+      bootstrapCalibrationBusy: false,
       bootstrapNeedsStale: false,
       bootstrapBaseRevision: null,
       feedback: counts.pending > 0
@@ -1774,6 +1802,40 @@ export class CharterDraft {
       })
       return
     }
+    // Keep one coherent namespace per Apply. The state machine above makes
+    // mixed drafts unreachable; this guard catches a future regression before
+    // it becomes an opaque Host INVALID_ARGUMENT.
+    const refs = plan.ops.flatMap(op => {
+      if (op.type === 'item.add' || op.type === 'item.propose') return [op.item.clientRef]
+      if (op.type === 'objective.initialize' && op.clientRef !== undefined) return [op.clientRef]
+      return []
+    })
+    const calibrationRefs = refs.filter(ref => ref.startsWith('c-'))
+    const structuredRefs = refs.filter(ref => ref.startsWith('d-'))
+    const usesCalibration = calibrationRefs.length > 0
+    if (usesCalibration && (structuredRefs.length > 0 || calibrationRefs.length !== refs.length)) {
+      this.update({
+        bootstrapProblem: {
+          kind: 'save-failed',
+          code: 'INVALID_ARGUMENT',
+          detail: 'draft candidates mix calibration and structured refs; reopen the draft',
+        },
+      })
+      return
+    }
+    if (usesCalibration && this.state.bootstrapCalibrationRunId === undefined) {
+      this.update({
+        bootstrapProblem: {
+          kind: 'save-failed',
+          code: 'INVALID_ARGUMENT',
+          detail: 'calibration candidates have no calibration run; reopen the draft',
+        },
+      })
+      return
+    }
+    const draftHandle = usesCalibration
+      ? (this.state.bootstrapSourceDraftHandle ?? this.state.bootstrap?.draftHandle ?? '')
+      : (this.state.bootstrap?.draftHandle ?? '')
     const source = this.resolveSource()
     if (source === undefined) {
       this.update({ bootstrapProblem: { kind: 'save-failed', code: 'UNAVAILABLE' } })
@@ -1785,10 +1847,8 @@ export class CharterDraft {
       // Always send the extraction baseline, never the current view revision.
       baseRevision,
       ops: plan.ops,
-      draftHandle: this.state.bootstrapCalibrationRunId === undefined
-        ? (this.state.bootstrap?.draftHandle ?? '')
-        : (this.state.bootstrapSourceDraftHandle ?? this.state.bootstrap?.draftHandle ?? ''),
-      ...(this.state.bootstrapCalibrationRunId === undefined ? {} : { calibrationRunId: this.state.bootstrapCalibrationRunId }),
+      draftHandle,
+      ...(usesCalibration ? { calibrationRunId: this.state.bootstrapCalibrationRunId } : {}),
     }
     this.update({
       bootstrapSaving: true,
