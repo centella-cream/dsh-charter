@@ -439,6 +439,11 @@ export class CharterDraft {
         attempt: attempt?.kind === 'bootstrap' ? { ...attempt, status: 'unknown' } : attempt,
         bootstrapProblem: { kind: 'save-failed', code: 'UNAVAILABLE' },
       })
+    } else if (this.state.bootstrapCalibrationBusy) {
+      this.update({
+        bootstrapCalibrationBusy: false,
+        bootstrapCalibrationError: 'Calibration was interrupted by a connection change; retry.',
+      })
     } else if (this.state.maintenanceSaving) {
       this.update({
         maintenanceSaving: false,
@@ -1178,8 +1183,12 @@ export class CharterDraft {
 
   bootstrapPlan(view: CharterView): BootstrapPlan {
     const structured = this.state.bootstrap?.extractorVersion === 2
+    const selectedCalibrationItem = this.state.bootstrapItems.some(item =>
+      item.selected && item.clientRef?.startsWith('c-') === true)
     const objectiveClientRef = this.state.bootstrapObjectiveRef
-      ?? (structured && this.state.bootstrapCalibrationRunId === undefined ? 'd-obj-0' : undefined)
+      ?? (structured && (this.state.bootstrapCalibrationRunId === undefined || !selectedCalibrationItem)
+        ? 'd-obj-0'
+        : undefined)
     return buildBootstrapPlan(view, this.state.bootstrapObjective, this.visibleBootstrapItems(), structured, objectiveClientRef)
   }
 
@@ -1280,6 +1289,7 @@ export class CharterDraft {
       ...(replacesDraft ? {
         bootstrapCalibrationStatus: undefined,
         bootstrapCalibrationRunId: undefined,
+        bootstrapCalibrationBusy: false,
         bootstrapCalibrationUsage: undefined,
         bootstrapCalibrationSummary: undefined,
         bootstrapCalibrationConflicts: undefined,
@@ -1396,10 +1406,19 @@ export class CharterDraft {
     if (status?.status !== 'available' || source?.calibrateBootstrap === undefined || draftHandle === undefined) return
     if (this.state.bootstrapCalibrationBusy) return
     const generation = this.bootstrapGeneration
+    const asyncGeneration = this.asyncGeneration
     const lifecycle = this.state.lifecycle
     const current = (): boolean => this.bootstrapGeneration === generation
+      && this.asyncGeneration === asyncGeneration
       && this.state.lifecycle === lifecycle
       && this.resolveSource() === source
+    const interrupted = (): void => {
+      if (this.bootstrapGeneration !== generation || this.state.lifecycle !== lifecycle) return
+      this.update({
+        bootstrapCalibrationBusy: false,
+        bootstrapCalibrationError: 'Calibration was interrupted by a connection change; retry.',
+      })
+    }
     this.update({ bootstrapCalibrationBusy: true, bootstrapCalibrationError: undefined, bootstrapCalibrationConflicts: undefined })
     try {
       // Two-phase: return quickly with a run id, then join the same Host job.
@@ -1417,10 +1436,16 @@ export class CharterDraft {
           })
         : pending
       if (result === undefined) throw new Error('calibration request failed')
-      if (!current()) return
+      if (!current()) {
+        interrupted()
+        return
+      }
       this.applyCalibrationResult(result)
     } catch (error) {
-      if (!current()) return
+      if (!current()) {
+        interrupted()
+        return
+      }
       const message = error instanceof Error ? error.message : String(error)
       const code = error instanceof CharterCalibrationCallError ? error.code : undefined
       this.update({
@@ -1649,6 +1674,9 @@ export class CharterDraft {
     committedRevision: number,
     request: import('../core/schemas.js').CharterEditRequest,
   ): void {
+    // Invalidate any late localization/calibration result owned by the draft
+    // that this Apply just committed.
+    this.bootstrapGeneration += 1
     const counts = this.bootstrapRequestCounts(request)
     this.update({
       bootstrapSaving: false,
