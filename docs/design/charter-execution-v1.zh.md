@@ -364,7 +364,7 @@ fixture、执行类 A/B 预注册执行记录、增量草案隐私/预算/失败
 | E1 readiness + 停滞检测 v1 | 派生状态、ready queue、收工标准声明与清单诊断、停滞检测（record 内信号 + 待审积压 notice；metadata-only 回执不计入信号） | 派生规则表驱动测试；prompt 预算/确定性门禁；UI 落地 |
 | E2 执行记忆 schema v3 | schema v3（decision/environment、`inferred`、水印、pending relation 形状）、迁移/围栏、decision/environment CRUD 与 evidence 绑定、progress proposal | v2↔v3 round-trip 全矩阵；downgrade 围栏验证 |
 | E3 relation proposal 与关系持续建设（工具面先行） | pending relation op、`charter_propose` 工具面扩展、生命周期级联清除（P1-6） | 依赖图/Change Set 既有全量测试零回归 + 新增矩阵；模型可见工具面变更过 §3 A/B 门禁（边失效提示/覆盖度信号移至 0.4.x，2026-12-08 范围变更） |
-| E4 压缩增量草案 | 水印与空批次回执、触发/单飞/退避、deposit 合同（一摘要一批 + attachment）、跨契约去重、Review Center 分组、开关/披露、增量校准复用与语言归一、`snapshotEvents` 探针结论落地（Q15） | 隐私/预算/失败矩阵门禁；水印幂等（重复触发零重复 deposit）；0.3.x 存量 charter 首采行为验收；同语言默认零模型调用验证 + 跨语言默认翻译受 `languageFollow` 开关与披露验证；**README/用户指南更新落地**（"历史草案仅在空契约出现"与"重新检查"入口语义改写、自动采集 + 跨语言翻译披露、`deltaCollection` 开关文档） |
+| E4 压缩增量草案 | 水印与空批次回执、触发/单飞/退避、deposit 合同（一摘要一批 + attachment）、跨契约去重、Review Center 来源标记（compaction-summary provenance chip + 批次区；措辞 2026-12-08 定案：标签语义，非独立 section）、手动采集/降级 notice、开关/披露、增量校准复用与语言归一、`snapshotEvents` 探针结论落地（Q15） | 隐私/预算/失败矩阵门禁；水印幂等（重复触发零重复 deposit）；0.3.x 存量 charter 首采行为验收；同语言默认零模型调用验证 + 跨语言默认翻译受 `languageFollow` 开关与披露验证；**README/用户指南更新落地**（"历史草案仅在空契约出现"与"重新检查"入口语义改写、自动采集 + 跨语言翻译披露、`deltaCollection` 开关文档） |
 | E5 历史补全 | 读路径探针结论落地、有界扫描（含存量摘要回扫入口）、source span、`inferred` 候选流、重跑幂等合同、历史补全候选边 | 隐私/预算门禁；Q14 决策落实验收；Review Center 独立分组验收；**README/用户指南的历史补全与存量回扫章节更新** |
 | E6（条件） | assessor 立项评估 | 仅当 §1.2 证明不足 |
 

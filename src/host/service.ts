@@ -42,7 +42,7 @@ import { sha256Json, sha256Text } from '../core/digest.js'
 import { renderCharterPrompt } from '../core/render.js'
 import { dependencyProjection } from '../core/dependencies.js'
 import { readyQueue, executionDisplay, unprojectedDecisionCount } from '../core/dependencies.js'
-import { stallReport } from '../core/stall.js'
+import { stallReport, pendingBacklogOverdue } from '../core/stall.js'
 import { buildStandingEnvelope, STANDING_TOOL_MAX_ITEMS, STANDING_TOOL_MAX_BYTES } from '../core/standing-envelope.js'
 import { sourceIntegrity } from '../core/source-integrity.js'
 import {
@@ -2898,6 +2898,7 @@ export class CharterService extends Service {
       pendingBacklog: {
         count: raw.pendingBacklog.count,
         oldestCreatedRevision: raw.pendingBacklog.oldestCreatedRevision ?? null,
+        overdue: pendingBacklogOverdue(raw, { revisionThreshold: this.config.stall?.revisionThreshold ?? 8 }),
       },
     }
     return {

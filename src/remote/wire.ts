@@ -676,6 +676,7 @@ export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok'
       pendingBacklog: z.object({
         count: z.number().int().nonnegative(),
         oldestCreatedRevision: z.number().int().nonnegative().nullable(),
+        overdue: z.boolean(),
       }).strict(),
     }).strict(),
     readyQueueIds: z.array(z.string()),

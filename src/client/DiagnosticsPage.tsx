@@ -541,8 +541,10 @@ function ExecutionDiagnosticsCard({ scope }: { readonly scope: PaneScope }): Rea
         </ul>
       )}
       {diagnostics.stall.pendingBacklog.count > 0 && (
-        <span className="charter-hint" role="status">
-          {t('diagnostics.backlog', { count: String(diagnostics.stall.pendingBacklog.count) })}
+        <span className={`charter-hint${diagnostics.stall.pendingBacklog.overdue ? ' charter-notice--warning' : ''}`} role="status">
+          {diagnostics.stall.pendingBacklog.overdue
+            ? t('diagnostics.backlogOverdue', { count: String(diagnostics.stall.pendingBacklog.count) })
+            : t('diagnostics.backlog', { count: String(diagnostics.stall.pendingBacklog.count) })}
         </span>
       )}
       {diagnostics.unprojectedDecisions > 0 && (

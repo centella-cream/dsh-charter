@@ -357,7 +357,7 @@ rm -rf .tmp
 ## 1.6 0.3.5 draft apply fix (published 2026-12-01)
 
 - Scope: canonical Host `items` wire shape, serialized calibration/language-following state, editable objective text on legacy/structured/calibrated apply, apply-error detail, and localized calibration errors.
-- Source gates: `npm run check` **50 files / 612 tests PASS**, including typecheck/build/client-smoke/token coverage.
+- Source gates: `npm run check` **50 files / 576 tests PASS**, including typecheck/build/client-smoke/token coverage.
 - Exact artifact: 172 files, SHA-256 `b13f7c68176da311fbab68f566025e9e91087643acfe3302e03271f65141fc9e` (8,250,650 B); exact-artifact package smoke and packed recovery smoke PASS.
 - Compatibility: 13 declared DSH versions PASS; `0.2.3-alpha.3` probe fails during install on the DSH Cordis peer generation and is recorded as unsupported.
 - Fresh isolated `DSH_HOME` Web profile installs the local tarball as `0.3.5` and `dsh --profile web --dump-config` exits 0.
