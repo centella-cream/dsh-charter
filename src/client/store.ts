@@ -52,6 +52,13 @@ export interface CharterSource {
   }) => Promise<CharterCalibrationResult | undefined>
   /** Save the latest real user message as a pending proposal. */
   readonly queryMessages?: () => Promise<import('../host/types.js').CharterMessageListResult>
+  /** 0.4.0 E2: pending progress proposals (absent on old Hosts). */
+  readonly progressProposals?: () => Promise<import('../core/schemas.js').ProgressProposal[]>
+  /** 0.4.0 E1: deterministic execution diagnostics (absent on old Hosts). */
+  readonly executionDiagnostics?: () => Promise<import('../host/types.js').CharterExecutionDiagnosticsResult | undefined>
+  /** 0.4.0 E5: manual bounded history scan (absent/disabled Hosts return a failure). */
+  readonly scanHistory?: (targetLanguage?: 'zh' | 'en') => Promise<import('../host/types.js').CharterHistoryScanResult | undefined>
+  readonly applyHistoryScan?: (scanRunId: string, refs: readonly string[]) => Promise<import('../host/types.js').CharterHistoryApplyResult | undefined>
   readonly proposeMessage?: (
     options?: import('../host/types.js').CharterMessageProposalOptions,
   ) => Promise<CharterEditResult>
@@ -322,6 +329,62 @@ export class CharterSessionSource implements CharterSource {
     }
     const result = await remote.applyBootstrap(request)
     if (!result.ok) throw result.error
+    return result.value
+  }
+
+  /** 0.4.0 E2/E3: pending progress proposals (bounded, newest last). */
+  readonly progressProposals = async (): Promise<import('../core/schemas.js').ProgressProposal[]> => {
+    const remote = this.remote
+    if (remote === undefined || typeof (remote as unknown as { progressProposals?: unknown }).progressProposals !== 'function') return []
+    const result = await (remote as unknown as {
+      progressProposals: (request: { readonly sessionId: SessionId }) => Promise<
+        | { readonly ok: true; readonly value: import('../core/schemas.js').ProgressProposal[] }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    }).progressProposals({ sessionId: this.sessionId }).catch(() => undefined)
+    if (result === undefined || !result.ok) return []
+    return result.value
+  }
+
+  /** 0.4.0 E1: deterministic execution diagnostics (stall + ready queue). */
+  readonly executionDiagnostics = async (): Promise<import('../host/types.js').CharterExecutionDiagnosticsResult | undefined> => {
+    const remote = this.remote
+    if (remote === undefined || typeof (remote as unknown as { executionDiagnostics?: unknown }).executionDiagnostics !== 'function') return undefined
+    const result = await (remote as unknown as {
+      executionDiagnostics: (request: { readonly sessionId: SessionId }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterExecutionDiagnosticsResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    }).executionDiagnostics({ sessionId: this.sessionId }).catch(() => undefined)
+    if (result === undefined || !result.ok) return undefined
+    return result.value
+  }
+
+  /** 0.4.0 E5: manual bounded history scan (opt-in on the Host). */
+  readonly scanHistory = async (targetLanguage?: 'zh' | 'en'): Promise<import('../host/types.js').CharterHistoryScanResult | undefined> => {
+    const remote = this.remote
+    if (remote === undefined || typeof (remote as unknown as { scanHistory?: unknown }).scanHistory !== 'function') return undefined
+    const result = await (remote as unknown as {
+      scanHistory: (request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterHistoryScanResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    }).scanHistory({ sessionId: this.sessionId, ...(targetLanguage === undefined ? {} : { targetLanguage }) }).catch(() => undefined)
+    if (result === undefined || !result.ok) return undefined
+    return result.value
+  }
+
+  /** 0.4.0 E5: apply reviewed scan candidates (never self-applying). */
+  readonly applyHistoryScan = async (scanRunId: string, refs: readonly string[]): Promise<import('../host/types.js').CharterHistoryApplyResult | undefined> => {
+    const remote = this.remote
+    if (remote === undefined || typeof (remote as unknown as { applyHistoryScan?: unknown }).applyHistoryScan !== 'function') return undefined
+    const result = await (remote as unknown as {
+      applyHistoryScan: (request: { readonly sessionId: SessionId; readonly scanRunId: string; readonly refs: readonly string[] }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterHistoryApplyResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    }).applyHistoryScan({ sessionId: this.sessionId, scanRunId, refs }).catch(() => undefined)
+    if (result === undefined || !result.ok) return undefined
     return result.value
   }
 
@@ -613,7 +676,7 @@ export class CharterSessionSource implements CharterSource {
         | { readonly ok: true; readonly value: import('../host/types.js').CharterDeltaStatusResult }
         | { readonly ok: false; readonly error: unknown }
       >
-      collectDelta?: (request: { readonly sessionId: SessionId }) => Promise<
+      collectDelta?: (request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }) => Promise<
         | { readonly ok: true; readonly value: import('../host/types.js').CharterDeltaCollectResult }
         | { readonly ok: false; readonly error: unknown }
       >

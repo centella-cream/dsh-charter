@@ -935,7 +935,7 @@ export class CharterDraft {
     this.closeEditor()
   }
 
-  addItem(view: CharterView, kind: 'invariant' | 'deliverable', text: string, clear: () => void): void {
+  addItem(view: CharterView, kind: 'invariant' | 'deliverable' | 'decision' | 'environment', text: string, clear: () => void): void {
     if (this.state.saving || this.state.bootstrapSaving || replayLocked(this.state)) return
     const inspection = inspectUserText(text)
     if (inspection.issue !== undefined) {
@@ -1991,10 +1991,13 @@ export class CharterDraft {
 }
 
 function newItem(
-  kind: 'invariant' | 'deliverable',
+  kind: 'invariant' | 'deliverable' | 'decision' | 'environment',
   text: string,
   order: number,
 ): NewItemInput {
+  if (kind === 'decision' || kind === 'environment') {
+    return { clientRef: clientRef(), kind, text, order }
+  }
   return kind === 'invariant'
     ? { clientRef: clientRef(), kind, text, order }
     : { clientRef: clientRef(), kind, text, order, progress: 'not-started' }

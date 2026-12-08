@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import type { PaneScope } from './pane-scope.js'
 import { ActionButton, ErrorDetails, StatusTag } from './pane-ui.js'
+import type { CharterHistoryCandidate } from '../host/types.js'
+import type { ProgressProposal } from '../core/schemas.js'
 import { bootstrapProblemText, errorLabel, formatBytes, normalizedBytes, shortText, textIssueMessage } from './pane-format.js'
 import { inspectUserText } from '../core/normalize.js'
 import { PAGE_ORDER } from './page-order.js'
@@ -73,6 +75,71 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
   view,
   } = scope
   const [calibrationDisclosureOpen, setCalibrationDisclosureOpen] = useState(false)
+  // 0.4.0 E2/E3/E5 local review surfaces (transient state; all mutations are
+  // pending Change Set ops or explicit scan applies — never self-applying).
+  const [progressRows, setProgressRows] = useState<ProgressProposal[]>([])
+  const [progressLoaded, setProgressLoaded] = useState(false)
+  const [progressError, setProgressError] = useState<string | undefined>(undefined)
+  const [scanBusy, setScanBusy] = useState(false)
+  const [scanError, setScanError] = useState<string | undefined>(undefined)
+  const [scanCandidates, setScanCandidates] = useState<readonly CharterHistoryCandidate[]>([])
+  const [scanSelected, setScanSelected] = useState<ReadonlySet<string>>(new Set())
+  const [scanRunId, setScanRunId] = useState<string | undefined>(undefined)
+  const [scanCoverage, setScanCoverage] = useState<string | undefined>(undefined)
+
+  const loadProgressProposals = (): void => {
+    source.progressProposals?.().then(rows => {
+      setProgressRows(rows)
+      setProgressLoaded(true)
+    }).catch(() => setProgressError('load-failed'))
+  }
+  const runHistoryScan = (): void => {
+    setScanBusy(true)
+    setScanError(undefined)
+    source.scanHistory?.().then(result => {
+      setScanBusy(false)
+      if (result === undefined) {
+        setScanError('unavailable')
+        return
+      }
+      if (result.ok === false) {
+        setScanError(result.code)
+        return
+      }
+      setScanCandidates(result.candidates)
+      setScanRunId(result.scanRunId)
+      setScanSelected(new Set())
+      setScanCoverage(t('history.scanCoverage', {
+        messages: String(result.coverage.scannedMessages),
+        summaries: String(result.coverage.scannedSummaries),
+        deduped: String(result.coverage.deduped),
+      }) + (result.coverage.truncated ? ` · ${t('history.scanTruncated')}` : ''))
+    }).catch(() => {
+      setScanBusy(false)
+      setScanError('unavailable')
+    })
+  }
+  const applySelectedScanCandidates = (): void => {
+    if (scanRunId === undefined || scanSelected.size === 0) return
+    setScanBusy(true)
+    source.applyHistoryScan?.(scanRunId, [...scanSelected]).then(result => {
+      setScanBusy(false)
+      if (result === undefined || result.ok === false) {
+        setScanError(result !== undefined && result.ok === false ? result.code : 'unavailable')
+        return
+      }
+      setScanCandidates([])
+      setScanRunId(undefined)
+      loadProgressProposals()
+    }).catch(() => {
+      setScanBusy(false)
+      setScanError('apply-failed')
+    })
+  }
+  const relationRows = view.items.filter(item =>
+    item.kind === 'deliverable' && item.review === 'accepted' && item.lifecycle === 'current'
+    && ((item as { proposedRequires?: readonly string[] }).proposedRequires?.length ?? 0) > 0)
+  void progressLoaded
   return (
     <>
 
@@ -274,6 +341,118 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                       </li>);
         })}
                 </ul>
+              </section>)}
+
+    {area === 'review' && (progressRows.length > 0 || progressError !== undefined) && (<section className="charter-card charter-section" aria-labelledby="charter-progress-title" style={{ order: PAGE_ORDER.review.progressProposals }}>
+                <div className="charter-cardhead">
+                  <div className="charter-cardtitle">
+                    <h3 id="charter-progress-title">{t('progress.title')}</h3>
+                  </div>
+                  <span className="charter-count">{progressRows.length}</span>
+                </div>
+                {progressError !== undefined && (<div className="charter-notice charter-notice--warning" role="status">
+                    <span>{t('progress.loadFailed')}</span>
+                    <ActionButton variant="outline" onClick={loadProgressProposals}>{t('button.retry')}</ActionButton>
+                  </div>)}
+                <ul className="charter-proposal-list">
+                  {progressRows.map(proposal => {
+            const item = view.items.find(candidate => candidate.id === proposal.itemId)
+            return (<li key={proposal.id} className="charter-proposal">
+                        <p className="charter-proposal__text">{item?.text ?? proposal.itemId}</p>
+                        <span className="charter-proposal__meta">
+                          {t('progress.meta', { progress: t(`progress.state.${proposal.progress}` as never) })}
+                          {` · ${proposal.origin === 'agent' ? t('progress.fromAgent') : t('progress.fromUser')}`}
+                        </span>
+                        <div className="charter-proposal__actions">
+                          <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'deliverable.progressAccept', proposalId: proposal.id })}>
+                            {t('progress.accept')}
+                          </ActionButton>
+                          <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'deliverable.progressReject', proposalId: proposal.id })}>
+                            {t('progress.reject')}
+                          </ActionButton>
+                        </div>
+                      </li>)
+        })}
+                </ul>
+              </section>)}
+
+    {area === 'review' && relationRows.length > 0 && (<section className="charter-card charter-section" aria-labelledby="charter-relation-title" style={{ order: PAGE_ORDER.review.relationProposals }}>
+                <div className="charter-cardhead">
+                  <div className="charter-cardtitle">
+                    <h3 id="charter-relation-title">{t('relation.title')}</h3>
+                  </div>
+                  <span className="charter-count">{relationRows.length}</span>
+                </div>
+                <ul className="charter-proposal-list">
+                  {relationRows.map(item => {
+            const proposed = (item as { proposedRequires?: readonly string[] }).proposedRequires ?? []
+            return (<li key={item.id} className="charter-proposal">
+                        <p className="charter-proposal__text">{item.text}</p>
+                        <span className="charter-proposal__meta">
+                          {t('relation.meta', { count: String(proposed.length) })}
+                          {` · ${proposed.join(', ')}`}
+                        </span>
+                        <div className="charter-proposal__actions">
+                          <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'deliverable.requiresResolve', itemId: item.id, accept: true })}>
+                            {t('relation.accept')}
+                          </ActionButton>
+                          <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'deliverable.requiresResolve', itemId: item.id, accept: false })}>
+                            {t('relation.reject')}
+                          </ActionButton>
+                        </div>
+                      </li>)
+        })}
+                </ul>
+              </section>)}
+
+    {area === 'review' && (<section className="charter-card charter-section" aria-labelledby="charter-historyscan-title" style={{ order: PAGE_ORDER.review.historyScan }}>
+                <div className="charter-cardhead">
+                  <div className="charter-cardtitle">
+                    <span className="charter-kicker">{t('history.kicker')}</span>
+                    <h3 id="charter-historyscan-title">{t('history.title')}</h3>
+                  </div>
+                </div>
+                <p className="charter-copy">{t('history.body')}</p>
+                {scanError !== undefined && (<div className="charter-notice charter-notice--warning" role="alert">
+                    <span>{t('history.scanFailed', { code: scanError })}</span>
+                    <ActionButton variant="outline" onClick={runHistoryScan}>{t('button.retry')}</ActionButton>
+                  </div>)}
+                {scanCoverage !== undefined && (<span className="charter-hint" role="status">{scanCoverage}</span>)}
+                {scanCandidates.length > 0 && (<ul className="charter-proposal-list">
+                    {scanCandidates.map(candidate => {
+              const checkboxId = `historyscan-${candidate.ref}`
+              return (<li key={candidate.ref} className="charter-proposal">
+                          <input id={checkboxId} type="checkbox" checked={scanSelected.has(candidate.ref)} onChange={event => {
+                    setScanSelected(previous => {
+                        const next = new Set(previous);
+                        if (event.target.checked)
+                            next.add(candidate.ref);
+                        else
+                            next.delete(candidate.ref);
+                        return next;
+                    });
+                }}/>
+                          <label className="charter-bootstrap__checklabel" htmlFor={checkboxId}>{t('history.candidate')}</label>
+                          <p className="charter-proposal__text">{candidate.text}</p>
+                          <span className="charter-proposal__meta">
+                            {candidate.kind === 'invariant' ? t('invariants.kicker') : t('deliverables.kicker')}
+                            {` · ${candidate.source.kind === 'message' ? t('history.fromMessage', { seq: String(candidate.source.seq) }) : t('history.fromSummary', { seq: String(candidate.source.seq) })}`}
+                            {candidate.inferred ? ` · ${t('history.inferred')}` : ''}
+                            {candidate.uncertain ? ` · ${t('history.uncertain')}` : ''}
+                          </span>
+                        </li>)
+            })}
+                  </ul>)}
+                <div className="charter-proposal__actions">
+                  <ActionButton variant="outline" disabled={scanBusy || saving || unknownBlocked} busy={scanBusy} onClick={runHistoryScan}>
+                    {scanBusy ? t('history.scanning') : t('history.scan')}
+                  </ActionButton>
+                  {scanCandidates.length > 0 && (
+                    <ActionButton variant="primary" disabled={scanBusy || saving || unknownBlocked || scanSelected.size === 0} onClick={applySelectedScanCandidates}>
+                      {t('history.apply', { count: scanSelected.size })}
+                    </ActionButton>
+                  )}
+                </div>
               </section>)}
 
     {area === 'review' && (view.proposalBatches?.length ?? 0) > 0 && (<section className="charter-card charter-section" aria-labelledby="charter-batches-title" style={{ order: PAGE_ORDER.review.batches }}>

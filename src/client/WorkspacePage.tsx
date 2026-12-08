@@ -67,6 +67,8 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
     view,
   } = scope
   const [composer, setComposer] = useState<'invariant' | 'deliverable' | null>(null)
+  const [factKind, setFactKind] = useState<'decision' | 'environment'>('decision')
+  const [factText, setFactText] = useState('')
   const [showOriginal, setShowOriginal] = useState(false)
   const invariantSummary = t('counts.summary', { active: activeInvariants.length, pending: pendingInvariants.length })
   const deliverableSummary = t('counts.summary', { active: activeDeliverables.length, pending: pendingDeliverables.length })
@@ -238,6 +240,48 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
         {editor !== null && editor.kind !== 'objective' && invariants.some(item => item.id === editor.item.id) && (
           <div className="charter-inlineeditor">
             <TextEditor value={editorText} onChange={value => draft.setEditorText(value)} onSave={() => draft.saveEditor(view)} onCancel={() => draft.closeEditor()} maxBytes={view.limits.maxItemBytes} previousBytes={editor.kind === 'edit' ? normalizedBytes(editor.item.text) : undefined} label={t('editor.invariantAria')} t={(key, values) => t(key as CharterLocaleKey, values)} />
+          </div>
+        )}
+      </section>
+
+      <section id="charter-facts" className="charter-section" style={{ order: PAGE_ORDER.workspace.facts }}>
+        <div className="charter-cardhead">
+          <div className="charter-cardtitle">
+            <span className="charter-kicker">{t('facts.kicker')}</span>
+            <h3>{t('facts.title')}</h3>
+          </div>
+        </div>
+        <p className="charter-hint">{t('facts.body')}</p>
+        {editable && (
+          <div className="charter-add">
+            <div className="charter-messageproposal__kind" role="group" aria-label={t('facts.title')}>
+              <button type="button" className={`charter-messageproposal__choice${factKind === 'decision' ? ' is-active' : ''}`} aria-pressed={factKind === 'decision'} onClick={() => setFactKind('decision')}>
+                {t('facts.addDecision')}
+              </button>
+              <button type="button" className={`charter-messageproposal__choice${factKind === 'environment' ? ' is-active' : ''}`} aria-pressed={factKind === 'environment'} onClick={() => setFactKind('environment')}>
+                {t('facts.addEnvironment')}
+              </button>
+            </div>
+            <textarea
+              rows={2}
+              value={factText}
+              placeholder={t('facts.placeholder')}
+              aria-label={factKind === 'decision' ? t('facts.addDecision') : t('facts.addEnvironment')}
+              onChange={event => setFactText(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  draft.addItem(view, factKind, factText, () => setFactText(''))
+                }
+              }}
+            />
+            {factText.trim().length > 0 && (
+              <div className="charter-add__foot">
+                <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.addItem(view, factKind, factText, () => setFactText(''))}>
+                  {factKind === 'decision' ? t('facts.addDecision') : t('facts.addEnvironment')}
+                </ActionButton>
+              </div>
+            )}
           </div>
         )}
       </section>

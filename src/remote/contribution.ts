@@ -13,6 +13,7 @@ import {
   charterHistoryScanResultSchema,
   charterHistoryApplyRequestSchema,
   charterHistoryApplyResultSchema,
+  charterProgressProposalsResultSchema,
   charterCalibrationStatusResultSchema,
   charterCalibrateBootstrapRequestSchema,
   charterCalibrationResponseSchema,
@@ -171,6 +172,27 @@ export const charterRemoteContribution: TypertRemoteContribution = {
       mode: 'strict',
       typeSymbol: 'dsh-charter/CharterHistoryScanResult',
       create: () => charterHistoryScanResultSchema,
+    },
+  }, {
+    id: 'dsh-charter#charter/progressProposals',
+    service: 'charterRemote',
+    namespace: 'charter',
+    method: 'progressProposals',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: {
+        mode: 'strict',
+        typeSymbol: 'dsh-charter/CharterDeltaSessionRequest',
+        create: () => charterDeltaSessionRequestSchema,
+      },
+    }],
+    result: {
+      mode: 'strict',
+      typeSymbol: 'dsh-charter/CharterProgressProposalsResult',
+      create: () => charterProgressProposalsResultSchema,
     },
   }, {
     id: 'dsh-charter#charter/applyHistoryScan',

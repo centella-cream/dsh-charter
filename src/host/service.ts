@@ -16,7 +16,7 @@ import {
 } from '../core/errors.js'
 import { bootstrapFromEvents, compactionSummaryEvent } from '../core/bootstrap.js'
 
-import { structuredFromEvents, structuredFromSummary, normalizeForDedupe, hasExplicitObjectiveLabel, STRUCTURED_EXTRACTOR_VERSION } from '../core/structured-bootstrap.js'
+import { structuredFromEvents, structuredFromSummary, normalizeForDedupe, hasExplicitObjectiveLabel, detectLanguage, STRUCTURED_EXTRACTOR_VERSION } from '../core/structured-bootstrap.js'
 import { translateDraftItems, targetLanguageOf, type DraftLlmRuntime } from './draft-translation.js'
 import { filterContractDraftItems, targetName, type CalibrationBatchPlan, type CalibrationPreparedRequest } from './draft-calibration.js'
 import {
@@ -1315,7 +1315,10 @@ export class CharterService extends Service {
   }
 
   /** 0.4.0 compaction-delta collection: watermark catch-up, one summary per deposit. */
-  async collectDelta(sessionId: SessionIdType): Promise<import('./types.js').CharterDeltaCollectResult> {
+  async collectDelta(
+    sessionId: SessionIdType,
+    request: { readonly targetLanguage?: 'zh' | 'en' } = {},
+  ): Promise<import('./types.js').CharterDeltaCollectResult> {
     if (this.config.deltaCollection.enabled !== true) {
       return { ok: false, code: 'UNAVAILABLE', message: 'Delta collection is disabled by the profile configuration' }
     }
@@ -1407,16 +1410,81 @@ export class CharterService extends Service {
             .map(item => ({ ref: item.ref, kind: item.kind as 'invariant' | 'deliverable', text: item.text })),
         )
         const recordNow = this.recordFor(session) ?? record
-        const nonObjective = filtered.items
+        // E4 (E0 §5): opt-in calibration reuse and language following operate on
+        // the deterministic candidates before deposit; both degrade to L1.
+        let depositCandidates = filtered.items
           .filter(item => item.kind !== 'objective')
           .map(item => ({ kind: item.kind as 'invariant' | 'deliverable', text: item.text }))
-        const deduped = this.dedupeDeltaCandidates(recordNow, nonObjective)
+        let calibrationExcerpts = new Map<string, string>()
+        const calibrationOptions = resolvedCalibrationOptions(this.config.calibration)
+        if (calibrationOptions.enabled && depositCandidates.length > 0) {
+          const model = this.translationModel(sessionId)
+          if (model !== undefined) {
+            try {
+              const draftProposal = {
+                objective: extraction.objective,
+                invariants: depositCandidates.filter(candidate => candidate.kind === 'invariant').map(candidate => candidate.text),
+                deliverables: depositCandidates.filter(candidate => candidate.kind === 'deliverable').map(candidate => candidate.text),
+                source: parsed.source,
+                items: extraction.items,
+                draftLang: extraction.draftLang,
+                language: { requested: null, status: 'source' },
+                extractorVersion: STRUCTURED_EXTRACTOR_VERSION,
+              } as import('./types.js').CharterBootstrapDraftProposal
+              const calibrationResult = await this.performCalibration({
+                llm: model.llm,
+                selection: { provider: model.provider, model: model.model },
+                proposal: draftProposal,
+                accepted: this.calibrationAccepted(sessionId),
+                request: { sessionId, locale: request.targetLanguage ?? 'en' },
+                runId: `delta-${randomUUID().slice(0, 8)}`,
+              })
+              const calibrated = calibrationResult.candidates
+                .filter(candidate => candidate.kind !== 'objective')
+                .map(candidate => ({ kind: candidate.kind as 'invariant' | 'deliverable', text: candidate.text, mergedFrom: candidate.mergedFrom }))
+              if (calibrated.length > 0) {
+                depositCandidates = calibrated.map(candidate => ({ kind: candidate.kind, text: candidate.text }))
+                for (const candidate of calibrated) {
+                  const excerpt = candidate.mergedFrom?.[0]?.excerpt ?? candidate.text.slice(0, 512)
+                  calibrationExcerpts.set(candidate.text, excerpt)
+                }
+              }
+            } catch {
+              // Per-batch failures already degrade inside the runner; a whole-run
+              // failure falls back to the deterministic L1 candidates (0.3.4 rule).
+            }
+          }
+        }
+        const deduped = this.dedupeDeltaCandidates(recordNow, depositCandidates)
         // Delta deposits keep only explicitly labeled objectives: the
         // first-paragraph fallback is a bootstrap heuristic, not a delta signal.
         const objectiveCandidate = extraction.objective !== null && hasExplicitObjectiveLabel(parsed.text)
           ? extraction.objective
           : null
-        const capped = deduped.kept.slice(0, this.config.deltaCollection.maxCandidates)
+        const cappedRaw = deduped.kept.slice(0, this.config.deltaCollection.maxCandidates)
+        let capped = cappedRaw
+        const targetLanguage = request.targetLanguage
+        if (this.config.languageFollow && targetLanguage !== undefined && cappedRaw.length > 0) {
+          const model = this.translationModel(sessionId)
+          if (model !== undefined && cappedRaw.some(candidate => detectLanguage(candidate.text) !== targetLanguage)) {
+            try {
+              const translated = await translateDraftItems(model.llm, model, targetLanguage, cappedRaw.map((candidate, index) => ({
+                ref: `dd-${seq}-${index}`,
+                kind: candidate.kind,
+                text: candidate.text,
+                lang: detectLanguage(candidate.text),
+                oversized: false,
+              })), undefined, this.config.languageFollowTimeoutMs)
+              const translatedText = new Map(translated.items.map(item => [item.ref, item.text]))
+              capped = cappedRaw.map((candidate, index) => {
+                const text = translatedText.get(`dd-${seq}-${index}`)
+                return text === undefined || translated.failedRefs.includes(`dd-${seq}-${index}`) ? candidate : { kind: candidate.kind, text }
+              })
+            } catch {
+              // Translation failure keeps the deterministic source text (0.3.3 rule).
+            }
+          }
+        }
         if (capped.length === 0 && objectiveCandidate === null) {
           await this.advanceDeltaWatermark(session, seq + 1, {
             at: Date.now(), throughSeq: seq,
@@ -1582,6 +1650,19 @@ export class CharterService extends Service {
         ? slices.filter(slice => slice.kind === 'summary')
         : slices
     return { slices: filteredSlices.reverse(), scannedMessages: messages, scannedSummaries: summaries, truncated, ...(degraded === undefined ? {} : { degraded }) }
+  }
+
+  /** 0.4.0 E2: pending progress proposals for the Review Center (additive read). */
+  progressProposalsById(sessionId: SessionIdType): import('../core/schemas.js').ProgressProposal[] {
+    const session = this.ctx.sessions.get(sessionId)
+    const record = session !== undefined ? this.recordFor(session) : undefined
+    if (record === undefined) {
+      const stored = this.sessionsTable?.get(sessionId)
+      const parsed = stored === undefined ? undefined : parseStoredRecord(stored)
+      if (parsed === undefined) return []
+      return (parsed.progressProposals ?? []).filter(proposal => proposal.review === 'pending')
+    }
+    return (record.progressProposals ?? []).filter(proposal => proposal.review === 'pending')
   }
 
   /** E5 manual deep scan: bounded history in, pending candidates out (E0 §6). */

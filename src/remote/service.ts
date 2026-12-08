@@ -254,8 +254,17 @@ export class CharterRemoteService extends TypertRemoteService {
       session: (request: { readonly sessionId: SessionId }): SessionId => request.sessionId,
     },
   })
-  collectDelta(request: { readonly sessionId: SessionId }): Promise<import('../host/types.js').CharterDeltaCollectResult> {
-    return this.ctx.charter.collectDelta(request.sessionId)
+  progressProposals(request: { readonly sessionId: SessionId }): Promise<{ readonly proposals: readonly import('../core/schemas.js').ProgressProposal[] }> {
+    return Promise.resolve({ proposals: this.ctx.charter.progressProposalsById(request.sessionId) })
+  }
+
+  @remoteMethod({
+    resources: {
+      session: (request: { readonly sessionId: SessionId }): SessionId => request.sessionId,
+    },
+  })
+  collectDelta(request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }): Promise<import('../host/types.js').CharterDeltaCollectResult> {
+    return this.ctx.charter.collectDelta(request.sessionId, request)
   }
 
   @remoteMethod({

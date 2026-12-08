@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { PaneScope } from './pane-scope.js'
 import { ActionButton, ErrorDetails, StatusTag } from './pane-ui.js'
 import { archiveHealthLabel, errorLabel, formatBytes, formatTimestamp, lifecycleLabel, shortText } from './pane-format.js'
@@ -451,6 +451,8 @@ export function DiagnosticsPage({ scope }: { readonly scope: PaneScope }): React
                 </section>
               </>)}
 
+    {area === 'diagnostics' && source.executionDiagnostics !== undefined && (<ExecutionDiagnosticsCard scope={scope} />)}
+
     {area === 'diagnostics' && (<section id="charter-context-preview" className="charter-card charter-preview" style={{ order: PAGE_ORDER.diagnostics.contextPreview }}>
                 <div className="charter-preview__meta">
                   <div className="charter-cardtitle">
@@ -483,5 +485,66 @@ export function DiagnosticsPage({ scope }: { readonly scope: PaneScope }): React
                 <p className="charter-hint">{t('budget.recordLimit', { limit: formatBytes(t, view.limits.maxRecordBytes) })}</p>
               </section>)}
     </>
+  )
+}
+
+/** 0.4.0 E1: deterministic stall signals, ready queue (completion checklist), and backlog. */
+function ExecutionDiagnosticsCard({ scope }: { readonly scope: PaneScope }): ReactNode {
+  const { source, view, t } = scope
+  const [diagnostics, setDiagnostics] = useState<import('../host/types.js').CharterExecutionDiagnosticsResult | undefined>(undefined)
+
+  useEffect(() => {
+    let disposed = false
+    const load = (): void => {
+      source.executionDiagnostics?.().then(result => {
+        if (!disposed && result !== undefined) setDiagnostics(result)
+      }).catch(() => undefined)
+    }
+    load()
+    const timer = setInterval(load, 30_000)
+    return () => {
+      disposed = true
+      clearInterval(timer)
+    }
+  }, [source])
+
+  if (diagnostics === undefined || diagnostics.ok === false) return null
+  const textById = new Map(view.items.map(item => [item.id, item.text]))
+  return (
+    <section id="charter-execution-diagnostics" className="charter-card charter-section" aria-labelledby="charter-execution-title" style={{ order: PAGE_ORDER.diagnostics.execution }}>
+      <div className="charter-cardhead">
+        <div className="charter-cardtitle">
+          <span className="charter-kicker">{t('diagnostics.execution')}</span>
+          <h3 id="charter-execution-title">{t('diagnostics.readyQueue')}</h3>
+        </div>
+        <span className="charter-hint">{diagnostics.readinessEnabled ? t('diagnostics.readinessOn') : t('diagnostics.readinessOff')}</span>
+      </div>
+      {diagnostics.stall.signals.length > 0 && (
+        <ul className="charter-timeline">
+          {diagnostics.stall.signals.map(signal => (
+            <li key={signal.kind} className="charter-timeline__row">
+              <span className="charter-timeline__state">{signal.detail}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {diagnostics.stall.signals.length === 0 && (
+        <div className="charter-notice" role="status">{t('diagnostics.executionIdle')}</div>
+      )}
+      {diagnostics.readyQueueIds.length > 0 && (
+        <ul className="charter-timeline">
+          {diagnostics.readyQueueIds.map(id => (
+            <li key={id} className="charter-timeline__row">
+              <span className="charter-timeline__text">{textById.get(id) ?? id}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {diagnostics.stall.pendingBacklog.count > 0 && (
+        <span className="charter-hint" role="status">
+          {t('diagnostics.backlog', { count: String(diagnostics.stall.pendingBacklog.count) })}
+        </span>
+      )}
+    </section>
   )
 }

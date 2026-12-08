@@ -590,6 +590,20 @@ export const charterCalibrationStatusRequestSchema = z.object({
   sessionId: z.string().min(1).max(256),
 }).strict()
 
+export const charterProgressProposalSchema = z.object({
+  id: z.string().min(1).max(128),
+  itemId: z.string().min(1).max(128),
+  progress: z.enum(['not-started', 'in-progress', 'blocked', 'done', 'cancelled']),
+  origin: z.enum(['user', 'agent', 'fork']),
+  review: z.enum(['pending', 'accepted', 'rejected']),
+  createdRevision: z.number().int().positive(),
+  reviewedAtRevision: z.number().int().positive().optional(),
+}).strict()
+
+export const charterProgressProposalsResultSchema = z.object({
+  proposals: z.array(charterProgressProposalSchema),
+}).strict()
+
 export const charterHistoryCandidateSchema = z.object({
   ref: z.string().min(1).max(64),
   kind: z.enum(['invariant', 'deliverable']),
@@ -863,6 +877,9 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'charter/scanHistory': (
       request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' },
     ) => Promise<RemoteResult<import('../host/types.js').CharterHistoryScanResult>>
+    'charter/progressProposals': (
+      request: { readonly sessionId: SessionId },
+    ) => Promise<RemoteResult<{ readonly proposals: readonly import('../core/schemas.js').ProgressProposal[] }>>
     'charter/applyHistoryScan': (
       request: { readonly sessionId: SessionId; readonly scanRunId: string; readonly refs: readonly string[] },
     ) => Promise<RemoteResult<import('../host/types.js').CharterHistoryApplyResult>>
@@ -873,7 +890,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       request: { readonly sessionId: SessionId },
     ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaStatusResult>>
     'charter/collectDelta': (
-      request: { readonly sessionId: SessionId },
+      request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' },
     ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaCollectResult>>
     'charter/calibrationStatus': (
       request: { readonly sessionId: SessionId },
@@ -946,6 +963,9 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       scanHistory: (
         request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' },
       ) => Promise<RemoteResult<import('../host/types.js').CharterHistoryScanResult>>
+      progressProposals: (
+        request: { readonly sessionId: SessionId },
+      ) => Promise<RemoteResult<{ readonly proposals: readonly import('../core/schemas.js').ProgressProposal[] }>>
       applyHistoryScan: (
         request: { readonly sessionId: SessionId; readonly scanRunId: string; readonly refs: readonly string[] },
       ) => Promise<RemoteResult<import('../host/types.js').CharterHistoryApplyResult>>
@@ -956,7 +976,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
         request: { readonly sessionId: SessionId },
       ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaStatusResult>>
       collectDelta: (
-        request: { readonly sessionId: SessionId },
+        request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' },
       ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaCollectResult>>
       calibrationStatus: (
         request: { readonly sessionId: SessionId },
