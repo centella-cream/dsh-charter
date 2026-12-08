@@ -252,6 +252,21 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           </div>
         </div>
         <p className="charter-hint">{t('facts.body')}</p>
+        {(() => {
+          const facts = view.items.filter(item =>
+            (item.kind === 'decision' || item.kind === 'environment')
+            && item.review === 'accepted' && item.lifecycle === 'current')
+          if (facts.length === 0) return null
+          return (<ul className="charter-list">
+            {facts.map(item => (<li key={item.id} className="charter-row">
+                <span className="charter-row__text">{item.text}</span>
+                <span className="charter-row__meta">{item.kind === 'decision' ? t('facts.addDecision') : t('facts.addEnvironment')}{item.inferred === true ? ` · ${t('history.inferred')}` : ''}</span>
+                <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'item.archive', itemId: item.id })}>
+                  {t('item.archive')}
+                </ActionButton>
+              </li>))}
+          </ul>)
+        })()}
         {editable && (
           <div className="charter-add">
             <div className="charter-messageproposal__kind" role="group" aria-label={t('facts.title')}>

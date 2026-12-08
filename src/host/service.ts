@@ -1347,6 +1347,11 @@ export class CharterService extends Service {
       if (record === undefined) {
         return { ok: false, code: 'INITIALIZATION_REQUIRED', message: 'Charter record is not initialized' }
       }
+      // Delta collection is defined only after first initialization: an empty
+      // charter belongs to the bootstrap flow (E0 §5 / scope §1.5).
+      if (record.current.objective === undefined && record.current.items.length === 0) {
+        return { ok: true, deposited: 0, deduped: 0, throughSeq: this.watermarkFor(record), revision: record.current.revision }
+      }
       const failures = this.deltaFailures.get(sessionId)
       if (failures !== undefined && failures.count >= this.config.deltaCollection.maxAttempts) {
         return {
@@ -1417,7 +1422,10 @@ export class CharterService extends Service {
           .map(item => ({ kind: item.kind as 'invariant' | 'deliverable', text: item.text }))
         let calibrationExcerpts = new Map<string, string>()
         const calibrationOptions = resolvedCalibrationOptions(this.config.calibration)
-        if (calibrationOptions.enabled && depositCandidates.length > 0) {
+        // Auto path consent (P1-2c): the deposit is automatic, so the consent
+        // must already be recorded at the profile level — never prompt silently.
+        const calibrationConsented = calibrationOptions.consentVersion >= CALIBRATION_DISCLOSURE_VERSION
+        if (calibrationOptions.enabled && calibrationConsented && depositCandidates.length > 0) {
           const model = this.translationModel(sessionId)
           if (model !== undefined) {
             try {
@@ -1590,6 +1598,36 @@ export class CharterService extends Service {
     }
   }
 
+  /**
+   * Uncapped user-message reader for the history scan. The public
+   * `messageCandidates` caps at 20 for the tool/debug surface; the scan's own
+   * budget (historyScan.maxMessages/maxTotalBytes) governs here instead.
+   */
+  private readUserMessages(session: Session): import('./types.js').CharterMessageCandidate[] {
+    const messages: import('./types.js').CharterMessageCandidate[] = []
+    for (const event of readSessionEvents(session)) {
+      if (event.type !== 'user/message') continue
+      const data = event.data as { source?: { kind?: string }; content?: readonly { type?: string; text?: string }[] }
+      if (data.source?.kind !== 'user') continue
+      const text = (data.content ?? [])
+        .filter(block => block.type === 'text' && typeof block.text === 'string')
+        .map(block => block.text)
+        .join('\n')
+        .trim()
+      if (text.length === 0) continue
+      const clipped = text.length > 8_192
+      messages.push({
+        seq: event.seq,
+        role: 'user',
+        excerpt: text.length > 160 ? `${text.slice(0, 157)}...` : text,
+        text: clipped ? text.slice(0, 8_192) : text,
+        ...(clipped ? { truncated: true } : {}),
+        length: text.length,
+      })
+    }
+    return messages
+  }
+
   /** E5: bounded deep-scan source slices, newest first, budgeted (E0 §6). */
   private historyScanSources(session: Session, sourceFilter: 'messages' | 'summaries' | 'both' = 'both'): {
     slices: readonly { ref: string; kind: 'message' | 'summary'; seq: number; text: string }[]
@@ -1629,10 +1667,10 @@ export class CharterService extends Service {
 
     // Messages via the existing candidate surface (user-only, Q14).
     let messages = 0
-    const candidates = this.messageCandidates(session.id)
-    if (candidates.ok) {
-      const newest = candidates.messages.slice(-cap)
-      if (candidates.messages.length > newest.length) truncated = true
+    {
+      const allMessages = this.readUserMessages(session)
+      const newest = allMessages.slice(-cap)
+      if (allMessages.length > newest.length) truncated = true
       for (const message of [...newest].reverse()) {
         if (messages + summaries >= cap) { truncated = true; break }
         const text = (message.text ?? message.excerpt).slice(0, 4_096)
@@ -1641,8 +1679,6 @@ export class CharterService extends Service {
         slices.push({ ref: `m-${message.seq}`, kind: 'message', seq: message.seq, text })
         messages += 1
       }
-    } else {
-      degraded = degraded ?? 'message candidates unavailable; scanning summaries only'
     }
     const filteredSlices = sourceFilter === 'messages'
       ? slices.filter(slice => slice.kind === 'message')
@@ -1678,6 +1714,12 @@ export class CharterService extends Service {
     if (this.config.historyScan.enabled !== true) {
       return { ok: false, code: 'HISTORY_SCAN_DISABLED', message: 'History scan is disabled by the profile configuration' }
     }
+    // Scan consent (P1-3): the scan sends bounded excerpts to the configured
+    // model — require the calibration disclosure acknowledgment as well.
+    const scanCalibration = resolvedCalibrationOptions(this.config.calibration)
+    if (scanCalibration.consentVersion < CALIBRATION_DISCLOSURE_VERSION) {
+      return { ok: false, code: 'CALIBRATION_CONSENT_REQUIRED', message: 'acknowledge the calibration disclosure before running a history scan' }
+    }
     const session = this.ctx.sessions.get(sessionId)
     if (session === undefined) {
       return { ok: false, code: 'NOT_FOUND', message: 'The Session is not live' }
@@ -1702,20 +1744,13 @@ export class CharterService extends Service {
       }
     }
 
-    // L1 cross-contract dedup: never resurface what the charter already holds.
-    const deduped = this.dedupeDeltaCandidates(record, sources.slices.map(slice => ({
-      kind: 'invariant' as const,
-      text: slice.text,
-    })))
-    const survivingRefs = new Set(sources.slices
-      .filter((_, index) => deduped.kept[index] !== undefined)
-      .map(slice => slice.ref))
-    const keptSlices = sources.slices.filter(slice => survivingRefs.has(slice.ref))
+    // All slices go to the model; dedup happens at candidate level below so a
+    // slice holding one known constraint still yields its new candidates.
 
     const calibration = resolvedCalibrationOptions(this.config.calibration)
     const targetLanguage: 'zh' | 'en' = request.targetLanguage
       ?? (calibration.targetLanguage === 'auto' ? 'en' : calibration.targetLanguage)
-    const spanByRef = new Map(keptSlices.map(slice => [slice.ref, slice]))
+    const spanByRef = new Map(sources.slices.map(slice => [slice.ref, slice]))
     const requestInput: CalibrationRequestInput = {
       config: {
         targetLanguage,
@@ -1729,7 +1764,7 @@ export class CharterService extends Service {
       accepted: this.calibrationAccepted(sessionId),
       // Source slices enter as draft items; the history prompt binds each
       // candidate back to exactly one slice ref (the source span).
-      draftItems: keptSlices.map(slice => ({ ref: slice.ref, kind: 'invariant' as const, text: slice.text })),
+      draftItems: sources.slices.map(slice => ({ ref: slice.ref, kind: 'invariant' as const, text: slice.text })),
     }
     const plan = planCalibrationBatches(requestInput, {
       batchCandidates: calibration.batchCandidates,
@@ -1777,13 +1812,30 @@ export class CharterService extends Service {
       return { ok: false, code: 'HISTORY_SCAN_UNAVAILABLE', message: `history scan failed: ${error instanceof Error ? error.message : String(error)}` }
     }
 
+    // L1 cross-contract dedup at candidate level (P1-3): never resurface what
+    // the charter already holds (accepted + pending + rejected).
+    const charterKeys = new Set<string>()
+    for (const item of record.current.items) {
+      if (item.review !== 'accepted' && item.review !== 'pending' && item.review !== 'rejected') continue
+      charterKeys.add(normalizeForDedupe(item.text))
+    }
     const candidates: import('./types.js').CharterHistoryCandidate[] = []
+    let candidateDeduped = 0
     for (const candidate of result.candidates) {
       if (candidate.kind === 'objective') continue
       // Bind each candidate to its cited slice (E0: one span per candidate).
       const spanRef = candidate.mergedFrom?.[0]?.ref
       const slice = spanByRef.get(spanRef ?? '')
       if (slice === undefined) continue
+      const key = normalizeForDedupe(candidate.text)
+      const duplicated = charterKeys.has(key)
+        || [...charterKeys].some(existing =>
+          (existing.length >= 12 || key.length >= 12)
+          && (existing.startsWith(key) || key.startsWith(existing)))
+      if (duplicated) {
+        candidateDeduped += 1
+        continue
+      }
       candidates.push({
         ref: candidate.ref,
         kind: candidate.kind === 'deliverable' ? 'deliverable' : 'invariant',
@@ -1808,7 +1860,7 @@ export class CharterService extends Service {
         scannedMessages: sources.scannedMessages,
         scannedSummaries: sources.scannedSummaries,
         truncated: sources.truncated,
-        deduped: sources.slices.length - keptSlices.length,
+        deduped: candidateDeduped,
       },
       ...(sources.degraded === undefined ? {} : { degraded: sources.degraded }),
       expiresAt: Date.now() + 30 * 60_000,
@@ -1871,21 +1923,18 @@ export class CharterService extends Service {
     // Content-derived: the same run+refs replays exactly; a different ref set
     // within one run is a separate Change Set, not MUTATION_ID_REUSED.
     const mutationId = `histscan-${sha256Text(`${request.scanRunId}:${[...request.refs].sort().join(',')}`).slice(7, 39)}`
+    // Batch provenance is `manual` (an owner-applied selection); the authoritative
+    // per-item source span lives in the attached evidence — a synthetic summary
+    // or message projection here would compute unsupported/mismatch integrity.
     const result = await this.edit({
       sessionId: sessionId as string,
       mutationId,
       baseRevision: view.revision,
       ops,
     }, { kind: 'host' }, {
-      kind: 'compaction-summary',
-      summarySeq: selected[0]!.source.seq,
+      kind: 'manual',
+      actor: 'owner',
       at: Date.now(),
-      sessionId: sessionId as string,
-      projectionVersion: 1,
-      digest: compactionProjectionDigest(
-        { sessionId: sessionId as string, summarySeq: selected[0]!.source.seq, projectionVersion: 1 },
-        { objective: null, invariants: [], deliverables: [] },
-      ),
     }, { hostAttachments: { evidenceByClientRef } })
     if (!result.ok) return { ok: false, code: result.code, message: result.message }
     return { ok: true, applied: selected.length, revision: result.committedRevision }
@@ -2296,7 +2345,8 @@ export class CharterService extends Service {
       capabilities,
       ...(parsedRecord.proposalBatches === undefined ? {} : { proposalBatches: [...parsedRecord.proposalBatches] }),
       ...(parsedRecord.objectiveProposals === undefined ? {} : { objectiveProposals: [...parsedRecord.objectiveProposals] }),
-      ...(parsedRecord.progressProposals === undefined ? {} : { progressProposals: [...parsedRecord.progressProposals] }),
+      // progressProposals intentionally NOT projected onto the view: the wire
+      // view schema is strict; clients read them via charter/progressProposals.
       message: 'This Session is not live in the current Host process; '
         + 'showing the stored charter read-only. Open or start the Session here to edit it.',
     }
@@ -2436,7 +2486,7 @@ export class CharterService extends Service {
       capabilities,
       ...(record.proposalBatches === undefined ? {} : { proposalBatches: [...record.proposalBatches] }),
       ...(record.objectiveProposals === undefined ? {} : { objectiveProposals: [...record.objectiveProposals] }),
-      ...(record.progressProposals === undefined ? {} : { progressProposals: [...record.progressProposals] }),
+      // (progressProposals served via charter/progressProposals; see above.)
     }
   }
 

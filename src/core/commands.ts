@@ -553,10 +553,11 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         if (duplicated !== undefined) {
           throw charterError('INVALID_TRANSITION', `a pending progress proposal for ${item.id} already targets ${op.progress}`)
         }
-        const pendingProgressCount = [...progressProposals.values()]
-          .filter(proposal => proposal.review === 'pending').length
-        if (pendingProgressCount >= 64) {
-          throw charterError('QUOTA_EXCEEDED', 'charter exceeds 64 pending progress proposals')
+        // Hard array cap: the v3 strict parser rejects >64 entries, so the
+        // total length (any review state) must never exceed it — otherwise the
+        // record would fail its own parse after the next write (P1-4).
+        if (progressProposals.size >= 64) {
+          throw charterError('QUOTA_EXCEEDED', 'charter exceeds 64 progress proposals in total; purge settled ones first')
         }
         const id = requireMappedId(input.ids, op.clientRef)
         if (progressProposals.has(id)) throw charterError('INVALID_REFERENCE', `minted proposal id ${id} already exists`)

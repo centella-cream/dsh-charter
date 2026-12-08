@@ -192,7 +192,6 @@ export interface CharterView {
     readonly sourceIntegrity?: import('../core/source-registry.js').SourceIntegrity
   }> | undefined
   readonly objectiveProposals?: import('../core/schemas.js').ObjectiveProposal[] | undefined
-  readonly progressProposals?: import('../core/schemas.js').ProgressProposal[] | undefined
 }
 
 /** Export/initialize/restore are maintenance operations, never model tools. */

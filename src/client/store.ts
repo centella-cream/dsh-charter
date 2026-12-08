@@ -338,12 +338,12 @@ export class CharterSessionSource implements CharterSource {
     if (remote === undefined || typeof (remote as unknown as { progressProposals?: unknown }).progressProposals !== 'function') return []
     const result = await (remote as unknown as {
       progressProposals: (request: { readonly sessionId: SessionId }) => Promise<
-        | { readonly ok: true; readonly value: import('../core/schemas.js').ProgressProposal[] }
+        | { readonly ok: true; readonly value: { readonly proposals: import('../core/schemas.js').ProgressProposal[] } }
         | { readonly ok: false; readonly error: unknown }
       >
     }).progressProposals({ sessionId: this.sessionId }).catch(() => undefined)
     if (result === undefined || !result.ok) return []
-    return result.value
+    return result.value.proposals
   }
 
   /** 0.4.0 E1: deterministic execution diagnostics (stall + ready queue). */
@@ -364,12 +364,24 @@ export class CharterSessionSource implements CharterSource {
   readonly scanHistory = async (targetLanguage?: 'zh' | 'en'): Promise<import('../host/types.js').CharterHistoryScanResult | undefined> => {
     const remote = this.remote
     if (remote === undefined || typeof (remote as unknown as { scanHistory?: unknown }).scanHistory !== 'function') return undefined
+    const resolvedTarget = (() => {
+      if (targetLanguage !== undefined) return targetLanguage
+      const active = (() => {
+        try {
+          return (this.ctx.locale as unknown as { getLocale?: () => { active?: string } }).getLocale?.().active
+        } catch {
+          return undefined
+        }
+      })()
+      const base = active?.toLowerCase().split(/[-_]/u)[0]
+      return base === 'zh' || base === 'en' ? base : undefined
+    })()
     const result = await (remote as unknown as {
       scanHistory: (request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }) => Promise<
         | { readonly ok: true; readonly value: import('../host/types.js').CharterHistoryScanResult }
         | { readonly ok: false; readonly error: unknown }
       >
-    }).scanHistory({ sessionId: this.sessionId, ...(targetLanguage === undefined ? {} : { targetLanguage }) }).catch(() => undefined)
+    }).scanHistory({ sessionId: this.sessionId, ...(resolvedTarget === undefined ? {} : { targetLanguage: resolvedTarget }) }).catch(() => undefined)
     if (result === undefined || !result.ok) return undefined
     return result.value
   }
@@ -698,7 +710,16 @@ export class CharterSessionSource implements CharterSource {
     if (delta.latestSummarySeq < delta.watermarkSeq) return
     this.deltaPolling = true
     try {
-      await collect.call(remote, { sessionId: this.sessionId })
+      const active = (() => {
+        try {
+          return (this.ctx.locale as unknown as { getLocale?: () => { active?: string } }).getLocale?.().active
+        } catch {
+          return undefined
+        }
+      })()
+      const base = active?.toLowerCase().split(/[-_]/u)[0]
+      const targetLanguage = base === 'zh' || base === 'en' ? base : undefined
+      await collect.call(remote, { sessionId: this.sessionId, ...(targetLanguage === undefined ? {} : { targetLanguage }) })
     } catch {
       // Deposit failures are surfaced by the Host (degraded status + notices).
     } finally {

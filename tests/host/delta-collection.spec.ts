@@ -176,6 +176,59 @@ describe('0.4.0 compaction-delta collection (E4)', () => {
     void stale
   })
 
+  it('never collects on an empty charter (bootstrap domain only)', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-delta-emptygate-'))
+    roots.push(root)
+    const ctx = await mount(root)
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('delta-emptygate'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_150 },
+    })
+    await waitForReady(service, session)
+    // Record exists (initialized) but the charter is still empty.
+    const append = session as unknown as { append(type: string, data: unknown): unknown }
+    append.append('compaction/summary', {
+      summary: [{ type: 'text', text: '## Critical Context\n- Must gate deltas on a non-empty charter\n' }],
+    })
+    const collected = await service.collectDelta(session.id)
+    expect(collected).toMatchObject({ ok: true, deposited: 0, revision: 0 })
+    expect(service.view(session).items).toHaveLength(0)
+    // And nothing leaked into the record after the bootstrap draft later runs.
+    expect(service.bootstrap(session.id).available).toBe(true)
+  })
+
+  it('does not re-collect the bootstrap summary after apply (Q12 initial watermark)', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-delta-boot-'))
+    roots.push(root)
+    const ctx = await mount(root)
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('delta-boot'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_160 },
+    })
+    await waitForReady(service, session)
+    const append = session as unknown as { append(type: string, data: unknown): unknown }
+    append.append('compaction/summary', {
+      summary: [{ type: 'text', text: '## Pending Jobs\n- Ship the bootloader first\n' }],
+    })
+    const draft = service.bootstrap(session.id)
+    if (!draft.available) throw new Error('bootstrap unavailable')
+    const applied = await service.applyBootstrap({
+      sessionId: session.id,
+      mutationId: 'boot-apply-1',
+      baseRevision: 0,
+      draftHandle: draft.proposal.draftHandle!,
+      ops: [{ type: 'item.add' as const, item: { clientRef: 'bootstrap-del-0', kind: 'deliverable' as const, text: 'Ship the bootloader first', order: 0, progress: 'not-started' as const } }],
+    })
+    expect(applied).toMatchObject({ ok: true })
+    // The bootstrap apply wrote the initial watermark: no delta re-collection.
+    expect(service.deltaStatusById(session.id)).toMatchObject({
+      ok: true, delta: { watermarkSeq: 1, latestSummarySeq: 0 },
+    })
+    const collected = await service.collectDelta(session.id)
+    expect(collected).toMatchObject({ ok: true, deposited: 0, deduped: 0 })
+    expect(service.view(session).items.filter(item => item.review === 'pending')).toHaveLength(0)
+  })
+
   it('stays off when the profile disables delta collection', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-delta-off-'))
     roots.push(root)

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { PaneScope } from './pane-scope.js'
 import { ActionButton, ErrorDetails, StatusTag } from './pane-ui.js'
 import type { CharterHistoryCandidate } from '../host/types.js'
@@ -93,6 +93,12 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
       setProgressLoaded(true)
     }).catch(() => setProgressError('load-failed'))
   }
+  // P1-1: load on mount and re-load whenever the committed revision moves
+  // (accept/reject apply through the normal Change Set flow).
+  useEffect(() => {
+    loadProgressProposals()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.revision])
   const runHistoryScan = (): void => {
     setScanBusy(true)
     setScanError(undefined)
@@ -413,7 +419,10 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                   </div>
                 </div>
                 <p className="charter-copy">{t('history.body')}</p>
-                {scanError !== undefined && (<div className="charter-notice charter-notice--warning" role="alert">
+                {scanError === 'HISTORY_SCAN_DISABLED' && (<div className="charter-notice" role="status">
+                    <span>{t('history.disabledHint')}</span>
+                  </div>)}
+                {scanError !== undefined && scanError !== 'HISTORY_SCAN_DISABLED' && (<div className="charter-notice charter-notice--warning" role="alert">
                     <span>{t('history.scanFailed', { code: scanError })}</span>
                     <ActionButton variant="outline" onClick={runHistoryScan}>{t('button.retry')}</ActionButton>
                   </div>)}

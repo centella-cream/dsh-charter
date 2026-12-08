@@ -237,7 +237,18 @@ export class CharterRemoteService extends TypertRemoteService {
     },
   })
   scanHistory(request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }): Promise<import('../host/types.js').CharterHistoryScanResult> {
-    return this.ctx.charter.scanHistory(request.sessionId, request)
+    // Pass the real peer actor: the Host enforces owner-only for this
+    // model-spending call (a non-owner peer must not trigger it).
+    let actor: import('../core/schemas.js').CharterActor
+    try {
+      actor = resolveRemoteActor(this.ctx)
+    } catch (error) {
+      if (error instanceof CharterError) {
+        return Promise.resolve({ ok: false, code: error.code, message: error.message })
+      }
+      throw error
+    }
+    return this.ctx.charter.scanHistory(request.sessionId, request, actor)
   }
 
   @remoteMethod({

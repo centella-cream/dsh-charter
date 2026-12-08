@@ -83,7 +83,7 @@ describe('0.4.0 E1/E3 host surfaces', () => {
     })
     expect(proposed).toMatchObject({ ok: true })
     const view = service.view(session)
-    const progress = view.progressProposals ?? []
+    const progress = service.progressProposalsById(session.id)
     expect(progress).toHaveLength(1)
     expect(progress[0]).toMatchObject({ itemId: d1, progress: 'in-progress', review: 'pending' })
     const target = view.items.find(item => item.id === d2)

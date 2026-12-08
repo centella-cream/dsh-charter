@@ -472,3 +472,28 @@ describe('0.4.0 review-fix contracts', () => {
     expect(report.lastProgressRevision).toBe(1)
   })
 })
+
+describe('progress proposal total cap (P1-4)', () => {
+  it('rejects a propose op once the array holds 64 entries in any review state', () => {
+    let record = seedRecord()
+    const proposals = Array.from({ length: 64 }, (_, index) => ({
+      id: `pp-${index}`,
+      itemId: 'item-del-1',
+      progress: (index % 2 === 0 ? 'in-progress' : 'blocked') as 'in-progress' | 'blocked',
+      origin: 'user' as const,
+      review: (index % 3 === 0 ? 'accepted' : index % 3 === 1 ? 'rejected' : 'pending') as 'accepted' | 'rejected' | 'pending',
+      createdRevision: 1,
+      ...(index % 3 === 2 ? {} : { reviewedAtRevision: 1 }),
+    }))
+    record = { ...record, progressProposals: proposals }
+    expect(() => assertRecordConsistency(record, LIMITS)).not.toThrow()
+    expect(() => applyOps({
+      snapshot: record.current,
+      ops: [{ type: 'deliverable.progressPropose', itemId: 'item-del-1', progress: 'done', clientRef: 'pp-65' }],
+      ids: { 'pp-65': 'pp-65' },
+      nextRevision: record.current.revision + 1,
+      limits: LIMITS,
+      progressProposals: proposals,
+    })).toThrow(/exceeds 64 progress proposals in total/)
+  })
+})

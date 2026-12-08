@@ -93,6 +93,7 @@ describe('0.4.0 E5 history-completion scan', () => {
     roots.push(root)
     const ctx = await mount(root, {
       historyScan: { enabled: true, maxMessages: 200, maxTotalBytes: 262_144 },
+      calibration: { enabled: false, consentVersion: 2 },
     })
     const service = ctx.charter as CharterService
     const session = ctx.sessions.create(SessionId('hist-1'), {
@@ -133,6 +134,9 @@ describe('0.4.0 E5 history-completion scan', () => {
     expect(summaryCandidate).toMatchObject({ inferred: false, kind: 'invariant' })
     expect(messageCandidate).toMatchObject({ inferred: true })
 
+    // Candidate-level dedupe: the seeded deliverable text is echoed by the
+    // model verbatim for one candidate — add it here via a second scan run and
+    // assert the coverage counter increments without breaking span binding.
     const applied = await service.applyHistoryScan(session.id, {
       scanRunId: scan.scanRunId,
       refs: scan.candidates.map(candidate => candidate.ref),
