@@ -7,8 +7,9 @@
 > 状态 `Implemented`）。E1–E5 的代码与测试已落地并通过源码门禁（typecheck / Vitest /
 > `npm run check` 含 build 与 smoke）；**发布门禁未执行**——A/B 预注册执行、13+ 真实 Gateway
 > 矩阵、浏览器/AT 证据、README 截图、verification/CHANGELOG/SHA256SUMS 原子批次与人工验收
-> 全部未做，**不推送、不合并候选、不 tag/publish、不宣称 0.4.0 可用**。已知推迟项：草案期
-> 候选边（E0 v1.4，独立立项）、E1 信号④（折叠入信号②，E0 §4）、关系维护诊断细化。
+> 全部未做，**不推送、不合并候选、不 tag/publish、不宣称 0.4.0 可用**。已知推迟项（0.4.x，
+> 2026-12-08 范围变更）：草案期候选边、关系维护诊断细化（边失效提示/覆盖度信号）、E1
+> 信号④（正式折叠入信号②/收工清单诊断）。
 > **版本范围：** `0.4.0`（完整契约功能升级）。与 0.3.4 草案校准补丁线
 > （[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）明确分层：
 > 0.3.4 只提升草案质量与审阅效率；0.4.0 让契约**支撑执行并随会话演进持续增补**。
@@ -130,10 +131,10 @@ deliverable、无环、canonical 顺序、接受时同一 Change Set 校验整�
   的校准层可产出"该候选取代既有条目 X"的 supersede 建议候选（`item.supersede` op 已存在，
   replacement 同 kind 约束不变）；默认不勾选，独立徽章，接受时与依赖边清理在同一
   Change Set（§6.4 规则 7–9）。若 E0 证明误报成本过高，推迟 0.4.x，不阻塞 0.4.0。
-- **(d) 关系维护诊断（确定性）**：Change Set planner 在 supersede/archive/reject 前高亮
-  受影响的入边/出边（`dependencyConflictDiff` 已覆盖 conflict 维度，`src/core/dependencies.ts`；
-  边失效提示是其扩展）；Diagnostics 增加**信息性**"关系覆盖度"信号（active deliverable 中
-  零入边/零出边比例），只提示不门禁——依赖稀疏不是错误，是让用户看见结构现状。
+- **(d) 关系维护诊断（确定性）**：Change Set planner 的冲突提示沿用 0.2.2 已交付的
+  `dependencyConflictDiff`（`src/core/dependencies.ts`）。**边失效提示与关系覆盖度信号移至
+  0.4.x**（2026-12-08 范围变更，与候选边同批：二者共享依赖图候选泳道的 UI 批次）；
+  0.4.0 交付的运行时保障是 §6.4 规则 + P1-6 级联清除（关系提案永不锁死生命周期操作）。
 - `charter_propose` 工具面在 (a)(b) 基础上评估放宽"同一次调用内条目不可互引"的限制
   （core 已支持同批解析；工具面放宽是模型可见变更，进 §3 A/B，Q3/Q13 合并决策）。
 
@@ -362,7 +363,7 @@ fixture、执行类 A/B 预注册执行记录、增量草案隐私/预算/失败
 | E0 详细设计（先行） | schema v3 ADR（含水印/`inferred`/pending relation 形状）、prompt 投影规格、迁移/围栏 fixture 计划、Q1–Q15 决策、A/B 协议预注册、增量/历史补全管线组合图 | 设计评审通过；路线图/权威文档同步修订 |
 | E1 readiness + 停滞检测 v1 | 派生状态、ready queue、收工标准声明与清单诊断、停滞检测（record 内信号 + 待审积压 notice；metadata-only 回执不计入信号） | 派生规则表驱动测试；prompt 预算/确定性门禁；UI 落地 |
 | E2 执行记忆 schema v3 | schema v3（decision/environment、`inferred`、水印、pending relation 形状）、迁移/围栏、decision/environment CRUD 与 evidence 绑定、progress proposal | v2↔v3 round-trip 全矩阵；downgrade 围栏验证 |
-| E3 relation proposal 与关系持续建设（工具面先行） | pending relation op、`charter_propose` 工具面扩展、维护诊断（边失效提示 + 关系覆盖度信号） | 依赖图/Change Set 既有全量测试零回归 + 新增矩阵；模型可见工具面变更过 §3 A/B 门禁 |
+| E3 relation proposal 与关系持续建设（工具面先行） | pending relation op、`charter_propose` 工具面扩展、生命周期级联清除（P1-6） | 依赖图/Change Set 既有全量测试零回归 + 新增矩阵；模型可见工具面变更过 §3 A/B 门禁（边失效提示/覆盖度信号移至 0.4.x，2026-12-08 范围变更） |
 | E4 压缩增量草案 | 水印与空批次回执、触发/单飞/退避、deposit 合同（一摘要一批 + attachment）、跨契约去重、Review Center 分组、开关/披露、增量校准复用与语言归一、`snapshotEvents` 探针结论落地（Q15） | 隐私/预算/失败矩阵门禁；水印幂等（重复触发零重复 deposit）；0.3.x 存量 charter 首采行为验收；同语言默认零模型调用验证 + 跨语言默认翻译受 `languageFollow` 开关与披露验证；**README/用户指南更新落地**（"历史草案仅在空契约出现"与"重新检查"入口语义改写、自动采集 + 跨语言翻译披露、`deltaCollection` 开关文档） |
 | E5 历史补全 | 读路径探针结论落地、有界扫描（含存量摘要回扫入口）、source span、`inferred` 候选流、重跑幂等合同、历史补全候选边 | 隐私/预算门禁；Q14 决策落实验收；Review Center 独立分组验收；**README/用户指南的历史补全与存量回扫章节更新** |
 | E6（条件） | assessor 立项评估 | 仅当 §1.2 证明不足 |

@@ -79,6 +79,10 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
   const addComposer = (kind: 'invariant' | 'deliverable'): void => {
     setComposer(kind)
   }
+  // 0.4.0 E2: execution-memory facts (decision/environment) with inline edit.
+  const factItems = view.items.filter(item =>
+    (item.kind === 'decision' || item.kind === 'environment')
+    && item.review === 'accepted' && item.lifecycle === 'current')
 
   return (
     <>
@@ -252,24 +256,18 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           </div>
         </div>
         <p className="charter-hint">{t('facts.body')}</p>
-        {(() => {
-          const facts = view.items.filter(item =>
-            (item.kind === 'decision' || item.kind === 'environment')
-            && item.review === 'accepted' && item.lifecycle === 'current')
-          if (facts.length === 0) return null
-          return (<ul className="charter-list">
-            {facts.map(item => (<li key={item.id} className="charter-row">
-                <span className="charter-row__text">{item.text}</span>
-                <span className="charter-row__meta">{item.kind === 'decision' ? t('facts.addDecision') : t('facts.addEnvironment')}{item.inferred === true ? ` · ${t('history.inferred')}` : ''}</span>
-                <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.openEditor({ kind: 'edit', item }, view)}>
-                  {t('facts.edit')}
-                </ActionButton>
-                <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'item.archive', itemId: item.id })}>
-                  {t('item.archive')}
-                </ActionButton>
-              </li>))}
-          </ul>)
-        })()}
+        {factItems.length > 0 && (<ul className="charter-list">
+          {factItems.map(item => (<li key={item.id} className="charter-row">
+              <span className="charter-row__text">{item.text}</span>
+              <span className="charter-row__meta">{item.kind === 'decision' ? t('facts.addDecision') : t('facts.addEnvironment')}{item.inferred === true ? ` · ${t('history.inferred')}` : ''}</span>
+              <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.openEditor({ kind: 'edit', item }, view)}>
+                {t('facts.edit')}
+              </ActionButton>
+              <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'item.archive', itemId: item.id })}>
+                {t('item.archive')}
+              </ActionButton>
+            </li>))}
+        </ul>)}
         {editable && (
           <div className="charter-add">
             <div className="charter-messageproposal__kind" role="group" aria-label={t('facts.title')}>
@@ -300,6 +298,11 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
                 </ActionButton>
               </div>
             )}
+          </div>
+        )}
+        {editor !== null && editor.kind !== 'objective' && factItems.some(item => item.id === editor.item.id) && (
+          <div className="charter-inlineeditor">
+            <TextEditor value={editorText} onChange={value => draft.setEditorText(value)} onSave={() => draft.saveEditor(view)} onCancel={() => draft.closeEditor()} maxBytes={view.limits.maxItemBytes} previousBytes={editor.kind === 'edit' ? normalizedBytes(editor.item.text) : undefined} label={t('facts.editAria')} t={(key, values) => t(key as CharterLocaleKey, values)} />
           </div>
         )}
       </section>

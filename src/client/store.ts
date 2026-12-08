@@ -353,12 +353,24 @@ export class CharterSessionSource implements CharterSource {
   readonly collectDelta = async (targetLanguage?: 'zh' | 'en'): Promise<import('../host/types.js').CharterDeltaCollectResult | undefined> => {
     const remote = this.remote
     if (remote === undefined || typeof (remote as unknown as { collectDelta?: unknown }).collectDelta !== 'function') return undefined
+    const resolvedTarget = (() => {
+      if (targetLanguage !== undefined) return targetLanguage
+      const active = (() => {
+        try {
+          return (this.ctx.locale as unknown as { getLocale?: () => { active?: string } }).getLocale?.().active
+        } catch {
+          return undefined
+        }
+      })()
+      const base = active?.toLowerCase().split(/[-_]/u)[0]
+      return base === 'zh' || base === 'en' ? base : undefined
+    })()
     const result = await (remote as unknown as {
       collectDelta: (request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }) => Promise<
         | { readonly ok: true; readonly value: import('../host/types.js').CharterDeltaCollectResult }
         | { readonly ok: false; readonly error: unknown }
       >
-    }).collectDelta({ sessionId: this.sessionId, ...(targetLanguage === undefined ? {} : { targetLanguage }) }).catch(() => undefined)
+    }).collectDelta({ sessionId: this.sessionId, ...(resolvedTarget === undefined ? {} : { targetLanguage: resolvedTarget }) }).catch(() => undefined)
     if (result === undefined || !result.ok) return undefined
     return result.value
   }

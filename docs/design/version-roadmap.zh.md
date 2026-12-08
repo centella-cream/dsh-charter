@@ -30,7 +30,7 @@
   → 0.3.4：契约草案校准（语义聚合/可读改写/保留 0.3.3 语言归一独立回退/diff 审阅；opt-in、零 record schema；已发布）
   → 0.3.5：草案 apply 合同/目标编辑/校准状态回归修复（2026-12-01 已发布）
   → 0.4.0：完整契约功能升级（readiness/ready queue、停滞检测、执行记忆 + record schema v3、
-    关系持续建设（relation proposal + 草案期候选 + 维护诊断）、压缩增量草案（每次压缩自动
+    关系持续建设（relation proposal + 生命周期级联；草案期候选边与维护诊断细化移至 0.4.x）、压缩增量草案（每次压缩自动
     采集 + 增补已有契约，首要能力域）、历史补全草案、可选 assessor；
     范围已决策（2026-11-24；2026-12-08 修订），详细设计 E0 先行）
 ```
@@ -70,7 +70,7 @@ rc.5 修复了与产品承诺冲突的审阅正确性问题：此前历史草案
 - `0.4.0` 为下一功能线（完整契约功能升级，范围已决策 2026-11-24；2026-12-08 修订）：
   readiness/ready queue、停滞检测、执行记忆（decision/environment/evidence/progress
   proposal，record schema v3 + downgrade fence）、关系持续建设（既有条目 pending
-  relation、草案期候选边、维护诊断）、**压缩增量草案（每次压缩自动采集新增候选、审阅后
+  relation 与生命周期级联；草案期候选边/维护诊断细化移至 0.4.x）、**压缩增量草案（每次压缩自动采集新增候选、审阅后
   增补已有契约；自动的只是采集与待审，永不自动生效）**、历史补全草案（手动深扫）、
   条件式 LLM assessor；权威：
   [charter-execution-v1.zh.md](charter-execution-v1.zh.md)（`Proposed`，详细设计 E0 先行）。
@@ -613,4 +613,4 @@ DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/pee
 | `0.3.3` | 结构化草案抽取：`charter/bootstrapDraft` additive Remote、objective `clientRef`、折叠/oversized/ref；自动 zh/en 语言归一（`languageFollow` 可关，失败回退源语言）（已发布） | record schema/domain、prompt 投影、模型工具面变更、破坏 legacy bootstrap/apply、无开关的无界模型调用 |
 | `0.3.5` | 草案 apply 合同与状态机修复：Host `items` 与 client 读端统一、校准/翻译串行、目标文本可编辑、apply 错误详情；2026-12-01 已发布 | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、"提升模型执行表现/完整性"宣称、未经审查/人工验收发布 |
 | `0.3.4` | 契约草案校准补丁线：`calibrateBootstrap`/`calibrationStatus` additive Remote、`applyBootstrap` additive 扩展、宿主自适应分批校准（每批 one-shot、受限并发、拆批重试、Host 跨批归并；opt-in + consentVersion + A/B 预注册）、`evidence.excerpt` provenance（零 record schema 变更）、保留 0.3.3 语言归一独立回退 | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、既有 bootstrap/apply 行为变化、"提升模型执行表现/完整性"宣称、未经人工验收发布 |
-| `0.4.0` | 完整契约功能升级：readiness/ready queue 与停滞检测（prompt 投影变更）、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence，含水印/`inferred`/pending relation 形状）、关系持续建设（pending relation、草案期候选边、维护诊断；确定性抽取禁止猜依赖）、压缩增量草案（自动采集 + Change Set 增补，永不自动生效）、历史补全草案（手动深扫）、条件式 assessor；执行类 A/B | 未经 E0 详细设计与评审直接实现、无迁移 fixture/downgrade 围栏的 schema v3、模型直接写契约、增量草案自动生效/自动 apply/pending 进 prompt、确定性抽取器猜测依赖关系、强制执行策略、未经 A/B 预注册默认开启模型可见变更、E1–E5 未全部达标即发布（完整 0.4.0，不设拆版）、未经人工验收发布 |
+| `0.4.0` | 完整契约功能升级：readiness/ready queue 与停滞检测（prompt 投影变更）、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence，含水印/`inferred`/pending relation 形状）、关系持续建设（pending relation 与生命周期级联；草案期候选边/维护诊断细化移至 0.4.x；确定性抽取禁止猜依赖）、压缩增量草案（自动采集 + Change Set 增补，永不自动生效）、历史补全草案（手动深扫）、条件式 assessor；执行类 A/B | 未经 E0 详细设计与评审直接实现、无迁移 fixture/downgrade 围栏的 schema v3、模型直接写契约、增量草案自动生效/自动 apply/pending 进 prompt、确定性抽取器猜测依赖关系、强制执行策略、未经 A/B 预注册默认开启模型可见变更、E1–E5 未全部达标即发布（完整 0.4.0，不设拆版）、未经人工验收发布 |

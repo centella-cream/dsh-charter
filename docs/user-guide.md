@@ -135,6 +135,11 @@ proposal list and batches section), never selected by default and never self-app
 "Collect now" when collection is paused or behind. Set `deltaCollection.enabled: false` to turn collection
 off; the same `languageFollow` switch governs cross-language background translation of those drafts.
 
+The **History completion scan** section offers a bounded deep scan of this session's messages and summaries
+(`historyScan.enabled`, off by default; each scan is a manual action and sends the bounded excerpts to your
+configured model). Scanning requires the calibration disclosure acknowledgment at the profile level — you
+will see `CALIBRATION_CONSENT_REQUIRED` until it is acknowledged.
+
 1. Open a started Session. The header shows Chat, Trajectory, then Charter. If Charter is missing, confirm the
    profile boot graph contains `dsh-charter/client.js` and that the Session is not blank (a blank Session hides
    the View tab bar). The Charter tab is registered once at a stable high order, so it follows Chat, Trajectory, and

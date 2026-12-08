@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { CharterSessionSource } from '../../src/client/store.js'
+
+/** Minimal ClientContext stand-in: locale only; remote is injected directly. */
+function makeCtx(locale: string | undefined): never {
+  return {
+    locale: { getLocale: () => ({ active: locale }) },
+  } as never
+}
+
+function makeRemote(probes: {
+  collectDelta?: (request: { readonly sessionId: string; readonly targetLanguage?: 'zh' | 'en' }) => Promise<
+    | { readonly ok: true; readonly value: { readonly deposited: number; readonly deduped: number; readonly throughSeq: number; readonly revision: number } }
+    | { readonly ok: false; readonly error: unknown }
+  >
+  progressProposals?: (request: { readonly sessionId: string }) => Promise<
+    | { readonly ok: true; readonly value: { readonly proposals: readonly { id: string }[] } }
+    | { readonly ok: false; readonly error: unknown }
+  >
+}): never {
+  return probes as never
+}
+
+function makeSource(locale: string | undefined, remote: unknown): CharterSessionSource {
+  const source = new CharterSessionSource(makeCtx(locale), SessionId('ui-test') as never)
+  ;(source as unknown as { remote: unknown }).remote = remote
+  return source
+}
+
+describe('0.4.0 client source wrappers', () => {
+  it('unwraps the { proposals } envelope from the remote', async () => {
+    const remote = makeRemote({
+      progressProposals: async () => ({ ok: true, value: { proposals: [{ id: 'p-1' }, { id: 'p-2' }] } }),
+    })
+    const source = makeSource('zh', remote)
+    await expect(source.progressProposals()).resolves.toHaveLength(2)
+  })
+
+  it('passes the locale-derived target language to manual delta collection', async () => {
+    const seen: Array<{ readonly sessionId: string; readonly targetLanguage?: 'zh' | 'en' }> = []
+    const remote = makeRemote({
+      collectDelta: async request => {
+        seen.push(request)
+        return { ok: true, value: { deposited: 0, deduped: 0, throughSeq: 1, revision: 1 } }
+      },
+    })
+    const source = makeSource('zh', remote)
+    const result = await source.collectDelta()
+    expect(result).toMatchObject({ deposited: 0 })
+    expect(seen[0]?.targetLanguage).toBe('zh')
+  })
+
+  it('omits the target language for unknown locales', async () => {
+    const seen: Array<{ readonly sessionId: string; readonly targetLanguage?: 'zh' | 'en' }> = []
+    const remote = makeRemote({
+      collectDelta: async request => {
+        seen.push(request)
+        return { ok: true, value: { deposited: 0, deduped: 0, throughSeq: 1, revision: 1 } }
+      },
+    })
+    const source = makeSource('fr', remote)
+    await source.collectDelta()
+    expect(seen[0]?.targetLanguage).toBeUndefined()
+  })
+})
