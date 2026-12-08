@@ -590,6 +590,42 @@ export const charterCalibrationStatusRequestSchema = z.object({
   sessionId: z.string().min(1).max(256),
 }).strict()
 
+export const charterDeltaStatusResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    delta: z.object({
+      latestSummarySeq: z.number().int().nonnegative(),
+      watermarkSeq: z.number().int().nonnegative(),
+      pending: z.boolean(),
+      degraded: z.string().optional(),
+    }).strict(),
+  }).strict(),
+  z.object({
+    ok: z.literal(false),
+    code: z.string(),
+    message: z.string(),
+  }).strict(),
+])
+
+export const charterDeltaSessionRequestSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+}).strict()
+
+export const charterDeltaCollectResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    deposited: z.number().int().nonnegative(),
+    deduped: z.number().int().nonnegative(),
+    throughSeq: z.number().int().nonnegative(),
+    revision: z.number().int().nonnegative(),
+  }).strict(),
+  z.object({
+    ok: z.literal(false),
+    code: z.string(),
+    message: z.string(),
+  }).strict(),
+])
+
 export const charterCalibrationStatusResultSchema = z.object({
   status: z.enum(['available', 'unavailable-host', 'unconfigured', 'disabled', 'consent-required']),
   resolved: z.object({ provider: z.string(), model: z.string() }).strict().optional(),
@@ -740,6 +776,12 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'charter/bootstrapDraft': (
       request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly awaitTranslation?: boolean },
     ) => Promise<RemoteResult<CharterBootstrapDraftResult>>
+    'charter/deltaStatus': (
+      request: { readonly sessionId: SessionId },
+    ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaStatusResult>>
+    'charter/collectDelta': (
+      request: { readonly sessionId: SessionId },
+    ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaCollectResult>>
     'charter/calibrationStatus': (
       request: { readonly sessionId: SessionId },
     ) => Promise<RemoteResult<CharterCalibrationStatusResult>>
@@ -808,6 +850,12 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       bootstrapDraft: (
         request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly awaitTranslation?: boolean },
       ) => Promise<RemoteResult<CharterBootstrapDraftResult>>
+      deltaStatus: (
+        request: { readonly sessionId: SessionId },
+      ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaStatusResult>>
+      collectDelta: (
+        request: { readonly sessionId: SessionId },
+      ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaCollectResult>>
       calibrationStatus: (
         request: { readonly sessionId: SessionId },
       ) => Promise<RemoteResult<CharterCalibrationStatusResult>>

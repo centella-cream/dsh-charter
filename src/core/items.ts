@@ -37,7 +37,6 @@ export function normalizeItemShape(item: CharterItem): CharterItem {
     ...(item.supersededBy === undefined ? {} : { supersededBy: item.supersededBy }),
     ...(item.proposalBatchId === undefined ? {} : { proposalBatchId: item.proposalBatchId }),
     ...(item.reviewedAtRevision === undefined ? {} : { reviewedAtRevision: item.reviewedAtRevision }),
-    ...(item.proposedRequires === undefined ? {} : { proposedRequires: [...item.proposedRequires] }),
     ...(item.validity === undefined ? {} : { validity: item.validity }),
     ...(item.evidence === undefined ? {} : { evidence: [...item.evidence] }),
     ...(item.contentModified === true ? { contentModified: true } : {}),
@@ -46,13 +45,21 @@ export function normalizeItemShape(item: CharterItem): CharterItem {
     return {
       kind: 'deliverable',
       ...common,
+      ...(item.proposedRequires === undefined ? {} : { proposedRequires: [...item.proposedRequires] }),
       progress: item.progress,
       ...(item.requires === undefined || item.requires.length === 0
         ? {}
         : { requires: [...item.requires] }),
     }
   }
-  return { kind: 'invariant', ...common }
+  if (item.kind === 'decision' || item.kind === 'environment') {
+    return {
+      kind: item.kind,
+      ...common,
+      ...(item.inferred === true ? { inferred: true as const } : {}),
+    }
+  }
+  return { kind: 'invariant', ...common, ...(item.proposedRequires === undefined ? {} : { proposedRequires: [...item.proposedRequires] }) }
 }
 
 export function canonicalItems<T extends OrderedItem>(items: Iterable<T>): readonly T[] {

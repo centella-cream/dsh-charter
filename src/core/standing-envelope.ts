@@ -7,7 +7,7 @@ export const STANDING_TOOL_MAX_ITEMS = 64
 export const STANDING_TOOL_MAX_BYTES = 32 * 1_024
 
 export interface StandingToolItem {
-  readonly kind: 'invariant' | 'deliverable'
+  readonly kind: CharterItem['kind']
   readonly text: string
   readonly verification: CharterItem['verification']['state']
   readonly progress: string | null

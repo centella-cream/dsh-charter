@@ -14,9 +14,11 @@ import {
   charterError,
   type CharterErrorCode,
 } from '../core/errors.js'
-import { bootstrapFromEvents } from '../core/bootstrap.js'
-import { structuredFromEvents, STRUCTURED_EXTRACTOR_VERSION } from '../core/structured-bootstrap.js'
+import { bootstrapFromEvents, compactionSummaryEvent } from '../core/bootstrap.js'
+
+import { structuredFromEvents, structuredFromSummary, normalizeForDedupe, hasExplicitObjectiveLabel, STRUCTURED_EXTRACTOR_VERSION } from '../core/structured-bootstrap.js'
 import { translateDraftItems, targetLanguageOf, type DraftLlmRuntime } from './draft-translation.js'
+import { filterContractDraftItems } from './draft-calibration.js'
 import {
   CALIBRATION_DISCLOSURE,
   CALIBRATION_DISCLOSURE_VERSION,
@@ -51,6 +53,7 @@ import {
   CHARTER_RECORD_SCHEMA_VERSION,
   charterRecordSchema,
   charterRecordV1Schema,
+  charterRecordV2Schema,
   charterBootstrapApplyRequestSchema,
   type CharterActor,
   type CharterEditRequest,
@@ -64,7 +67,8 @@ import {
   commitRecord,
   createEmptyRecord,
   legacyValidityFor,
-  migrateRecordV1ToV2,
+  migrateRecordV2ToV3,
+  migrateRecordV1ToV3,
   isRecordOverBudget,
   maintenanceRequestDigestOf,
   MutationReplay,
@@ -188,7 +192,25 @@ export interface CharterConfig extends CharterLimits {
   readonly languageFollowProvider?: string
   readonly languageFollowModel?: string
   readonly calibration: CharterCalibrationOptions
+  /** 0.4.0 compaction-delta draft collection (E0 §5). */
+  readonly deltaCollection: {
+    readonly enabled: boolean
+    readonly maxCandidates: number
+    readonly maxSummaryBytes: number
+    readonly backoffMs: number
+    readonly maxAttempts: number
+  }
+  /** 0.4.0 stall detection threshold (E0 §4). */
+  readonly stall: { readonly revisionThreshold: number }
 }
+
+const DEFAULT_DELTA_COLLECTION = {
+  enabled: true,
+  maxCandidates: 24,
+  maxSummaryBytes: 65_536,
+  backoffMs: 60_000,
+  maxAttempts: 3,
+} as const
 
 function resolvedCalibrationOptions(value: CharterCalibrationOptions): ResolvedCalibrationOptions {
   return { ...DEFAULT_CALIBRATION_OPTIONS, ...value }
@@ -200,6 +222,8 @@ export const DEFAULT_CHARTER_CONFIG: CharterConfig = {
   languageFollow: true,
   languageFollowTimeoutMs: 60_000,
   calibration: DEFAULT_CALIBRATION_OPTIONS,
+  deltaCollection: DEFAULT_DELTA_COLLECTION,
+  stall: { revisionThreshold: 8 },
 }
 
 export const Config: Schema<CharterConfig> = Schema.object({
@@ -221,6 +245,16 @@ export const Config: Schema<CharterConfig> = Schema.object({
   languageFollowTimeoutMs: Schema.number().step(1).min(1_000).max(300_000).default(DEFAULT_CHARTER_CONFIG.languageFollowTimeoutMs),
   languageFollowProvider: Schema.string(),
   languageFollowModel: Schema.string(),
+  deltaCollection: Schema.object({
+    enabled: Schema.boolean().default(DEFAULT_DELTA_COLLECTION.enabled).description('Automatically collect pending draft candidates after every compaction summary (0.4.0). Collection never applies anything.'),
+    maxCandidates: Schema.number().step(1).min(1).max(128).default(DEFAULT_DELTA_COLLECTION.maxCandidates).description('Candidate cap per delta deposit.'),
+    maxSummaryBytes: Schema.number().step(1).min(1_024).max(1_048_576).default(DEFAULT_DELTA_COLLECTION.maxSummaryBytes).description('Per-summary extraction input cap.'),
+    backoffMs: Schema.number().step(1).min(1_000).max(3_600_000).default(DEFAULT_DELTA_COLLECTION.backoffMs).description('Backoff base after a failed deposit.'),
+    maxAttempts: Schema.number().step(1).min(1).max(10).default(DEFAULT_DELTA_COLLECTION.maxAttempts).description('Consecutive failures before delta collection degrades.'),
+  }).default(DEFAULT_DELTA_COLLECTION),
+  stall: Schema.object({
+    revisionThreshold: Schema.number().step(1).min(1).max(256).default(DEFAULT_CHARTER_CONFIG.stall.revisionThreshold).description('Consecutive revisions without execution progress before the stall signal fires.'),
+  }).default(DEFAULT_CHARTER_CONFIG.stall),
   calibration: Schema.object({
     enabled: Schema.boolean().description('Opt-in draft calibration. Sends compaction draft text and current charter items to the configured model; results are review-only proposals.').default(DEFAULT_CALIBRATION_OPTIONS.enabled),
     consentVersion: Schema.number().step(1).min(0).description(CALIBRATION_DISCLOSURE).default(DEFAULT_CALIBRATION_OPTIONS.consentVersion),
@@ -292,6 +326,16 @@ function futureSchemaRecordState(
     recoverable: false,
     ...(observed === undefined ? {} : { observedRevision: observed }),
   }
+}
+
+function parseStoredRecord(stored: unknown): CharterRecord | undefined {
+  const current = charterRecordSchema.safeParse(stored)
+  if (current.success) return current.data
+  const legacyV2 = charterRecordV2Schema.safeParse(stored)
+  if (legacyV2.success) return migrateRecordV2ToV3(legacyV2.data)
+  const legacyV1 = charterRecordV1Schema.safeParse(stored)
+  if (legacyV1.success) return migrateRecordV1ToV3(legacyV1.data)
+  return undefined
 }
 
 interface Inspection {
@@ -377,6 +421,9 @@ export class CharterService extends Service {
   private readonly calibrationCache = new Map<string, { readonly result: CharterCalibrationResult; readonly at: number }>()
   private readonly calibrationJobs = new Map<string, Promise<CharterCalibrationResult>>()
   private readonly calibrationRuns = new Map<string, { readonly result: CharterCalibrationResult; readonly draftHandle: string; readonly at: number }>()
+  private readonly deltaInflight = new Set<SessionIdType>()
+  private readonly deltaFailures = new Map<SessionIdType, { count: number; lastAt: number }>()
+  private readonly deltaDegraded = new Map<SessionIdType, string>()
   private sessionsTable: KvTable<SessionIdType, CharterRecord> | undefined
   private archivesTable: KvTable<string, CharterArchiveCacheEntry> | undefined
   private archivesDomain: { close(): Promise<void> } | undefined
@@ -407,14 +454,8 @@ export class CharterService extends Service {
 
   private inspectionOf(session: Session, stored: unknown): Inspection {
     const digest = recordDigestOf(stored)
-    let parsed = charterRecordSchema.safeParse(stored)
-    if (!parsed.success) {
-      const legacy = charterRecordV1Schema.safeParse(stored)
-      if (legacy.success) {
-        parsed = { success: true, data: migrateRecordV1ToV2(legacy.data) }
-      }
-    }
-    if (!parsed.success) {
+    const parsedRecord = parseStoredRecord(stored)
+    if (parsedRecord === undefined) {
       const observedVersion = finiteRecordSchemaVersion(stored)
       if (observedVersion !== undefined && observedVersion > CHARTER_RECORD_SCHEMA_VERSION) {
         return { digest, state: futureSchemaRecordState(digest, stored), raw: stored }
@@ -438,7 +479,7 @@ export class CharterService extends Service {
       }
     }
     try {
-      assertRecordConsistency(parsed.data, this.config)
+      assertRecordConsistency(parsedRecord, this.config)
     } catch {
       return {
         digest,
@@ -447,15 +488,15 @@ export class CharterService extends Service {
           kind: 'invalid',
           reason: 'consistency',
           recordDigest: digest,
-          recoverable: sameIdentity(parsed.data, session),
-          observedRevision: parsed.data.current.revision,
+          recoverable: sameIdentity(parsedRecord, session),
+          observedRevision: parsedRecord.current.revision,
         },
       }
     }
-    if (!sameIdentity(parsed.data, session)) {
+    if (!sameIdentity(parsedRecord, session)) {
       return { digest, state: { kind: 'lifecycle-mismatch', recordDigest: digest }, raw: stored }
     }
-    return { digest, state: { kind: 'healthy', recordDigest: digest }, record: parsed.data, raw: stored }
+    return { digest, state: { kind: 'healthy', recordDigest: digest }, record: parsedRecord, raw: stored }
   }
 
   private recordStateFor(session: Session): CharterRecordState {
@@ -671,22 +712,18 @@ export class CharterService extends Service {
         this.ctx.logger.warn(`charter: archive cache is unavailable: ${describeError(error)}`)
       }
       for (const [id, stored] of rawTable.entries()) {
-        let parsed = charterRecordSchema.safeParse(stored)
-        if (!parsed.success) {
-          const legacy = charterRecordV1Schema.safeParse(stored)
-          if (legacy.success) parsed = { success: true, data: migrateRecordV1ToV2(legacy.data) }
-        }
-        if (!parsed.success) {
+        const parsedRecord = parseStoredRecord(stored)
+        if (parsedRecord === undefined) {
           // One unreadable or forward-skewed document must degrade only its
           // own Session; keep the raw document untouched for diagnosis.
           this.invalidRecords.add(id)
-          const message = `Stored charter cannot be read by this version: ${parsed.error.message}`
+          const message = 'Stored charter cannot be read by this version'
           this.unavailable.set(id, message)
           this.ctx.logger.error(`charter: ${id}: ${message}`)
           continue
         }
         try {
-          assertRecordConsistency(parsed.data, this.config)
+          assertRecordConsistency(parsedRecord, this.config)
         } catch (error) {
           this.unavailable.set(id, `Stored charter is inconsistent: ${describeError(error)}`)
           this.ctx.logger.error(`charter: stored record for ${id} is inconsistent and has been disabled: ${describeError(error)}`)
@@ -1121,6 +1158,288 @@ export class CharterService extends Service {
   }
 
   /** Optional calibration capability/status, read separately from strict view capabilities. */
+  /** Latest compaction summary seq, bounded by the single event-reader boundary (Q15). */
+  private latestSummarySeq(session: Session): number | { error: string } | string {
+    try {
+      const events = readSessionEvents(session)
+      let latest = 0
+      for (const event of events) {
+        if (compactionSummaryEvent({
+          type: event.type,
+          seq: event.seq,
+          time: event.time,
+          data: event.data,
+        }) !== undefined && event.seq > latest) {
+          latest = event.seq
+        }
+      }
+      return latest
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  private watermarkFor(record: CharterRecord | undefined): number {
+    return record?.deltaWatermarkSeq ?? 0
+  }
+
+  /** 0.4.0 deltaStatus: additive read-only probe consumed by the new client. */
+  deltaStatusById(sessionId: SessionIdType): import('./types.js').CharterDeltaStatusResult {
+    const session = this.ctx.sessions.get(sessionId)
+    if (session === undefined) {
+      return { ok: false, code: 'NOT_FOUND', message: 'The Session is not live' }
+    }
+    const latest = this.latestSummarySeq(session)
+    if (typeof latest !== 'number') {
+      return { ok: false, code: 'UNAVAILABLE', message: `session events are not readable: ${latest}` }
+    }
+    const record = this.recordFor(session)
+    return {
+      ok: true,
+      delta: {
+        latestSummarySeq: latest,
+        watermarkSeq: this.watermarkFor(record),
+        pending: this.deltaInflight.has(sessionId),
+        ...(this.deltaDegraded.get(sessionId) === undefined ? {} : { degraded: this.deltaDegraded.get(sessionId)! }),
+      },
+    }
+  }
+
+  /**
+   * Metadata-only delta watermark advance (E0 Q9): the per-Session mutation
+   * queue serializes against business edits; revision, history and digests are
+   * untouched, so stall signals never see this write.
+   */
+  private async advanceDeltaWatermark(
+    session: Session,
+    throughSeq: number,
+    receipt: import('../core/schemas.js').DeltaScanReceipt,
+  ): Promise<void> {
+    const table = this.requireTable()
+    await this.runMutationQueue(session, async () => {
+      await table.update(session.id, stored => {
+        const record = parseStoredRecord(stored)
+        if (record === undefined) {
+          throw charterError('UNAVAILABLE', 'Stored charter cannot be updated in its current state')
+        }
+        const previous = record.deltaWatermarkSeq ?? 0
+        if (throughSeq < previous) {
+          throw charterError('INVALID_TRANSITION', `delta watermark cannot move backwards (${previous} -> ${throughSeq})`)
+        }
+        const receipts = [...(record.deltaScanReceipts ?? []), receipt].slice(-8)
+        const next: CharterRecord = {
+          ...record,
+          deltaWatermarkSeq: throughSeq,
+          deltaScanReceipts: receipts,
+        }
+        assertRecordConsistency(next, this.config)
+        return next
+      })
+      this.recordStates.set(session.id, {
+        kind: 'healthy',
+        recordDigest: recordDigestOf(table.get(session.id)),
+      })
+      this.publish(session.id)
+    })
+  }
+
+  /** Deterministic L1 cross-contract dedup (E0 Q11): accepted + pending + rejected keys. */
+  private dedupeDeltaCandidates(
+    record: CharterRecord,
+    candidates: readonly { readonly kind: 'invariant' | 'deliverable'; readonly text: string }[],
+  ): { kept: readonly { readonly kind: 'invariant' | 'deliverable'; readonly text: string }[]; deduped: number } {
+    const keys = new Set<string>()
+    for (const item of record.current.items) {
+      keys.add(normalizeForDedupe(item.text))
+    }
+    const kept: { kind: 'invariant' | 'deliverable'; text: string }[] = []
+    let deduped = 0
+    for (const candidate of candidates) {
+      const key = normalizeForDedupe(candidate.text)
+      const shorter = key.length <= key.length ? key : key
+      const duplicated = keys.has(key)
+        || [...keys].some(existing =>
+          (existing.length >= 12 || shorter.length >= 12)
+          && (existing.startsWith(key) || key.startsWith(existing)))
+      if (duplicated) {
+        deduped += 1
+        continue
+      }
+      keys.add(key)
+      kept.push(candidate)
+    }
+    return { kept, deduped }
+  }
+
+  /** 0.4.0 compaction-delta collection: watermark catch-up, one summary per deposit. */
+  async collectDelta(sessionId: SessionIdType): Promise<import('./types.js').CharterDeltaCollectResult> {
+    if (this.config.deltaCollection.enabled !== true) {
+      return { ok: false, code: 'UNAVAILABLE', message: 'Delta collection is disabled by the profile configuration' }
+    }
+    const session = this.ctx.sessions.get(sessionId)
+    if (session === undefined) {
+      return { ok: false, code: 'NOT_FOUND', message: 'The Session is not live' }
+    }
+    if (this.deltaInflight.has(sessionId)) {
+      const record = this.recordFor(session)
+      return {
+        ok: true,
+        deposited: 0,
+        deduped: 0,
+        throughSeq: this.watermarkFor(record),
+        revision: record?.current.revision ?? 0,
+      }
+    }
+    const latest = this.latestSummarySeq(session)
+    if (typeof latest !== 'number') {
+      this.deltaDegraded.set(sessionId, `session events unavailable: ${latest}`)
+      return { ok: false, code: 'UNAVAILABLE', message: 'Session events are not readable' }
+    }
+    this.deltaInflight.add(sessionId)
+    try {
+      let record = this.recordFor(session)
+      if (record === undefined) {
+        return { ok: false, code: 'INITIALIZATION_REQUIRED', message: 'Charter record is not initialized' }
+      }
+      const failures = this.deltaFailures.get(sessionId)
+      if (failures !== undefined && failures.count >= this.config.deltaCollection.maxAttempts) {
+        return {
+          ok: false,
+          code: 'UNAVAILABLE',
+          message: this.deltaDegraded.get(sessionId) ?? 'Delta collection is degraded after repeated failures',
+        }
+      }
+      let depositedTotal = 0
+      let dedupedTotal = 0
+      // The watermark is the NEXT summary seq to collect (seq space is
+      // 0-based, so a fresh charter starts at 0; E0 Q9).
+      const watermarkStart = this.watermarkFor(record)
+      for (let seq = watermarkStart; seq <= latest; seq += 1) {
+        // Find the summary event with this exact seq (ascending catch-up order).
+        const events = readSessionEvents(session)
+        const event = events.find(candidate => candidate.seq === seq)
+        const parsed = event === undefined ? undefined : compactionSummaryEvent({
+          type: event.type,
+          seq: event.seq,
+          time: event.time,
+          data: event.data,
+        })
+        if (parsed === undefined) {
+          // Not a summary (or unreadable): advance past it with an empty receipt.
+          await this.advanceDeltaWatermark(session, seq + 1, {
+            at: Date.now(), throughSeq: seq, deposited: 0, deduped: 0, empty: true,
+          })
+          continue
+        }
+        if (utf8Bytes(parsed.text) > this.config.deltaCollection.maxSummaryBytes) {
+          await this.advanceDeltaWatermark(session, seq + 1, {
+            at: Date.now(), throughSeq: seq, deposited: 0, deduped: 0, empty: true,
+            reason: 'summary exceeds deltaCollection.maxSummaryBytes',
+          })
+          continue
+        }
+        const extraction = structuredFromSummary(parsed.text, this.config)
+        const filtered = filterContractDraftItems(
+          extraction.items
+            .filter(item => item.kind !== 'objective')
+            .map(item => ({ ref: item.ref, kind: item.kind as 'invariant' | 'deliverable', text: item.text })),
+        )
+        const recordNow = this.recordFor(session) ?? record
+        const nonObjective = filtered.items
+          .filter(item => item.kind !== 'objective')
+          .map(item => ({ kind: item.kind as 'invariant' | 'deliverable', text: item.text }))
+        const deduped = this.dedupeDeltaCandidates(recordNow, nonObjective)
+        // Delta deposits keep only explicitly labeled objectives: the
+        // first-paragraph fallback is a bootstrap heuristic, not a delta signal.
+        const objectiveCandidate = extraction.objective !== null && hasExplicitObjectiveLabel(parsed.text)
+          ? extraction.objective
+          : null
+        const capped = deduped.kept.slice(0, this.config.deltaCollection.maxCandidates)
+        if (capped.length === 0 && objectiveCandidate === null) {
+          await this.advanceDeltaWatermark(session, seq + 1, {
+            at: Date.now(), throughSeq: seq,
+            deposited: 0, deduped: deduped.deduped, empty: true,
+          })
+          dedupedTotal += deduped.deduped
+          continue
+        }
+        // Build one deposit Change Set: pending item proposals + optional
+        // objective proposal, evidence attached through the Host-only channel.
+        const baseOrder = recordNow.current.items.reduce((max, item) => Math.max(max, item.order), -1) + 1
+        const ops: import('../core/schemas.js').CharterOp[] = []
+        const evidenceByClientRef: Record<string, readonly import('../core/schemas.js').CharterEvidence[]> = {}
+        capped.forEach((candidate, index) => {
+          const clientRef = `dd-${seq}-${index}`
+          const excerpt = candidate.text.slice(0, 512)
+          evidenceByClientRef[clientRef] = [{
+            kind: 'compaction-summary',
+            sessionId: sessionId as string,
+            seq,
+            projectionVersion: 1,
+            digest: sha256Text(`${clientRef} ${excerpt}`),
+            excerpt,
+          }]
+          ops.push({
+            type: 'item.propose',
+            item: candidate.kind === 'invariant'
+              ? { clientRef, kind: 'invariant', text: candidate.text, order: baseOrder + index }
+              : { clientRef, kind: 'deliverable', text: candidate.text, order: baseOrder + index, progress: 'not-started' },
+          })
+        })
+        if (objectiveCandidate !== null && ops.length < this.config.deltaCollection.maxCandidates + 1) {
+          ops.push({ type: 'objective.propose', clientRef: `dd-${seq}-obj`, text: objectiveCandidate })
+        }
+        const proposalSource: import('../core/schemas.js').ProposalSource = {
+          kind: 'compaction-summary',
+          summarySeq: seq,
+          at: Math.round(Date.now()),
+          sessionId: sessionId as string,
+          projectionVersion: 1,
+          digest: compactionProjectionDigest(
+            { sessionId: sessionId as string, summarySeq: seq, projectionVersion: 1 },
+            {
+              objective: objectiveCandidate,
+              invariants: capped.filter(candidate => candidate.kind === 'invariant').map(candidate => candidate.text),
+              deliverables: capped.filter(candidate => candidate.kind === 'deliverable').map(candidate => candidate.text),
+            },
+          ),
+        }
+        const result = await this.edit({
+          sessionId: sessionId as string,
+          mutationId: `delta-${sessionId}-${seq}`,
+          baseRevision: recordNow.current.revision,
+          ops,
+        }, { kind: 'host' }, proposalSource, { hostAttachments: { evidenceByClientRef } })
+        if (!result.ok) {
+          const attempts = (this.deltaFailures.get(sessionId)?.count ?? 0) + 1
+          this.deltaFailures.set(sessionId, { count: attempts, lastAt: Date.now() })
+          if (attempts >= this.config.deltaCollection.maxAttempts) {
+            this.deltaDegraded.set(sessionId, `delta deposit failed ${attempts} times: ${result.message}`.slice(0, 256))
+          }
+          return { ok: false, code: result.code, message: `delta deposit failed: ${result.message}` }
+        }
+        this.deltaFailures.delete(sessionId)
+        this.deltaDegraded.delete(sessionId)
+        depositedTotal += capped.length
+        dedupedTotal += deduped.deduped
+        await this.advanceDeltaWatermark(session, seq + 1, {
+          at: Date.now(), throughSeq: seq,
+          deposited: capped.length, deduped: deduped.deduped, empty: false,
+        })
+        record = this.recordFor(session) ?? record
+      }
+      return {
+        ok: true,
+        deposited: depositedTotal,
+        deduped: dedupedTotal,
+        throughSeq: this.watermarkFor(this.recordFor(session)),
+        revision: this.recordFor(session)?.current.revision ?? 0,
+      }
+    } finally {
+      this.deltaInflight.delete(sessionId)
+    }
+  }
+
   calibrationStatus(sessionId: SessionIdType): CharterCalibrationStatusResult {
     const consent = {
       required: CALIBRATION_DISCLOSURE_VERSION,
@@ -1157,7 +1476,9 @@ export class CharterService extends Service {
     const record = this.recordFor(session)
     if (record === undefined) return []
     return record.current.items
-      .filter(item => item.lifecycle === 'current' && item.review === 'accepted')
+      .filter((item): item is Extract<import('../core/schemas.js').CharterItem, { kind: 'invariant' | 'deliverable' }> =>
+        item.lifecycle === 'current' && item.review === 'accepted'
+        && (item.kind === 'invariant' || item.kind === 'deliverable'))
       .map(item => ({ kind: item.kind, text: item.text }))
   }
 
@@ -1470,11 +1791,7 @@ export class CharterService extends Service {
     }
     // A not-live Session can only be shown read-only; identity checks need the
     // live Session object, so classify the document shape only.
-    let parsed = charterRecordSchema.safeParse(stored)
-    if (!parsed.success) {
-      const legacy = charterRecordV1Schema.safeParse(stored)
-      if (legacy.success) parsed = { success: true, data: migrateRecordV1ToV2(legacy.data) }
-    }
+    const parsedRecord = parseStoredRecord(stored)
     const digest = recordDigestOf(stored)
     const limitsBody = {
       status: 'unavailable' as const,
@@ -1490,7 +1807,7 @@ export class CharterService extends Service {
       message: 'This Session is not live in the current Host process; '
         + 'showing the stored charter read-only. Open or start the Session here to edit it.',
     }
-    if (!parsed.success) {
+    if (parsedRecord === undefined) {
       const observedVersion = finiteRecordSchemaVersion(stored)
       return {
         ...limitsBody,
@@ -1500,7 +1817,7 @@ export class CharterService extends Service {
       }
     }
     try {
-      assertRecordConsistency(parsed.data, this.config)
+      assertRecordConsistency(parsedRecord, this.config)
     } catch {
       return {
         ...limitsBody,
@@ -1509,25 +1826,25 @@ export class CharterService extends Service {
           reason: 'consistency',
           recordDigest: digest,
           recoverable: true,
-          observedRevision: parsed.data.current.revision,
+          observedRevision: parsedRecord.current.revision,
         },
       }
     }
     return {
       status: 'unavailable',
       sessionId,
-      revision: parsed.data.current.revision,
-      objective: parsed.data.current.objective ?? null,
-      items: parsed.data.current.items.map(item => ({ ...item, validity: legacyValidityFor(item) })),
-      promptText: parsed.data.current.promptText,
-      promptDigest: parsed.data.current.promptDigest,
+      revision: parsedRecord.current.revision,
+      objective: parsedRecord.current.objective ?? null,
+      items: parsedRecord.current.items.map(item => ({ ...item, validity: legacyValidityFor(item) })),
+      promptText: parsedRecord.current.promptText,
+      promptDigest: parsedRecord.current.promptDigest,
       limits,
-      overBudget: isRecordOverBudget(parsed.data, this.config),
-      lifecycle: lifecycleFingerprint(parsed.data.identity),
+      overBudget: isRecordOverBudget(parsedRecord, this.config),
+      lifecycle: lifecycleFingerprint(parsedRecord.identity),
       recordState: { kind: 'healthy', recordDigest: digest },
       capabilities,
-      ...(parsed.data.proposalBatches === undefined ? {} : { proposalBatches: [...parsed.data.proposalBatches] }),
-      ...(parsed.data.objectiveProposals === undefined ? {} : { objectiveProposals: [...parsed.data.objectiveProposals] }),
+      ...(parsedRecord.proposalBatches === undefined ? {} : { proposalBatches: [...parsedRecord.proposalBatches] }),
+      ...(parsedRecord.objectiveProposals === undefined ? {} : { objectiveProposals: [...parsedRecord.objectiveProposals] }),
       message: 'This Session is not live in the current Host process; '
         + 'showing the stored charter read-only. Open or start the Session here to edit it.',
     }
@@ -1725,12 +2042,7 @@ export class CharterService extends Service {
     else {
       const stored = this.sessionsTable?.get(sessionId)
       if (stored !== undefined) {
-        const parsed = charterRecordSchema.safeParse(stored)
-        if (parsed.success) record = parsed.data
-        else {
-          const legacy = charterRecordV1Schema.safeParse(stored)
-          if (legacy.success) record = migrateRecordV1ToV2(legacy.data)
-        }
+        record = parseStoredRecord(stored)
       }
     }
     if (record === undefined) {
@@ -2293,8 +2605,11 @@ export class CharterService extends Service {
         if (op.type === 'item.add') {
           return unavailableResult('INVALID_ARGUMENT', 'bootstrap candidate must reference the reviewed extraction')
         }
-        const kinds = allowedKinds.get(op.item.text)
-        if (kinds === undefined || !kinds.has(op.item.kind)) {
+        const requestedKind = op.item.kind === 'invariant' || op.item.kind === 'deliverable'
+          ? op.item.kind
+          : undefined
+        const kinds = requestedKind === undefined ? undefined : allowedKinds.get(op.item.text)
+        if (requestedKind === undefined || kinds === undefined || !kinds.has(requestedKind)) {
           return unavailableResult('INVALID_ARGUMENT', 'bootstrap proposal does not match the reviewed extraction')
         }
         ops.push({ ...op, item: stripModified(op.item) })
@@ -3519,25 +3834,22 @@ export class CharterService extends Service {
       if (error instanceof CharterError) return { ok: false, code: error.code, message: error.message }
       throw error
     }
-    let legacyV1: import('../core/schemas.js').CharterRecordV1 | undefined
-    let archived = charterRecordSchema.safeParse(archive.record)
-    if (!archived.success) {
-      const legacy = charterRecordV1Schema.safeParse(archive.record)
-      if (legacy.success) {
-        legacyV1 = legacy.data
-        archived = { success: true, data: migrateRecordV1ToV2(legacy.data) }
-      }
-    }
-    if (!archived.success) {
+    const archivedRecord = parseStoredRecord(archive.record)
+    if (archivedRecord === undefined) {
       return { ok: false, code: 'INVALID_ARCHIVE', message: 'Archive record does not match the record schema' }
     }
+    // Restore preserves the archived schema version's bytes: a v1 archive
+    // restores as v1 and a v2 archive as v2 (workspace-v2 §10.2); each gains
+    // only the maintenance receipt and migrates lazily on the next edit.
+    const legacyV1 = charterRecordV1Schema.safeParse(archive.record)
+    const legacyV2 = legacyV1.success ? undefined : charterRecordV2Schema.safeParse(archive.record)
     try {
-      assertRecordConsistency(archived.data, this.config)
-      assertRestorableArchive(archive, archived.data, { sessionId: request.sessionId, lifecycle })
-      if (!sameIdentity(archived.data, session)) {
+      assertRecordConsistency(archivedRecord, this.config)
+      assertRestorableArchive(archive, archivedRecord, { sessionId: request.sessionId, lifecycle })
+      if (!sameIdentity(archivedRecord, session)) {
         return { ok: false, code: 'INVALID_ARCHIVE', message: 'Archive belongs to another Session lifecycle' }
       }
-      assertRecoveryRecordAdmission(archived.data, this.config)
+      assertRecoveryRecordAdmission(archivedRecord, this.config)
     } catch (error) {
       if (error instanceof CharterError) return { ok: false, code: 'INVALID_ARCHIVE', message: error.message }
       throw error
@@ -3573,7 +3885,7 @@ export class CharterService extends Service {
       }
       // Ambiguous evidence: the archive itself already contains this operation
       // id but the target has no replay receipt. Never import it blindly.
-      const archivedReceipt = (archived.data.recentMaintenance ?? [])
+      const archivedReceipt = (archivedRecord.recentMaintenance ?? [])
         .find(entry => entry.operationId === request.operationId)
       if (archivedReceipt !== undefined) {
         return {
@@ -3598,12 +3910,14 @@ export class CharterService extends Service {
           operationId: request.operationId,
           kind: 'restore',
           requestDigest,
-          result: archived.data,
+          result: archivedRecord,
           sourceRecordDigest: archive.source.recordDigest as `sha256:${string}`,
         })
-        const next = legacyV1 === undefined
-          ? restoredRecord(archived.data, receipt, this.config)
-          : appendMaintenanceReceipt(legacyV1 as unknown as CharterRecord, receipt, this.config)
+        const next = legacyV1.success
+          ? appendMaintenanceReceipt(legacyV1.data as unknown as CharterRecord, receipt, this.config)
+          : legacyV2?.success === true
+            ? appendMaintenanceReceipt(legacyV2.data as unknown as CharterRecord, receipt, this.config)
+            : restoredRecord(archivedRecord, receipt, this.config)
         assertRecordConsistency(next, this.config)
         assertArchiveAdmission(buildRecordArchive({
           sessionId: session.id,

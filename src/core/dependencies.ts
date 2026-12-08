@@ -144,6 +144,27 @@ export function dependencyProjection(items: readonly CharterItem[]): readonly De
   }))
 }
 
+/** Maximum entries in the deterministic ready queue / completion checklist. */
+export const READY_QUEUE_CAP = 32
+
+/**
+ * 0.4.0 ready queue: `not-started + satisfied` deliverables in deterministic
+ * topological-layer × canonical order. Also the "completion checklist" — the
+ * declarative diagnostic behind a user-written completion standard.
+ */
+export function readyQueue(items: readonly CharterItem[]): readonly DeliverableItem[] {
+  return topologicalDeliverables(items)
+    .filter(item => executionDisplay(item, items) === 'ready')
+    .slice(0, READY_QUEUE_CAP)
+}
+
+/** Number of standing decisions omitted from the prompt projection (Q1 cap). */
+export function unprojectedDecisionCount(items: readonly CharterItem[]): number {
+  const decisions = items.filter(item =>
+    item.kind === 'decision' && isStandingItem(item))
+  return Math.max(0, decisions.length - 16)
+}
+
 /**
  * Prerequisite ids that make `item` conflict right now: a cancelled prerequisite,
  * or a prerequisite that is not `done` while the dependent already started.

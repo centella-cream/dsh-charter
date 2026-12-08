@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { charterRecordSchema } from '../../src/core/schemas.js'
+import { charterRecordSchema, charterRecordV2Schema } from '../../src/core/schemas.js'
+import { migrateRecordV2ToV3 } from '../../src/core/record.js'
 
 interface LegacyFixture {
   readonly schemaVersion: number
@@ -16,13 +17,22 @@ describe('0.3.2 / 0.3.3 record downgrade compatibility', () => {
     it(`reads an actual ${version}-produced v2 record without migration`, () => {
       const fixture = load(version)
       expect(fixture.schemaVersion).toBe(2)
-      const parsed = charterRecordSchema.safeParse(fixture.record)
-      expect(parsed.success).toBe(true)
-      if (!parsed.success) return
-      // Strict parsing must be lossless for the frozen old-version bytes.
-      expect(JSON.parse(JSON.stringify(parsed.data))).toEqual(fixture.record)
-      expect(parsed.data.recordSchemaVersion).toBe(2)
-      expect(parsed.data.current.items).toHaveLength(2)
+      // The published v2 bytes still strict-parse as v2...
+      const v2 = charterRecordV2Schema.safeParse(fixture.record)
+      expect(v2.success).toBe(true)
+      if (!v2.success) return
+      expect(v2.data.recordSchemaVersion).toBe(2)
+      expect(v2.data.current.items).toHaveLength(2)
+      // ...and 0.4.0 reads them through the read-only v3 projection, which is
+      // a pure version re-stamp: snapshot bytes and digests are unchanged.
+      const projected = migrateRecordV2ToV3(v2.data)
+      expect(projected.recordSchemaVersion).toBe(3)
+      expect(projected.current.promptText).toBe(v2.data.current.promptText)
+      expect(projected.current.stateDigest).toBe(v2.data.current.stateDigest)
+      expect(charterRecordSchema.safeParse(projected).success).toBe(true)
+      // The stored v2 shape itself must stay unreadable as v3 bytes: that
+      // strict-parse failure is what fences 0.3.x plugins.
+      expect(charterRecordSchema.safeParse(fixture.record).success).toBe(false)
     })
   }
 })

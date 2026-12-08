@@ -407,6 +407,27 @@ export type CharterArchiveReadResult =
   | { readonly ok: true; readonly archive: import('../core/schemas.js').CharterRecordArchive }
   | { readonly ok: false; readonly code: CharterErrorCode; readonly message: string }
 
+export interface CharterDeltaStatus {
+  readonly latestSummarySeq: number
+  readonly watermarkSeq: number
+  readonly pending: boolean
+  readonly degraded?: string
+}
+
+export type CharterDeltaStatusResult =
+  | { readonly ok: true; readonly delta: CharterDeltaStatus }
+  | { readonly ok: false; readonly code: string; readonly message: string }
+
+export type CharterDeltaCollectResult =
+  | {
+      readonly ok: true
+      readonly deposited: number
+      readonly deduped: number
+      readonly throughSeq: number
+      readonly revision: number
+    }
+  | { readonly ok: false; readonly code: string; readonly message: string }
+
 export type CharterMessageListResult =
   | { readonly ok: true; readonly messages: readonly CharterMessageCandidate[] }
   | { readonly ok: false; readonly code: CharterErrorCode; readonly message: string }

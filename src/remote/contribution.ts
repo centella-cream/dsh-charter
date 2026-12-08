@@ -5,6 +5,9 @@ import {
   charterBootstrapDraftRequestSchema,
   charterBootstrapDraftResultSchema,
   charterCalibrationStatusRequestSchema,
+  charterDeltaSessionRequestSchema,
+  charterDeltaStatusResultSchema,
+  charterDeltaCollectResultSchema,
   charterCalibrationStatusResultSchema,
   charterCalibrateBootstrapRequestSchema,
   charterCalibrationResponseSchema,
@@ -142,6 +145,48 @@ export const charterRemoteContribution: TypertRemoteContribution = {
       mode: 'strict',
       typeSymbol: 'dsh-charter/CharterBootstrapDraftResult',
       create: () => charterBootstrapDraftResultSchema,
+    },
+  }, {
+    id: 'dsh-charter#charter/deltaStatus',
+    service: 'charterRemote',
+    namespace: 'charter',
+    method: 'deltaStatus',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: {
+        mode: 'strict',
+        typeSymbol: 'dsh-charter/CharterDeltaSessionRequest',
+        create: () => charterDeltaSessionRequestSchema,
+      },
+    }],
+    result: {
+      mode: 'strict',
+      typeSymbol: 'dsh-charter/CharterDeltaStatusResult',
+      create: () => charterDeltaStatusResultSchema,
+    },
+  }, {
+    id: 'dsh-charter#charter/collectDelta',
+    service: 'charterRemote',
+    namespace: 'charter',
+    method: 'collectDelta',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: {
+        mode: 'strict',
+        typeSymbol: 'dsh-charter/CharterDeltaSessionRequest',
+        create: () => charterDeltaSessionRequestSchema,
+      },
+    }],
+    result: {
+      mode: 'strict',
+      typeSymbol: 'dsh-charter/CharterDeltaCollectResult',
+      create: () => charterDeltaCollectResultSchema,
     },
   }, {
     id: 'dsh-charter#charter/calibrationStatus',

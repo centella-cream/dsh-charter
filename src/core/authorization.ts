@@ -6,8 +6,17 @@ import type { CharterActor, CharterOp } from './schemas.js'
  *
  * `owner` and `user` are human callers. Both may perform ordinary charter
  * edits. Irreversible purge is owner-only. `host` is reserved for internal
- * operations that do not pass through the Remote edit path.
+ * operations that do not pass through the Remote edit path: validator results
+ * and 0.4.0 delta-draft deposits, both of which may only create pending
+ * proposals and never effective content.
  */
+const PENDING_PROPOSAL_OPS = new Set<CharterOp['type']>([
+  'item.propose',
+  'objective.propose',
+  'deliverable.progressPropose',
+  'deliverable.proposeRequires',
+])
+
 export function assertEditAuthorized(actor: CharterActor, ops: readonly CharterOp[]): void {
   const writesValidity = ops.some(op => op.type === 'item.validity.set')
   if (writesValidity) {
@@ -20,7 +29,10 @@ export function assertEditAuthorized(actor: CharterActor, ops: readonly CharterO
     return
   }
   if (actor.kind === 'host') {
-    throw charterError('FORBIDDEN', 'host authoring is limited to validator results')
+    // Delta-draft deposits and history-completion applies: pending-only, Host
+    // provenance is carried by the proposal batch, never by effective content.
+    if (ops.every(op => PENDING_PROPOSAL_OPS.has(op.type))) return
+    throw charterError('FORBIDDEN', 'host authoring is limited to validator results and pending-proposal deposits')
   }
   if (actor.kind === 'owner') return
   if (actor.kind === 'user') {
@@ -30,8 +42,10 @@ export function assertEditAuthorized(actor: CharterActor, ops: readonly CharterO
     return
   }
   if (actor.kind === 'agent-tool') {
-    if (ops.every(op => op.type === 'item.propose')) return
-    throw charterError('FORBIDDEN', 'agent-tool may only create pending item proposals')
+    if (ops.every(op => op.type === 'item.propose'
+      || op.type === 'deliverable.progressPropose'
+      || op.type === 'deliverable.proposeRequires')) return
+    throw charterError('FORBIDDEN', 'agent-tool may only create pending proposals')
   }
   throw charterError('FORBIDDEN', `actor ${actor.kind} cannot edit the session charter`)
 }

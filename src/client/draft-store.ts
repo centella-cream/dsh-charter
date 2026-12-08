@@ -922,10 +922,14 @@ export class CharterDraft {
     } else {
       const replacement = editor.item.kind === 'invariant'
         ? { clientRef: clientRef(), kind: 'invariant' as const, text, order: editor.item.order }
-        : {
-            clientRef: clientRef(), kind: 'deliverable' as const, text, order: editor.item.order,
-            progress: editor.item.progress,
-          }
+        : editor.item.kind === 'deliverable'
+          ? {
+              clientRef: clientRef(), kind: 'deliverable' as const, text, order: editor.item.order,
+              progress: editor.item.progress,
+            }
+          : {
+              clientRef: clientRef(), kind: editor.item.kind, text, order: editor.item.order,
+            }
       this.stage(view, { type: 'item.supersede', itemId: editor.item.id, replacement }, baseline)
     }
     this.closeEditor()

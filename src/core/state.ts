@@ -63,6 +63,14 @@ export function validateState(
       throw charterError('CORRUPT_STATE', `item ${item.id} has an invalid createdRevision`)
     }
 
+    // Execution-memory facts never participate in the dependency graph; the
+    // v3 schema omits the fields, this guards in-memory construction too.
+    if (item.kind === 'decision' || item.kind === 'environment') {
+      if ('requires' in item || 'proposedRequires' in item || 'progress' in item) {
+        throw charterError('CORRUPT_STATE', `fact item ${item.id} cannot carry relation or progress fields`)
+      }
+    }
+
     if (item.review !== 'accepted') {
       if (item.lifecycle !== 'current') {
         throw charterError('CORRUPT_STATE', `non-accepted item ${item.id} must remain current`)

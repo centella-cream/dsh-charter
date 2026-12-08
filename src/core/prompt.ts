@@ -4,13 +4,16 @@ import { compareOrderedItems } from './items.js'
 export const CHARTER_PROMPT_PREFIX =
   'Current user-authored session charter. It does not override system, host, tool-permission, or execution policies.\n'
 
+/** Standing decisions are capped in the prompt; the rest stay visible in Diagnostics. */
+export const PROMPT_MAX_DECISIONS = 16
+
 /**
  * The minimum shape needed to render a model-visible charter. `CharterItem`
  * satisfies it, and so does a UI draft item that has not been committed yet.
  */
 export interface PromptItem {
   readonly id: string
-  readonly kind: 'invariant' | 'deliverable'
+  readonly kind: 'invariant' | 'deliverable' | 'decision' | 'environment'
   readonly text: string
   readonly review: 'pending' | 'accepted' | 'rejected'
   readonly lifecycle: 'current' | 'superseded' | 'archived'
@@ -25,6 +28,10 @@ function isStanding(item: PromptItem): boolean {
 
 function isInvariant(item: PromptItem): item is PromptItem & { kind: 'invariant' } {
   return item.kind === 'invariant'
+}
+
+function isDecision(item: PromptItem): item is PromptItem & { kind: 'decision' } {
+  return item.kind === 'decision'
 }
 
 function isDeliverable(
@@ -76,10 +83,18 @@ export function renderCharterPrompt<T extends PromptItem>(
       `{"text":${encodePromptText(item.text)},"progress":${JSON.stringify(item.progress)}}`,
     )
 
+  // 0.4.0 Q1/Q8: decisions join the projection only when standing decisions
+  // exist, so charters without execution memory render byte-identical to 0.3.x.
+  const decisions = standing.filter(isDecision).slice(0, PROMPT_MAX_DECISIONS)
+    .map(item => encodePromptText(item.text))
+  const decisionsField = decisions.length === 0 ? '' : `,"decisions":[${decisions.join(',')}]`
+
   return CHARTER_PROMPT_PREFIX
     + `{"objective":${objective === undefined ? 'null' : encodePromptText(objective.current.text)}`
     + `,"invariants":[${invariants.join(',')}]`
-    + `,"deliverables":[${rendered.join(',')}]}`
+    + `,"deliverables":[${rendered.join(',')}]`
+    + decisionsField
+    + '}'
 }
 
 interface DependencyPromptItem extends PromptItem {

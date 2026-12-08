@@ -89,6 +89,15 @@ const itemBase = {
   contentModified: z.boolean().optional(),
 }
 
+/**
+ * Execution-memory facts (0.4.0 `decision`/`environment`) never participate in
+ * the dependency graph: they carry no relation fields at all.
+ */
+const { proposedRequires: _omittedRelationField, ...factItemBase } = itemBase
+
+/** v3-only marker: the text is a bounded inference, not a verbatim quote. */
+const inferredField = { inferred: z.literal(true).optional() } as const
+
 export const invariantItemSchema = z.object({
   kind: z.literal('invariant'),
   ...itemBase,
@@ -102,7 +111,31 @@ export const deliverableItemSchema = z.object({
   requires: z.array(identifierSchema).optional(),
 }).strict()
 
+export const decisionItemSchema = z.object({
+  kind: z.literal('decision'),
+  ...factItemBase,
+  ...inferredField,
+}).strict()
+
+export const environmentItemSchema = z.object({
+  kind: z.literal('environment'),
+  ...factItemBase,
+  ...inferredField,
+}).strict()
+
 export const charterItemSchema = z.discriminatedUnion('kind', [
+  invariantItemSchema,
+  deliverableItemSchema,
+  decisionItemSchema,
+  environmentItemSchema,
+])
+
+/**
+ * The v2 strict item union. Kept separate from the v3 union so a v3 record
+ * (decision/environment kinds, `inferred`) can never parse as v2 — that exact
+ * failure is what drives the 0.3.x future-schema fence.
+ */
+export const charterItemV2Schema = z.discriminatedUnion('kind', [
   invariantItemSchema,
   deliverableItemSchema,
 ])
@@ -162,10 +195,61 @@ export const deliverableInputSchema = z.object({
   contentModified: z.boolean().optional(),
 }).strict()
 
+export const decisionInputSchema = z.object({
+  clientRef: clientRefSchema,
+  kind: z.literal('decision'),
+  text: z.string(),
+  order: z.number().int().nonnegative(),
+  origin: z.enum(['user', 'agent', 'fork']).optional(),
+  contentModified: z.boolean().optional(),
+}).strict()
+
+export const environmentInputSchema = z.object({
+  clientRef: clientRefSchema,
+  kind: z.literal('environment'),
+  text: z.string(),
+  order: z.number().int().nonnegative(),
+  origin: z.enum(['user', 'agent', 'fork']).optional(),
+  contentModified: z.boolean().optional(),
+}).strict()
+
 export const newItemInputSchema = z.discriminatedUnion('kind', [
   invariantInputSchema,
   deliverableInputSchema,
+  decisionInputSchema,
+  environmentInputSchema,
 ])
+
+export const progressProposalSchema = z.object({
+  id: identifierSchema,
+  itemId: identifierSchema,
+  progress: deliverableProgressSchema,
+  origin: z.enum(['user', 'agent', 'fork']),
+  review: z.enum(['pending', 'accepted', 'rejected']),
+  createdRevision: z.number().int().positive(),
+  reviewedAtRevision: z.number().int().positive().optional(),
+}).strict()
+
+export type ProgressProposal = z.infer<typeof progressProposalSchema>
+
+export const deltaScanReceiptSchema = z.object({
+  at: z.number().int().nonnegative(),
+  throughSeq: z.number().int().nonnegative(),
+  deposited: z.number().int().nonnegative(),
+  deduped: z.number().int().nonnegative(),
+  empty: z.boolean(),
+  reason: z.string().max(256).optional(),
+}).strict()
+
+export type DeltaScanReceipt = z.infer<typeof deltaScanReceiptSchema>
+
+/** Bounded per-record delta-draft scan state; all fields optional for lazily migrated records. */
+export const deltaDraftStateSchema = z.object({
+  watermarkSeq: z.number().int().nonnegative(),
+  receipts: z.array(deltaScanReceiptSchema).max(8).optional(),
+}).strict()
+
+export type DeltaDraftState = z.infer<typeof deltaDraftStateSchema>
 
 export const charterOpSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('objective.initialize'), text: z.string(), clientRef: clientRefSchema.optional() }).strict(),
@@ -241,6 +325,30 @@ export const charterOpSchema = z.discriminatedUnion('type', [
     type: z.literal('item.attest'),
     itemId: identifierSchema,
   }).strict(),
+  z.object({
+    type: z.literal('deliverable.progressPropose'),
+    itemId: identifierSchema,
+    progress: deliverableProgressSchema,
+    clientRef: clientRefSchema,
+  }).strict(),
+  z.object({
+    type: z.literal('deliverable.progressAccept'),
+    proposalId: identifierSchema,
+  }).strict(),
+  z.object({
+    type: z.literal('deliverable.progressReject'),
+    proposalId: identifierSchema,
+  }).strict(),
+  z.object({
+    type: z.literal('deliverable.proposeRequires'),
+    itemId: identifierSchema,
+    requires: z.array(identifierSchema),
+  }).strict(),
+  z.object({
+    type: z.literal('deliverable.requiresResolve'),
+    itemId: identifierSchema,
+    accept: z.boolean(),
+  }).strict(),
 ])
 
 export const charterEditRequestSchema = z.object({
@@ -309,6 +417,27 @@ export const charterChangeSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('item.attested'),
     itemId: identifierSchema,
+  }).strict(),
+  z.object({
+    type: z.literal('deliverable.progressProposed'),
+    itemId: identifierSchema,
+    proposalId: identifierSchema,
+    progress: deliverableProgressSchema,
+  }).strict(),
+  z.object({
+    type: z.literal('deliverable.progressResolved'),
+    itemId: identifierSchema,
+    proposalId: identifierSchema,
+    applied: z.boolean(),
+  }).strict(),
+  z.object({
+    type: z.literal('deliverable.requiresProposed'),
+    itemId: identifierSchema,
+  }).strict(),
+  z.object({
+    type: z.literal('deliverable.requiresResolved'),
+    itemId: identifierSchema,
+    applied: z.boolean(),
   }).strict(),
   z.object({ type: z.literal('forked') }).strict(),
 ])
@@ -437,7 +566,7 @@ export const proposalBatchSchema = z.object({
 export type ProposalSource = z.infer<typeof proposalSourceSchema>
 export type ProposalBatch = z.infer<typeof proposalBatchSchema>
 
-export const CHARTER_RECORD_SCHEMA_VERSION = 2 as const
+export const CHARTER_RECORD_SCHEMA_VERSION = 3 as const
 
 const recordCommon = {
   identity: charterIdentitySchema,
@@ -445,24 +574,60 @@ const recordCommon = {
     sessionId: z.string().min(1),
     revision: z.number().int().nonnegative(),
   }).strict().optional(),
-  current: charterSnapshotSchema,
   history: z.array(charterReceiptSchema),
   recentMutations: z.array(mutationReceiptSchema),
   recentMaintenance: z.array(charterMaintenanceReceiptSchema).optional(),
 }
 
+/**
+ * The v1/v2 snapshot shape (two-kind item union). Kept separate from the v3
+ * snapshot so v3-only items fail v1/v2 parsing — that exact strict-parse
+ * failure is what triggers the existing future-schema fence in shipped
+ * 0.3.x hosts reading a v3 record.
+ */
+const charterSnapshotPreV3Schema = z.object({
+  revision: z.number().int().nonnegative(),
+  objective: charterObjectiveSchema.optional(),
+  items: z.array(charterItemV2Schema),
+  promptText: z.string(),
+  promptDigest: digestSchema,
+  stateDigest: digestSchema,
+}).strict()
+
 /** Read-only v1 shape used to migrate existing records without rewriting them on open. */
 export const charterRecordV1Schema = z.object({
   recordSchemaVersion: z.literal(1),
   ...recordCommon,
+  current: charterSnapshotPreV3Schema,
 }).strict()
+
+/**
+ * The published 0.2/0.3.x strict v2 record. Kept as its own schema (with the
+ * two-kind v2 item union) so that v3-only shapes fail v2 parsing — that exact
+ * strict-parse failure is what triggers the existing future-schema fence in
+ * shipped 0.3.x hosts.
+ */
+export const charterRecordV2Schema = z.object({
+  recordSchemaVersion: z.literal(2),
+  ...recordCommon,
+  current: charterSnapshotPreV3Schema,
+  /** Provenance batches and objective proposals are part of the v2 record. */
+  proposalBatches: z.array(proposalBatchSchema).optional(),
+  objectiveProposals: z.array(objectiveProposalSchema).optional(),
+}).strict()
+
+export type CharterRecordV2 = z.infer<typeof charterRecordV2Schema>
 
 export const charterRecordSchema = z.object({
   recordSchemaVersion: z.literal(CHARTER_RECORD_SCHEMA_VERSION),
   ...recordCommon,
-  /** Provenance batches and objective proposals are part of the v2 record. */
+  current: charterSnapshotSchema,
   proposalBatches: z.array(proposalBatchSchema).optional(),
   objectiveProposals: z.array(objectiveProposalSchema).optional(),
+  /** 0.4.0 execution-memory additions (all optional; lazily migrated). */
+  progressProposals: z.array(progressProposalSchema).optional(),
+  deltaWatermarkSeq: z.number().int().nonnegative().optional(),
+  deltaScanReceipts: z.array(deltaScanReceiptSchema).max(8).optional(),
 }).strict()
 
 export const charterRecordArchiveSourceSchema = z.object({

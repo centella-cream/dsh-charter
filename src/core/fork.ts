@@ -40,14 +40,15 @@ export function forkRecord(input: ForkRecordInput): CharterRecord {
       ...(item.supersedes === undefined ? {} : { supersedes: remap(item.supersedes) }),
       ...(item.supersededBy === undefined ? {} : { supersededBy: remap(item.supersededBy) }),
     }
-    return item.kind === 'invariant'
-      ? { ...base, kind: 'invariant' }
-      : {
-          ...base,
-          kind: 'deliverable',
-          progress: item.progress,
-          ...(item.requires === undefined ? {} : { requires: item.requires.map(remap) }),
-        }
+    if (item.kind === 'invariant' || item.kind === 'decision' || item.kind === 'environment') {
+      return { ...base, kind: item.kind }
+    }
+    return {
+      ...base,
+      kind: 'deliverable',
+      progress: item.progress,
+      ...(item.requires === undefined ? {} : { requires: item.requires.map(remap) }),
+    }
   })
   const objective = input.parent.current.objective === undefined
     ? undefined
@@ -161,9 +162,10 @@ export function forkRecord(input: ForkRecordInput): CharterRecord {
     const childBatchId = parent.proposalBatchId === undefined
       ? undefined
       : forkBatchIdByParent.get(parent.proposalBatchId)
-    const proposedRequires = parent.proposedRequires === undefined
+    const parentProposed = parent.kind === 'deliverable' ? parent.proposedRequires : undefined
+    const proposedRequires = parentProposed === undefined
       ? undefined
-      : parent.proposedRequires.flatMap(id => input.ids[id] === undefined ? [] : [input.ids[id]!])
+      : parentProposed.flatMap(id => input.ids[id] === undefined ? [] : [input.ids[id]!])
     const evidence = parent.evidence === undefined
       ? undefined
       : parent.evidence.map(binding => binding.kind === 'workspace-file'

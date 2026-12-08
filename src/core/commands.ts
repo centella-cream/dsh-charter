@@ -6,11 +6,13 @@ import type {
   CharterSnapshot,
   NewItemInput,
   ObjectiveProposal,
+  ProgressProposal,
   CharterEvidence,
 } from './schemas.js'
 import { buildSnapshotUnchecked } from './render.js'
 import { validateState } from './state.js'
-import { validateDependencyGraph } from './dependencies.js'
+import { validateDependencyGraph, canonicalRequires } from './dependencies.js'
+import { isStandingItem } from './items.js'
 import type { CharterLimits } from './limits.js'
 import { sha256Text } from './digest.js'
 
@@ -22,6 +24,7 @@ export interface ApplyOpsInput {
   readonly limits: CharterLimits
   readonly origin?: 'user' | 'agent'
   readonly objectiveProposals?: readonly ObjectiveProposal[]
+  readonly progressProposals?: readonly ProgressProposal[]
   readonly proposalBatchId?: string
   readonly activeProposalBatchId?: string
   /** Host-only provenance attachments; never accepted from the wire. */
@@ -34,10 +37,11 @@ export interface ApplyOpsOutput {
   readonly snapshot: CharterSnapshot
   readonly changes: readonly CharterChange[]
   readonly objectiveProposals: readonly ObjectiveProposal[]
+  readonly progressProposals: readonly ProgressProposal[]
 }
 
 function copyItem(item: CharterItem): CharterItem {
-  return item.kind === 'invariant' ? { ...item } : { ...item, progress: item.progress }
+  return item.kind === 'deliverable' ? { ...item, progress: item.progress } : { ...item }
 }
 
 /** Core callers may pass an explicit origin; Host edits overwrite it from provenance. */
@@ -64,15 +68,19 @@ function itemFromInput(
     ...links?.proposalBatchId === undefined ? {} : { proposalBatchId: links.proposalBatchId },
     ...(input.contentModified === true ? { contentModified: true } : {}),
   }
-  return input.kind === 'invariant'
-    ? { kind: 'invariant', ...common }
-    : {
-        kind: 'deliverable',
-        ...common,
-        progress: input.progress,
-        ...(input.requires === undefined ? {} : { requires: [...input.requires] }),
-        ...(input.proposedRequires === undefined ? {} : { proposedRequires: [...input.proposedRequires] }),
-      }
+  if (input.kind === 'invariant') {
+    return { kind: 'invariant', ...common }
+  }
+  if (input.kind === 'decision' || input.kind === 'environment') {
+    return { kind: input.kind, ...common }
+  }
+  return {
+    kind: 'deliverable',
+    ...common,
+    progress: input.progress,
+    ...(input.requires === undefined ? {} : { requires: [...input.requires] }),
+    ...(input.proposedRequires === undefined ? {} : { proposedRequires: [...input.proposedRequires] }),
+  }
 }
 
 function requireItem(items: Map<string, CharterItem>, id: string): CharterItem {
@@ -116,7 +124,8 @@ function reorderAccepts(
   const dependencies = new Map<string, string[]>()
   for (const op of accepts) {
     const item = items.get(op.itemId)
-    dependencies.set(op.itemId, (item?.proposedRequires ?? []).filter(id => acceptIds.has(id)))
+    const proposed = item?.kind === 'deliverable' ? item.proposedRequires ?? [] : []
+    dependencies.set(op.itemId, proposed.filter(id => acceptIds.has(id)))
   }
   const ordered: string[] = []
   const visiting = new Set<string>()
@@ -147,6 +156,7 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
 
   let objective = input.snapshot.objective
   const objectiveProposals = new Map((input.objectiveProposals ?? []).map(proposal => [proposal.id, { ...proposal }]))
+  const progressProposals = new Map((input.progressProposals ?? []).map(proposal => [proposal.id, { ...proposal }]))
   const items = new Map(input.snapshot.items.map(item => [item.id, copyItem(item)]))
   const ops = reorderAccepts(input.ops, items)
   const changes: CharterChange[] = []
@@ -336,11 +346,8 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         if (item.review !== 'pending' || item.lifecycle !== 'current') {
           throw charterError('INVALID_TRANSITION', `item ${item.id} is not a pending proposal`)
         }
-        const { proposedRequires: proposed, ...accepted } = item
+        const proposed = item.kind === 'deliverable' ? item.proposedRequires : undefined
         if (proposed !== undefined && proposed.length > 0) {
-          if (item.kind !== 'deliverable') {
-            throw charterError('INVALID_TRANSITION', `item ${item.id} cannot carry proposed prerequisites`)
-          }
           for (const prerequisiteId of proposed) {
             const prerequisite = items.get(prerequisiteId)
             if (prerequisite === undefined || prerequisite.kind !== 'deliverable'
@@ -348,6 +355,8 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
               throw charterError('INVALID_CHANGE_SET', `item ${item.id} has an unresolved proposed prerequisite ${prerequisiteId}`)
             }
           }
+          const deliverable = item as Extract<CharterItem, { kind: 'deliverable' }>
+          const { proposedRequires: _resolved, ...accepted } = deliverable
           items.set(item.id, {
             ...(accepted as Extract<CharterItem, { kind: 'deliverable' }>),
             requires: [...proposed].sort(),
@@ -355,7 +364,7 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
             reviewedAtRevision: input.nextRevision,
           })
         } else {
-          items.set(item.id, { ...accepted, review: 'accepted', reviewedAtRevision: input.nextRevision })
+          items.set(item.id, { ...item, review: 'accepted', reviewedAtRevision: input.nextRevision })
         }
         changes.push({ type: 'item.accepted', itemId: item.id })
         break
@@ -509,6 +518,129 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         changes.push({ type: 'item.attested', itemId: item.id })
         break
       }
+      case 'deliverable.progressPropose': {
+        const item = requireItem(items, op.itemId)
+        if (item.kind !== 'deliverable' || item.review !== 'accepted' || item.lifecycle !== 'current') {
+          throw charterError('INVALID_TRANSITION', `item ${op.itemId} is not an active deliverable`)
+        }
+        if (item.progress === op.progress) {
+          throw charterError('INVALID_TRANSITION', `deliverable ${item.id} already has progress ${op.progress}`)
+        }
+        const duplicated = [...progressProposals.values()].find(
+          proposal => proposal.review === 'pending'
+            && proposal.itemId === item.id
+            && proposal.progress === op.progress,
+        )
+        if (duplicated !== undefined) {
+          throw charterError('INVALID_TRANSITION', `a pending progress proposal for ${item.id} already targets ${op.progress}`)
+        }
+        const id = requireMappedId(input.ids, op.clientRef)
+        if (progressProposals.has(id)) throw charterError('INVALID_REFERENCE', `minted proposal id ${id} already exists`)
+        progressProposals.set(id, {
+          id,
+          itemId: item.id,
+          progress: op.progress,
+          origin,
+          review: 'pending',
+          createdRevision: input.nextRevision,
+        })
+        changes.push({ type: 'deliverable.progressProposed', itemId: item.id, proposalId: id, progress: op.progress })
+        break
+      }
+      case 'deliverable.progressAccept': {
+        const proposal = progressProposals.get(op.proposalId)
+        if (proposal === undefined) throw charterError('NOT_FOUND', `progress proposal ${op.proposalId} does not exist`)
+        if (proposal.review !== 'pending') {
+          throw charterError('INVALID_TRANSITION', `progress proposal ${proposal.id} is not pending`)
+        }
+        const item = requireItem(items, proposal.itemId)
+        if (item.kind !== 'deliverable' || item.review !== 'accepted' || item.lifecycle !== 'current') {
+          throw charterError('INVALID_TRANSITION', `item ${proposal.itemId} is not an active deliverable`)
+        }
+        if (item.progress !== proposal.progress) {
+          items.set(item.id, { ...item, progress: proposal.progress })
+          changes.push({
+            type: 'deliverable.progressed',
+            itemId: item.id,
+            from: item.progress,
+            to: proposal.progress,
+          })
+        }
+        progressProposals.set(proposal.id, { ...proposal, review: 'accepted', reviewedAtRevision: input.nextRevision })
+        changes.push({ type: 'deliverable.progressResolved', itemId: item.id, proposalId: proposal.id, applied: true })
+        break
+      }
+      case 'deliverable.progressReject': {
+        const proposal = progressProposals.get(op.proposalId)
+        if (proposal === undefined) throw charterError('NOT_FOUND', `progress proposal ${op.proposalId} does not exist`)
+        if (proposal.review !== 'pending') {
+          throw charterError('INVALID_TRANSITION', `progress proposal ${proposal.id} is not pending`)
+        }
+        progressProposals.set(proposal.id, { ...proposal, review: 'rejected', reviewedAtRevision: input.nextRevision })
+        changes.push({ type: 'deliverable.progressResolved', itemId: proposal.itemId, proposalId: proposal.id, applied: false })
+        break
+      }
+      case 'deliverable.proposeRequires': {
+        const item = requireItem(items, op.itemId)
+        if (item.kind !== 'deliverable' || item.review !== 'accepted' || item.lifecycle !== 'current') {
+          throw charterError('INVALID_TRANSITION', `item ${op.itemId} is not an active deliverable`)
+        }
+        const requires = canonicalRequires(op.requires)
+        if (requires.includes(item.id)) {
+          throw charterError('INVALID_CHANGE_SET', `deliverable ${item.id} cannot require itself`)
+        }
+        for (const prerequisiteId of requires) {
+          const prerequisite = items.get(prerequisiteId)
+          if (prerequisite === undefined || prerequisite.kind !== 'deliverable') {
+            throw charterError('INVALID_CHANGE_SET', `deliverable ${item.id} has a non-deliverable proposed prerequisite ${prerequisiteId}`)
+          }
+          if (!isStandingItem(prerequisite)
+            && !(prerequisite.review === 'pending' && prerequisite.lifecycle === 'current')) {
+            throw charterError('INVALID_CHANGE_SET', `deliverable ${item.id} has an ineligible proposed prerequisite ${prerequisiteId}`)
+          }
+        }
+        const unchanged = requires.length === (item.proposedRequires?.length ?? 0)
+          && requires.every((id, index) => item.proposedRequires?.[index] === id)
+        if (unchanged) {
+          throw charterError('INVALID_TRANSITION', `deliverable ${item.id} proposed prerequisites are unchanged`)
+        }
+        items.set(item.id, { ...item, proposedRequires: [...requires] })
+        changes.push({ type: 'deliverable.requiresProposed', itemId: item.id })
+        break
+      }
+      case 'deliverable.requiresResolve': {
+        const item = requireItem(items, op.itemId)
+        if (item.kind !== 'deliverable' || item.review !== 'accepted' || item.lifecycle !== 'current') {
+          throw charterError('INVALID_TRANSITION', `item ${op.itemId} is not an active deliverable`)
+        }
+        const proposed = item.proposedRequires ?? []
+        if (proposed.length === 0) {
+          throw charterError('INVALID_TRANSITION', `deliverable ${item.id} has no pending prerequisite proposal`)
+        }
+        if (!op.accept) {
+          const { proposedRequires: _cleared, ...cleared } = item
+          items.set(item.id, cleared as CharterItem)
+          changes.push({ type: 'deliverable.requiresResolved', itemId: item.id, applied: false })
+          break
+        }
+        for (const prerequisiteId of proposed) {
+          const prerequisite = items.get(prerequisiteId)
+          if (prerequisite === undefined || prerequisite.kind !== 'deliverable'
+            || prerequisite.review !== 'accepted' || prerequisite.lifecycle !== 'current') {
+            throw charterError('INVALID_CHANGE_SET', `item ${item.id} has an unresolved proposed prerequisite ${prerequisiteId}`)
+          }
+        }
+        if (JSON.stringify(item.requires ?? []) === JSON.stringify(proposed)) {
+          throw charterError('INVALID_TRANSITION', `deliverable ${item.id} dependencies are unchanged`)
+        }
+        const { proposedRequires: _resolved, ...resolved } = item
+        items.set(item.id, {
+          ...(resolved as Extract<CharterItem, { kind: 'deliverable' }>),
+          requires: [...proposed].sort(),
+        })
+        changes.push({ type: 'deliverable.requiresResolved', itemId: item.id, applied: true })
+        break
+      }
     }
   }
 
@@ -544,8 +676,16 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
   const nextProposals = [...objectiveProposals.values()]
   const proposalsChanged = JSON.stringify(nextProposals)
     !== JSON.stringify(input.objectiveProposals ?? [])
-  if (snapshot.stateDigest === input.snapshot.stateDigest && !proposalsChanged) {
+  const nextProgressProposals = [...progressProposals.values()]
+  const progressProposalsChanged = JSON.stringify(nextProgressProposals)
+    !== JSON.stringify(input.progressProposals ?? [])
+  if (snapshot.stateDigest === input.snapshot.stateDigest && !proposalsChanged && !progressProposalsChanged) {
     throw charterError('INVALID_TRANSITION', 'the edit produces no state change')
   }
-  return { snapshot, changes, objectiveProposals: nextProposals }
+  return {
+    snapshot,
+    changes,
+    objectiveProposals: nextProposals,
+    progressProposals: nextProgressProposals,
+  }
 }

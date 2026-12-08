@@ -115,7 +115,9 @@ describe('charter fork', () => {
     const active = child.current.items.find(item => item.id === 'child-a')
     expect(active?.validity).toEqual({ state: 'unassessed' })
     expect(active?.evidence?.[0]).toMatchObject({ kind: 'message', sessionId: 'parent' })
-    expect(child.current.items.find(item => item.id === 'child-p')?.proposedRequires).toEqual(['child-a'])
+    expect((child.current.items.find(item => item.id === 'child-p') as
+    { kind: 'deliverable'; proposedRequires?: readonly string[] } | undefined)?.proposedRequires)
+    .toEqual(['child-a'])
   })
 
   it('carries objective proposal candidates into the child namespace', () => {

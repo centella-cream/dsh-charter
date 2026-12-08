@@ -125,6 +125,9 @@ export class CharterSessionSource implements CharterSource {
   /** A Host without bootstrapDraft (or one that failed method-level) stays on the legacy path for this source. */
   private structuredBootstrapUnavailable = false
   private draftTargetLanguage: 'zh' | 'en' | undefined
+  /** Delta-collection poll throttle state (0.4.0; Host stays authoritative). */
+  private deltaPollAt = 0
+  private deltaPolling = false
   private connection = 0
   private readonly connectionListeners = new Set<() => void>()
   private watchdog: ReturnType<typeof setTimeout> | undefined
@@ -568,10 +571,57 @@ export class CharterSessionSource implements CharterSource {
         if (generation !== this.attachGeneration) return
         item.accept()
         await this.refreshViewFromSummary(remote, item.value.value, generation)
+        if (generation !== this.attachGeneration) return
+        void this.pollDelta(remote)
       }
     } catch (error) {
       if (generation !== this.attachGeneration) return
       this.terminateStream(generation, error)
+    }
+  }
+
+  /**
+   * 0.4.0 compaction-delta trigger (E0 Q10): the client only probes and calls;
+   * the Host is authoritative for the watermark, single-flight, budgets and
+   * backoff. Deposits publish a new summary frame, which re-renders Review
+   * Center and re-runs this probe for the next unseen summary.
+   */
+  private readonly pollDelta = async (remote: CharterRemote): Promise<void> => {
+    const now = Date.now()
+    if (this.deltaPolling || now - this.deltaPollAt < 5_000) return
+    this.deltaPollAt = now
+    const probes = remote as unknown as {
+      deltaStatus?: (request: { readonly sessionId: SessionId }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterDeltaStatusResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+      collectDelta?: (request: { readonly sessionId: SessionId }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterDeltaCollectResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    }
+    const status = probes.deltaStatus
+    const collect = probes.collectDelta
+    if (typeof status !== 'function' || typeof collect !== 'function') return
+    let probe: import('../host/types.js').CharterDeltaStatusResult | undefined
+    try {
+      const result = await status.call(remote, { sessionId: this.sessionId })
+      if (result.ok) probe = result.value
+    } catch {
+      return
+    }
+    if (probe === undefined || probe.ok === false) return
+    const delta = probe.delta
+    if (delta.pending || delta.degraded !== undefined) return
+    // watermark is the next seq to collect; caught up means latest < watermark.
+    if (delta.latestSummarySeq < delta.watermarkSeq) return
+    this.deltaPolling = true
+    try {
+      await collect.call(remote, { sessionId: this.sessionId })
+    } catch {
+      // Deposit failures are surfaced by the Host (degraded status + notices).
+    } finally {
+      this.deltaPolling = false
     }
   }
 

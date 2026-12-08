@@ -10,6 +10,7 @@ import { maintenanceSemanticCheck } from './archive.js'
 import type {
   CharterActor,
   CharterRecordV1,
+  CharterRecordV2,
   CharterEditRequest,
   CharterItem,
   CharterMaintenanceReceipt,
@@ -21,6 +22,7 @@ import type {
   ProposalBatch,
   ProposalSource,
 } from './schemas.js'
+import { CHARTER_RECORD_SCHEMA_VERSION } from './schemas.js'
 
 export interface CharterIdentity {
   readonly createdAt: number
@@ -64,10 +66,10 @@ export class RevisionConflict extends Error {
   }
 }
 
-function migratedSnapshot(snapshot: CharterRecordV1['current']): CharterRecord['current'] {
+function migratedSnapshot(snapshot: CharterRecordV1['current']): CharterRecordV2['current'] {
   // In-memory migration must preserve the persisted item bytes and the v1
   // state digest. Validity is derived for display by legacyValidityFor().
-  return snapshot as unknown as CharterRecord['current']
+  return snapshot as unknown as CharterRecordV2['current']
 }
 
 /**
@@ -99,7 +101,7 @@ export function legacyValidityFor(item: CharterRecord['current']['items'][number
 }
 
 /** Read-only v1 projection to the v2 in-memory shape; no bytes are written here. */
-export function migrateRecordV1ToV2(record: CharterRecordV1): CharterRecord {
+export function migrateRecordV1ToV2(record: CharterRecordV1): CharterRecordV2 {
   const current = migratedSnapshot(record.current)
   const pending = current.items.filter(item => item.review === 'pending')
   const proposalBatches: ProposalBatch[] = pending.length === 0
@@ -118,9 +120,24 @@ export function migrateRecordV1ToV2(record: CharterRecordV1): CharterRecord {
   }
 }
 
+/**
+ * Read-only v2 → v3 projection. Every 0.4.0 record field is optional, so the
+ * migration is a pure version re-stamp: snapshot bytes, digests and the prompt
+ * are unchanged, and the first business mutation commits the v3 bytes (lazy,
+ * single CAS). No bytes are written here.
+ */
+export function migrateRecordV2ToV3(record: CharterRecordV2): CharterRecord {
+  return { ...record, recordSchemaVersion: CHARTER_RECORD_SCHEMA_VERSION }
+}
+
+/** Composed read-only v1 → v3 projection; no bytes are written here. */
+export function migrateRecordV1ToV3(record: CharterRecordV1): CharterRecord {
+  return migrateRecordV2ToV3(migrateRecordV1ToV2(record))
+}
+
 export function createEmptyRecord(identity: CharterIdentity, limits: CharterLimits): CharterRecord {
   const record: CharterRecord = {
-    recordSchemaVersion: 2,
+    recordSchemaVersion: CHARTER_RECORD_SCHEMA_VERSION,
     identity,
     current: emptySnapshot(limits),
     history: [],
@@ -191,6 +208,24 @@ export function appendMaintenanceReceipt(
 }
 
 function assertProposalConsistency(record: CharterRecord, maxBatches = MAX_PROPOSAL_BATCHES): void {
+  const existingItemIds = new Set(record.current.items.map(item => item.id))
+  const progressIds = new Set<string>()
+  for (const proposal of record.progressProposals ?? []) {
+    if (progressIds.has(proposal.id)) {
+      throw charterError('CORRUPT_STATE', `duplicate progress proposal ${proposal.id}`)
+    }
+    progressIds.add(proposal.id)
+    if (proposal.createdRevision > record.current.revision) {
+      throw charterError('CORRUPT_STATE', `progress proposal ${proposal.id} has a future creation revision`)
+    }
+    if (proposal.reviewedAtRevision !== undefined
+      && (proposal.reviewedAtRevision < 1 || proposal.reviewedAtRevision > record.current.revision)) {
+      throw charterError('CORRUPT_STATE', `progress proposal ${proposal.id} points outside the current revision`)
+    }
+    if (proposal.review === 'pending' && !existingItemIds.has(proposal.itemId)) {
+      throw charterError('CORRUPT_STATE', `pending progress proposal ${proposal.id} references missing item ${proposal.itemId}`)
+    }
+  }
   const objectiveProposalIds = new Set<string>()
   for (const proposal of record.objectiveProposals ?? []) {
     if (objectiveProposalIds.has(proposal.id)) {
@@ -542,6 +577,16 @@ export function commitRecord(input: CommitRecordInput): CharterRecord {
   const proposalBatchId = proposedCandidates.length === 0
     ? undefined
     : `batch-${revision}-${input.requestDigest.slice(7, 23)}`
+  const purgedItemIds = new Set(input.request.ops
+    .filter((op): op is Extract<typeof op, { type: 'item.purge' }> => op.type === 'item.purge')
+    .map(op => op.itemId))
+  // Purging an item terminally resolves its pending progress proposals so no
+  // pending proposal dangles on a purged entity.
+  const cascadedProgress = (input.record.progressProposals ?? []).map(proposal =>
+    proposal.review === 'pending' && purgedItemIds.has(proposal.itemId)
+      ? { ...proposal, review: 'rejected' as const, reviewedAtRevision: revision }
+      : proposal,
+  )
   const applied = applyOps({
     snapshot: input.record.current,
     ops: input.request.ops,
@@ -549,6 +594,7 @@ export function commitRecord(input: CommitRecordInput): CharterRecord {
     nextRevision: revision,
     limits: input.limits,
     ...(input.record.objectiveProposals === undefined ? {} : { objectiveProposals: input.record.objectiveProposals }),
+    ...(cascadedProgress.length === 0 ? {} : { progressProposals: cascadedProgress }),
     ...(proposalBatchId === undefined ? {} : { proposalBatchId }),
     ...(proposalBatchId === undefined || input.proposalSource === undefined
       ? {}
@@ -571,9 +617,6 @@ export function commitRecord(input: CommitRecordInput): CharterRecord {
     capturedAtRevision: revision,
     candidates: proposedCandidates as ProposalBatch['candidates'],
   }
-  const purgedItemIds = new Set(input.request.ops
-    .filter((op): op is Extract<typeof op, { type: 'item.purge' }> => op.type === 'item.purge')
-    .map(op => op.itemId))
   const purgedObjectiveIds = new Set(input.request.ops
     .filter((op): op is Extract<typeof op, { type: 'objective.purge' }> => op.type === 'objective.purge')
     .map(op => op.proposalId))
@@ -646,6 +689,7 @@ export function commitRecord(input: CommitRecordInput): CharterRecord {
     ...input.record,
     current: finalSnapshot,
     ...(applied.objectiveProposals.length === 0 ? {} : { objectiveProposals: [...applied.objectiveProposals] }),
+    ...(applied.progressProposals.length === 0 ? {} : { progressProposals: [...applied.progressProposals] }),
     history: trimHistory([...input.record.history, historyReceipt], input.limits),
     recentMutations: [...input.record.recentMutations, mutationReceipt]
       .slice(-input.limits.mutationLimit),

@@ -14,7 +14,7 @@ import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { CharterService } from '../../src/host/service.js'
 import { watchCharter } from '../../src/remote/watch.js'
 import type { CharterEditRequest } from '../../src/core/schemas.js'
-import { charterBootstrapApplyRequestSchema } from '../../src/core/schemas.js'
+import { charterBootstrapApplyRequestSchema, CHARTER_RECORD_SCHEMA_VERSION } from '../../src/core/schemas.js'
 
 const contexts: Context[] = []
 const roots: string[] = []
@@ -430,14 +430,25 @@ describe('dsh-charter host composition', () => {
     })
     expect(view.promptText).toBe('')
 
-    // The host actor is still rejected on the Remote edit path.
+    // 0.4.0: the host actor may only deposit pending proposals (delta drafts /
+    // history applies). The deposit never becomes effective content.
     const hostProposal = await service.edit({
       ...request,
       mutationId: 'host-propose',
       baseRevision: 1,
     }, { kind: 'host' })
-    expect(hostProposal).toMatchObject({ ok: false, code: 'FORBIDDEN' })
-    expect(service.view(session).revision).toBe(1)
+    expect(hostProposal).toMatchObject({ ok: true })
+    const hostView = service.view(session)
+    expect(hostView.revision).toBe(2)
+    expect(hostView.items.every(item => item.review === 'pending')).toBe(true)
+    expect(hostView.promptText).toBe('')
+    const hostForbidden = await service.edit({
+      sessionId: session.id,
+      mutationId: 'host-add',
+      baseRevision: 2,
+      ops: [{ type: 'item.add', item: { clientRef: 'host-direct', kind: 'invariant', text: 'Host direct', order: 0 } }],
+    }, { kind: 'host' })
+    expect(hostForbidden).toMatchObject({ ok: false, code: 'FORBIDDEN' })
   })
 
   it('runs registered validators and stales results on content edits', async () => {
@@ -591,7 +602,8 @@ describe('dsh-charter host composition', () => {
     }], 'tool-agent-source')
     expect(proposed).toMatchObject({ ok: true })
     const pending = service.view(session).items.find(item => item.text === 'Agent dependent')
-    expect(pending?.proposedRequires).toHaveLength(1)
+    expect((pending as { proposedRequires?: readonly string[] } | undefined)?.proposedRequires)
+    .toHaveLength(1)
     expect(await service.sourceIntegrityById(session.id)).toMatchObject({
       ok: true,
       batches: expect.arrayContaining([expect.objectContaining({ integrity: 'intact' })]),
@@ -636,7 +648,8 @@ describe('dsh-charter host composition', () => {
     if (!proposed.ok) throw new Error('batch prerequisite proposal failed')
     const baseId = proposed.ids.base!
     const dependentId = proposed.ids.dependent!
-    expect(service.view(session).items.find(item => item.id === dependentId)?.proposedRequires)
+    expect((service.view(session).items.find(item => item.id === dependentId) as
+        { proposedRequires?: readonly string[] } | undefined)?.proposedRequires)
       .toEqual([baseId])
     const accepted = await service.edit({
       sessionId: session.id,
@@ -1944,7 +1957,7 @@ describe('dsh-charter host composition', () => {
     }).sessionsTable
     const validStored = structuredClone(table.get(bad.id))
     const stored = structuredClone(validStored) as { recordSchemaVersion: number }
-    stored.recordSchemaVersion = 3
+    stored.recordSchemaVersion = CHARTER_RECORD_SCHEMA_VERSION + 1
     await table.put(bad.id, stored)
 
     await waitForStatus(service, bad, 'unavailable')

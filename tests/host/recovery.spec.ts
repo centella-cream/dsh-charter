@@ -18,7 +18,7 @@ import { buildRecordArchive } from '../../src/core/archive.js'
 import { createEmptyRecord } from '../../src/core/record.js'
 import { DEFAULT_CHARTER_LIMITS } from '../../src/core/limits.js'
 import { recordDigestOf } from '../../src/core/archive.js'
-import { charterRecordSchema, type CharterEditRequest, type CharterRecord } from '../../src/core/schemas.js'
+import { charterRecordSchema, type CharterEditRequest, type CharterRecord, CHARTER_RECORD_SCHEMA_VERSION } from '../../src/core/schemas.js'
 
 const contexts: Context[] = []
 const roots: string[] = []
@@ -402,7 +402,8 @@ describe('rc.3 explicit initialize / export / restore', () => {
     expect(table.get(session.id)).toMatchObject({ recordSchemaVersion: 1 })
     expect(service.view(session).promptText).toContain('V1 invariant')
     await service.edit(addItem(session.id, 1, 'after-v1', 'After restore'))
-    expect(table.get(session.id)).toMatchObject({ recordSchemaVersion: 2 })
+    // The next ordinary edit lazily migrates the restored v1 record — now to v3.
+    expect(table.get(session.id)).toMatchObject({ recordSchemaVersion: 3 })
   })
 
   it('restore followed by an ordinary edit still confirms the original operation (RC3-07)', async () => {
@@ -1180,7 +1181,7 @@ describe('rc.5 forward-schema fence', () => {
     if (!healthyExport.ok) throw new Error('expected a healthy archive')
     const path = await findRecord(root, session.id)
     const original = JSON.parse(await readFile(path, 'utf8')) as CharterRecord
-    const future = { ...original, recordSchemaVersion: 3, futureOnlyField: { revision: 99 } }
+    const future = { ...original, recordSchemaVersion: CHARTER_RECORD_SCHEMA_VERSION + 1, futureOnlyField: { revision: 99 } }
     const table = (service as unknown as {
       sessionsTable: { get: (id: string) => unknown; put: (id: string, value: unknown) => Promise<void> }
     }).sessionsTable

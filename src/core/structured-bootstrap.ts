@@ -47,7 +47,18 @@ const DEDUPE_TRAILING = /[。.!！?？;；,，、:：]+$/u
 const SENTENCE_END = /(?<=[.!?。！？])\s+/u
 const MARKER = '…'
 
-function normalizeForDedupe(value: string): string {
+/**
+ * True when the summary carries an explicit objective label (0.4.0 delta
+ * collection only deposits labeled objectives; the first-paragraph fallback is
+ * a bootstrap-initiation heuristic, not a delta signal).
+ */
+export function hasExplicitObjectiveLabel(summary: string): boolean {
+  return splitSections(summary).some(section =>
+    bulletLines(section.lines).some(line => OBJECTIVE_LABEL.test(cleanLine(line) ?? '')))
+}
+
+/** Canonical L1 dedup key (0.3.3 folding key); shared with delta collection. */
+export function normalizeForDedupe(value: string): string {
   return value
     .normalize('NFC')
     .toLowerCase()

@@ -52,26 +52,26 @@ export function normalizeUserText(input: string, field: string): string {
 }
 
 function normalizeNewItem(input: NewItemInput): NewItemInput {
-  return input.kind === 'invariant'
-    ? {
-        clientRef: input.clientRef,
-        kind: 'invariant',
-        text: normalizeUserText(input.text, `item ${input.clientRef}`),
-        order: input.order,
-        ...(input.origin === undefined ? {} : { origin: input.origin }),
-        ...(input.contentModified === true ? { contentModified: true } : {}),
-      }
-    : {
-        clientRef: input.clientRef,
-        kind: 'deliverable',
-        text: normalizeUserText(input.text, `item ${input.clientRef}`),
-        order: input.order,
-        progress: input.progress,
-        ...(input.requires === undefined ? {} : { requires: normalizeRequires(input.requires) }),
-        ...(input.proposedRequires === undefined ? {} : { proposedRequires: normalizeRequires(input.proposedRequires) }),
-        ...(input.origin === undefined ? {} : { origin: input.origin }),
-        ...(input.contentModified === true ? { contentModified: true } : {}),
-      }
+  const base = {
+    clientRef: input.clientRef,
+    text: normalizeUserText(input.text, `item ${input.clientRef}`),
+    order: input.order,
+    ...(input.origin === undefined ? {} : { origin: input.origin }),
+    ...(input.contentModified === true ? { contentModified: true } : {}),
+  }
+  if (input.kind === 'invariant') {
+    return { kind: 'invariant', ...base }
+  }
+  if (input.kind === 'decision' || input.kind === 'environment') {
+    return { kind: input.kind, ...base }
+  }
+  return {
+    kind: 'deliverable',
+    ...base,
+    progress: input.progress,
+    ...(input.requires === undefined ? {} : { requires: normalizeRequires(input.requires) }),
+    ...(input.proposedRequires === undefined ? {} : { proposedRequires: normalizeRequires(input.proposedRequires) }),
+  }
 }
 
 function normalizeRequires(requires: readonly string[]): string[] {
@@ -142,6 +142,20 @@ function normalizeOp(op: CharterOp): CharterOp {
       return op
     case 'item.attest':
       return op
+    case 'deliverable.progressPropose':
+      return {
+        type: op.type,
+        itemId: op.itemId,
+        progress: op.progress,
+        clientRef: op.clientRef,
+      }
+    case 'deliverable.progressAccept':
+    case 'deliverable.progressReject':
+      return op
+    case 'deliverable.proposeRequires':
+      return { type: op.type, itemId: op.itemId, requires: normalizeRequires(op.requires) }
+    case 'deliverable.requiresResolve':
+      return op
   }
 }
 
@@ -169,6 +183,7 @@ export function clientRefsOf(ops: readonly CharterOp[]): readonly string[] {
     if (op.type === 'item.propose') refs.push(op.item.clientRef)
     if (op.type === 'item.supersede') refs.push(op.replacement.clientRef)
     if (op.type === 'objective.propose') refs.push(op.clientRef)
+    if (op.type === 'deliverable.progressPropose') refs.push(op.clientRef)
   }
   const unique = new Set(refs)
   if (unique.size !== refs.length) {

@@ -1,0 +1,170 @@
+# `dsh-charter` 0.4.0 E0 详细设计（v1）
+
+> **状态：** `Proposed` —— E0 详细设计交付稿，对应 [charter-execution-v1.zh.md](charter-execution-v1.zh.md)
+> （`Proposed`，范围已冻结 2026-12-08）。本文逐项冻结 Q1–Q15、schema v3 形状、op/wire 清单、
+> prompt 投影规格、迁移/围栏 fixture 计划、配置面与披露要求。评审通过前不得据此开工的部分：
+> 无——本文与实现同一变更集交付（用户指令 2026-12-08：详细设计并完整实现 0.4.0）。
+> **基准：** 2026-12-08，`main` @ `51ecd7d`。
+> **权威边界：** 范围由 charter-execution-v1 决定；proposal/依赖/prompt 规则由
+> charter-workspace-v2 §6/§7/§8/§10 决定；抽取/校准管线由 extraction/calibration 两方案决定。
+> 本文只做实现形状冻结，不放宽任何范围红线。
+
+## 1. Q1–Q15 冻结决策
+
+| # | 决策 | 实现落点 |
+| --- | --- | --- |
+| Q1 | **decision 进 standing prompt（有界：至多 16 条，`order+id` 序）；environment 不进 prompt**（含 stale 状态——比范围文档的试探倾向更紧：对齐 Q2"validity 不投影"原则，prompt 只承载用户确认的约束正文；environment stale 以 Diagnostics/notice 呈现） | `prompt.ts` 渲染 `"decisions":[...]`，仅在非空时出现该字段 |
+| Q2 | validity/`verified` 不投影进 prompt | 无投影改动 |
+| Q3 | progress proposal = 新 v3 op 组（`deliverable.progressPropose/progressAccept/progressReject`）+ record 有界 `progressProposals` 数组（≤64，objectiveProposals 同款生命周期）；`charter_propose` 扩展 `progressProposals` 与"既有条目 requires 提案"两类入参；**同批互引不放宽**（保守，0.4.x 再议，避免 A/B 扩面） | `schemas.ts` + `commands.ts` + `tool.ts` |
+| Q4 | 工作区变更类别信号不进 v1（无探针实现；validator 探针留 0.4.x） | 无代码 |
+| Q5 | 停滞 N 默认 **8**（可配 `stall.revisionThreshold`）；计数排除 metadata-only 写入与自动 deposit 新增 pending（deposit revision 识别：该 revision 的 `item.added` 全部属于 source=compaction-summary 的 proposalBatch）；冷却 = 信号清除后才重新武装；pending 积压由待审积压信号单独覆盖 | 新 `src/core/stall.ts` 纯函数 |
+| Q6 | v2→v3 惰性迁移：首次业务 mutation 单 CAS（沿用 v1→v2 模式）；0.3.x future-schema 围栏零改动（v3 对 0.3.x strict parser 不可读 → 既有 fence）；fixture：v1/v2/v3 语料 + future v4 fence + prompt 字节等价 | `record.ts` + tests |
+| Q7 | 历史补全**仅手动触发**（`charter/scanHistory`）；配置 `historyScan.enabled=false`（opt-in）、`maxMessages=200`、`maxTotalBytes=262144`；每次扫描都是显式用户动作，披露文本随设置面板 | wire + `draft-history-scan` |
+| Q8 | **无显式 renderer 版本字段**：沿用"内容驱动形状"机制（有 requires 才用依赖形状；有 decisions 才出现 decisions 字段）；无 requires/decisions 时与 0.3.x 字节逐一同 | `prompt.ts` |
+| Q9 | 水印 = record 顶层可选标量 `deltaWatermarkSeq`（≥0，单调不减）；**fork 重置**（子 Session 从 0 收自己的摘要）；空批次推进 = 经同一 per-Session mutation 队列的 **metadata-only 写**（只动 delta 字段，不动 revision/history/digest）；有界 `deltaScanReceipts`（≤8，诊断用） | `record.ts` + service |
+| Q10 | **客户端辅助触发 + Host 权威执行**：watchSummary 增 additive `delta` 状态（latest/watermark/pending/degraded）；客户端看到落后且开关开启时调 `charter/collectDelta`；单飞、退避、预算、补采全部 Host 侧。已知边界（文档披露）：触发要求 Charter 面板在本 Host 进程内挂载过一次 | `types.ts` + service + client |
+| Q11 | **零新增持久形状**：拒绝重现抑制 = L1 去重键集扩展到 accepted + pending + **rejected** 现存条目（rejected 实体本就持久保留，purge 后按键释放——与 §7.2 清除语义一致）；改写重现允许 + 提示 | 采集去重逻辑 |
+| Q12 | 已决策：首采从最新摘要开始；0.4.0 起 bootstrap apply 写初始水印；存量无水印首采仅取最新一份 + notice | 采集逻辑 |
+| Q13 | pending relation = 新 op 组：`deliverable.proposeRequires {itemId, requires}`（写既有 accepted deliverable 的 `proposedRequires`，端点=standing 或 pending-current deliverable，去重排序禁自环）+ `deliverable.requiresResolve {itemId, accept}`（accept 时整图校验后落入 `requires` 并清 proposed；reject 清 proposed）。**supersede 候选推迟 0.4.x**（误报成本未证，0.4.0 不实现）。`charter_propose` 同批互引维持禁止 | `commands.ts` + `tool.ts` |
+| Q14 | 探针需真实 Gateway，仓库内不可执行 → 按已验证事实实现：角色面 = 现有 `messageCandidates`（**user-only**，UI 声明）；扫描源 = 消息（有界）+ summary 事件（必选，总是可读）；消息不可读时降级为 summary-only + notice。`inferred` = v3 itemBase 可选 `inferred?: true`（fork 继承；仅 message 来源语义有效）；evidence 完整性对 inferred 条目展示为"依据片段"状态；审阅默认不勾选；无 prompt 影响 | wire + core |
+| Q15 | `snapshotEvents()` 读取失败/缺失 → 增量采集禁用 + `delta.degraded` 原因透出；单边界文件不变；支持矩阵实测探针归入发布前人工门禁（本仓库不可执行） | service 守卫 |
+
+## 2. record schema v3 形状（冻结）
+
+- `CHARTER_RECORD_SCHEMA_VERSION = 3`；v2 schema 原样保留为 `charterRecordV2Schema`（strict）。
+- item kind 增加 `decision`、`environment`：共享 itemBase，**不携带** progress/requires/proposedRequires
+  （validateState + validateDependencyGraph 强制）；standing 判定不变（accepted+current）。
+- itemBase 增加可选 `inferred?: true`（v3；fork 继承；仅 message 来源语义有效）。
+- record 顶层增加（全部可选，缺省 = 未使用）：
+  - `deltaWatermarkSeq?: number`（≥0 整数；一致性校验单调不减）；
+  - `deltaScanReceipts?: DeltaScanReceipt[]`（≤8，FIFO 裁剪）：`{ at, throughSeq, deposited, deduped, empty, reason? }`；
+  - `progressProposals?: ProgressProposal[]`（≤64）：`{ id, itemId, progress, origin, review: pending|accepted|rejected, createdRevision, reviewedAtRevision? }`；accepted 语义 = 已应用（保留 itemId + progress 元数据）。
+- **op 清单（新增 6 个）**：`deliverable.progressPropose {itemId, progress, clientRef}`、
+  `deliverable.progressAccept {proposalId}`、`deliverable.progressReject {proposalId}`、
+  `deliverable.proposeRequires {itemId, requires}`、`deliverable.requiresResolve {itemId, accept}`；
+  item 输入 schema 增加 `decisionInput`/`environmentInput`（无 progress/requires 字段，strict）。
+- 授权：progressPropose/proposeRequires 允许 `agent-tool`（pending-only 语义，模型永不直接生效）；
+  其余全部 owner/user。
+- 迁移：`migrateRecordV2ToV3` = 纯函数（字段全部可选 ⇒ 只重打版本戳）；v1 组合迁移
+  v1→v2→v3；stateDigest/prompt 字节不变（无 decisions 字段）。首次业务 mutation 经
+  `commitRecord` 写出 v3 字节；只读打开零写入。future fence：`observedVersion > 3` → 既有
+  `future-schema` 路径，0.3.x 读 v3 命中同一 fence（其 v2 strict parser 不可读 v3）。
+
+## 3. prompt 投影规格（Q1/Q8 冻结）
+
+```text
+Current user-authored session charter. …
+{"objective":…,"invariants":[…],"deliverables":[…]}
+```
+
+- 无 decisions 时与 0.3.x 输出**逐字节相同**（依赖形状规则不变）。
+- 有 standing decision 时，JSON 追加 `,"decisions":["<text>",…]`：standing decision 按
+  `order+id` 排序，**至多 16 条**（超出部分不投影，Diagnostics 显示"未投影 decision N 条"），
+  文本经 `encodePromptText`。decisions 与 requires 形状正交（四种组合都确定）。
+- environment 永不投影。validity/evidence/origin 永不投影（§8.3 不变）。
+
+## 4. readiness / 停滞 / 收工清单（E1 冻结）
+
+- 派生状态复用 `dependencies.ts` `executionDisplay`（已实现）；**ready queue** =
+  `not-started + satisfied` deliverable 按拓扑层 × order 排序，至多 32 条。
+- **prompt readiness 投影是模型可见变更**：`readiness.enabled` **默认 false**（灰度/可关），
+  开启时 deliverables 每项追加 `"ready":true|false`（按 executionDisplay === 'ready'），
+  ready queue 作为 `"readyQueue":["D2",…]` 注入（≤32）。A/B 预注册（执行类指标）后才允许默认开。
+- **收工标准**：用户以普通 invariant 条目书写（进 prompt）；插件提供确定性"收工清单"诊断
+  （未 done/blocked 的 ready 项列表）——纯派生，不拦截、不强制。
+- **停滞检测**（新 `src/core/stall.ts`，纯函数、表驱动测试）：输入 record + 配置，输出
+  `{ stalled: boolean, sinceRevision, reason }`。信号：①连续 N=8 个 revision 无
+  progress/evidence/validity/非 deposit 条目变化；②ready queue 非空且期间无条目进入
+  done/blocked；③standing deliverable 的 evidence 全 stale 且超过 N revision 未重验；
+  ④收工标准 invariant 存在但 ready queue 持续非空且会话持续产生 revision。
+  metadata-only 写入与自动 deposit 不重置也不触发信号。产出 = Diagnostics 诊断 + 单条
+  notice；⑤待审积压信号 = deposit/pending 候选最老未审阅 age 超阈值（信息性）。
+
+## 5. 压缩增量草案（E4 冻结）
+
+- **配置**（profile 级，绝不进 record）：`deltaCollection.enabled=true`、`maxCandidates=24`
+  （单次 deposit 候选上限）、`maxSummaryBytes=65536`（单摘要抽取输入上限）、
+  `backoffMs=60000`（失败退避基数，至多 3 次后 degraded 停机）。
+- **触发**：watchSummary additive `delta: { latestSummarySeq, watermarkSeq, pending, degraded? }`；
+  客户端在 `enabled && latest > watermark && !pending && !degraded` 时调用
+  `charter/collectDelta {sessionId}`；Host 单飞（per-Session in-flight map）、按水印补采
+  （一次调用循环处理所有落后摘要，逐份 deposit）、失败退避后置 degraded。
+- **采集管线（逐份摘要）**：`structuredFromSummary`（确定性）→ `filterContractDraftItems`
+  （契约性过滤）→ **L1 跨契约去重**（规范化键 = 0.3.3 折叠键；键集 = accepted + pending +
+  rejected 现存条目；命中 → deduped 账本）→ `maxCandidates` 截断（超出计入账本）→
+  （可选校准，见下）→ **deposit**。
+- **deposit = Host 内部 `this.edit`**：actor `{kind:'host'}`、`proposalSource =
+  {kind:'compaction-summary', summarySeq, at, sessionId, projectionVersion, digest}`（复用
+  `bootstrapProposalSource` 摘要投影 digest）、ops = `item.propose × N`（+ objective 候选
+  `objective.propose`，两种 objective 状态都合法）、`hostAttachments.evidenceByClientRef`
+  附着 `compaction-summary` evidence（summarySeq + digest + 有界 excerpt ≤512B）。
+  **一摘要一批**（Q 冻结）：ref 命名空间每份摘要独立（沿用 `d-*` 语法，Host 内部重映射）。
+  deposit 成功 → 推进水印 + 写扫描回执；零候选 → metadata-only 推进（Q9）。
+- **空批次/失败语义**：`applyOps` 拒绝 0 op ⇒ 零候选批次不产生业务 Change Set；
+  metadata-only 写经同一 mutation 队列，`assertRecordConsistency` 全程校验，
+  水印单调校验防回退；失败不推进水印，退避后重试，3 次失败 → degraded + 单条 notice +
+  Diagnostics 可见（跳过的 seq 区间进回执 reason）。
+- **校准复用（opt-in）**：`calibration.enabled && consent` 时，Host 在 deposit 前对 L1 候选
+  内部调用校准管线（`planCalibrationBatches`/`runCalibrationPlan`，accepted 段 = 当前
+  standing 正文），以校准候选替换 L1 候选（`mergedFrom` excerpt 附着 evidence）；
+  失败整批回退 L1（0.3.4 同款降级）。无新增 wire/runId 语义（deposit 是 Host 内部动作）。
+- **语言归一**：沿用 `languageFollow`（默认开；跨语言触发有界后台翻译，两段式 + 缓存 +
+  pristine 守卫）；关闭则 deposit 源语言。
+- **budget 硬约束**：deposit 走既有 admission（maxItems/maxPendingItems/maxRecordBytes/
+  prompt 超限整批拒绝）→ 到顶时采集暂停（backpressure，Q10）：本次调用终止 + degraded
+  notice"待审已满，请清理后自动恢复"，水印不推进（防丢候选）。
+
+## 6. 历史补全（E5 冻结）
+
+- **wire**：`charter/scanHistory { sessionId, source?: 'messages'|'summaries'|'both',
+  targetLanguage? }` → `{ ok, scanRunId, candidates: HistoryCandidate[], coverage,
+  degraded? }`；`charter/applyHistoryScan { sessionId, scanRunId, refs }`（审阅后显式 apply，
+  对标 calibrateBootstrap runId 生命周期：TTL 30min、`HISTORY_RUN_EXPIRED`）。
+- **扫描**：messages（`messageCandidates`，user-only，≤maxMessages/≤maxTotalBytes，
+  超限截断并在 coverage 声明）+ summary 事件（必选源；存量摘要回扫在此落地）。
+- **候选生成**：模型调用复用校准调用合同（分批 one-shot、受限并发、拆批重试、批级隔离、
+  opt-in + consent、注入防御、严格 JSON）；输出候选带 `inferred: true`（message 来源）或
+  纯 summary 来源（无 inferred）；每候选绑定 source span（seq/有界 excerpt）。
+- **apply**：标准 Change Set（`item.propose` + trusted-attachment evidence kind=message +
+  selection digest）或 summary evidence；Review Center 独立分组（"来自历史推断"），默认
+  不勾选；重跑幂等：同 scanRunId join；scanRun 缓存 TTL 与校准同款。
+- **角色面边界**：user-only（Q14），UI 文案明示"当前读取用户消息与压缩摘要"。
+
+## 7. 配置与披露汇总（新增）
+
+| 配置 | 默认 | 说明 |
+| --- | --- | --- |
+| `deltaCollection.enabled` | true | 增量自动采集总开关（决策 2026-12-08） |
+| `deltaCollection.maxCandidates` | 24 | 单次 deposit 候选上限 |
+| `deltaCollection.maxSummaryBytes` | 65536 | 单摘要抽取输入上限 |
+| `readiness.enabled` | false | prompt readiness 投影（模型可见，A/B 后才可默认开） |
+| `stall.revisionThreshold` | 8 | 停滞信号 N |
+| `historyScan.enabled` | false | 历史补全扫描（opt-in + 披露） |
+| `historyScan.maxMessages` / `maxTotalBytes` | 200 / 262144 | 单次扫描上限 |
+
+披露：README/user-guide 增量采集与跨语言翻译默认行为（`languageFollow` 沿用）、
+`deltaCollection`/`readiness`/`historyScan` 开关；历史补全设置面板披露复用校准多批披露
+模板（数据范围改为"用户消息与压缩摘要"）。
+
+## 8. 兼容与迁移 fixture 计划
+
+- 语料：v1 fixture（既有）→ v3 投影 prompt/state 字节等价；v2 fixture → v3 投影等价；
+  v3 round-trip（parse → 重序列化 → digest 不变）；future v4 → fence 只读；
+  v2 record + proposedRequires → fork remap 保持（既有 fork 测试扩展 decision/environment）。
+- prompt fixture：无 decisions 字节等价（v2 golden）；有 decisions 形状确定性；fork 等价。
+- 停滞/待审积压：表驱动（deposit-only revision、metadata-only、混合 revision 语料）。
+- 增量采集：水印幂等（重复触发零重复 deposit）、backpressure、退避 degraded、
+  校准失败回退 L1、语言归一降级。
+- 历史补全：预算截断 coverage、runId TTL、inferred provenance、summary-only 降级。
+
+## 9. 明确不做（0.4.0 实现边界）
+
+- supersede 候选（Q13 推迟 0.4.x）；`charter_propose` 同批互引放宽；工作区 diff 信号（Q4）；
+  assessor（E6 条件立项）；跨 Session 读取；prompt readiness 默认开启（须 A/B）。
+- 真实 Gateway 验收、A/B 执行、截图/人工验收不在本变更集（roadmap 人工门禁，发布前执行）。
+
+## 附录：变更记录
+
+| 日期 | 变更 |
+| --- | --- |
+| 2026-12-08 | 创建（E0 v1）：冻结 Q1–Q15、schema v3/op/wire 形状、prompt 规格、E1–E5 实现合同、配置与披露、fixture 计划。Q1 采纳收紧倾向（environment 不进 prompt，对齐 Q2）；Q13 supersede 候选推迟 0.4.x；Q10 采用客户端辅助触发 + Host 权威；Q11 零新增持久形状。 |

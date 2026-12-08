@@ -141,7 +141,7 @@ function fromItem(item: CharterItem): ProjectedItem {
 
 function draftItem(
   id: string,
-  kind: 'invariant' | 'deliverable',
+  kind: import('../core/schemas.js').CharterItem['kind'],
   text: string,
   order: number,
   progress?: DeliverableProgress,
