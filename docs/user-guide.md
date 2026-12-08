@@ -129,6 +129,11 @@ following is enabled (the default) and the draft's language differs from the act
 performs a bounded background translation through your configured model — set `languageFollow: false` to
 disable that call. Sessions without a compaction summary keep the normal empty state.
 
+**After the charter is no longer empty (0.4.0):** every new compaction summary is collected automatically as
+pending draft candidates in the Review Center (group "from compaction delta"), never selected by default and
+never self-applying. Set `deltaCollection.enabled: false` to turn collection off; the same `languageFollow`
+switch governs cross-language background translation of those drafts.
+
 1. Open a started Session. The header shows Chat, Trajectory, then Charter. If Charter is missing, confirm the
    profile boot graph contains `dsh-charter/client.js` and that the Session is not blank (a blank Session hides
    the View tab bar). The Charter tab is registered once at a stable high order, so it follows Chat, Trajectory, and

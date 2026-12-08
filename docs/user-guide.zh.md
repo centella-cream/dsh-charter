@@ -116,6 +116,8 @@ npm run build
 检查/编辑草案后点击**应用草案**即可生效。草案本身不会进入 prompt。抽取是确定性的本地计算；当语言跟随开启（默认开启）且草案语言与界面语言不一致时，宿主会通过你配置的模型做一次有界后台翻译——设 `languageFollow: false` 可关闭该调用。没有压缩摘要的 Session
 保持普通空状态。
 
+**契约非空之后（0.4.0）：** 每份新的压缩摘要会被自动采集为 Review Center 中的待审草案候选（分组「来自压缩增量」），默认不勾选、永不自动生效。`deltaCollection.enabled: false` 可关闭自动采集；跨语言后台翻译仍由 `languageFollow` 开关治理。
+
 1. 打开任意已开始的会话，会话头部会依次出现「对话」「轨迹」「会话契约」。若没有「会话契约」，先确认 profile 的
    boot graph 包含 `dsh-charter/client.js`，并确认会话不是空白 Session（空白 Session 会隐藏 View 标签栏）。
    「会话契约」标签以稳定的高 order 注册一次，因此排在「对话」「轨迹」和常见插件标签之后。

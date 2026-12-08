@@ -168,3 +168,4 @@ Current user-authored session charter. …
 | 日期 | 变更 |
 | --- | --- |
 | 2026-12-08 | 创建（E0 v1）：冻结 Q1–Q15、schema v3/op/wire 形状、prompt 规格、E1–E5 实现合同、配置与披露、fixture 计划。Q1 采纳收紧倾向（environment 不进 prompt，对齐 Q2）；Q13 supersede 候选推迟 0.4.x；Q10 采用客户端辅助触发 + Host 权威；Q11 零新增持久形状。 |
+| 2026-12-08 | **实现修订（E0 v1.1，随实现提交）**：①readiness 投影改为**投影层装饰**（`promptText()` 输出时附加 ready queue；存储快照与 digest 保持 canonical——配置依赖的渲染不能进 snapshot，否则破坏 assertSnapshotIntegrity 确定性）；②增量采集仅收**带显式标签**的 objective 候选（首段回退是 bootstrap 启发式，非增量信号）；③fork 丢弃 progressProposals（子会话执行记忆重启，pending 提案不跨 fork 存续）；④watermark 语义冻结为"下一个待采集 seq"（摘要事件 seq 从 0 开始）；⑤Host 授权扩展冻结：host actor 仅限 pending proposal ops（item.propose/objective.propose/progressPropose/proposeRequires），agent-tool 同面。 |
