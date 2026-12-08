@@ -78,7 +78,6 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
   // 0.4.0 E2/E3/E5 local review surfaces (transient state; all mutations are
   // pending Change Set ops or explicit scan applies — never self-applying).
   const [progressRows, setProgressRows] = useState<ProgressProposal[]>([])
-  const [progressLoaded, setProgressLoaded] = useState(false)
   const [progressError, setProgressError] = useState<string | undefined>(undefined)
   const [scanBusy, setScanBusy] = useState(false)
   const [scanError, setScanError] = useState<string | undefined>(undefined)
@@ -108,9 +107,12 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
     }
   }, [source])
 
-  const collectNow = (): void => {
+  const collectNow = (retry: boolean): void => {
     setDeltaBusy(true)
-    source.collectDelta?.().then(() => {
+    const invoke = retry === true && source.retryCollectDelta !== undefined
+      ? source.retryCollectDelta
+      : source.collectDelta
+    invoke?.().then(() => {
       setDeltaBusy(false)
       source.deltaStatus?.().then(result => {
         if (result !== undefined && result.ok) {
@@ -126,7 +128,6 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
   const loadProgressProposals = (): void => {
     source.progressProposals?.().then(rows => {
       setProgressRows(rows)
-      setProgressLoaded(true)
     }).catch(() => setProgressError('load-failed'))
   }
   // P1-1: load on mount and re-load whenever the committed revision moves
@@ -181,7 +182,6 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
   const relationRows = view.items.filter(item =>
     item.kind === 'deliverable' && item.review === 'accepted' && item.lifecycle === 'current'
     && ((item as { proposedRequires?: readonly string[] }).proposedRequires?.length ?? 0) > 0)
-  void progressLoaded
   return (
     <>
 
@@ -391,7 +391,7 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
               ? t('delta.degraded', { reason: deltaState.degraded })
               : t('delta.behind')}
           </span>
-          <ActionButton variant="outline" disabled={deltaBusy || saving || unknownBlocked} busy={deltaBusy} onClick={collectNow}>
+          <ActionButton variant="outline" disabled={deltaBusy || saving || unknownBlocked} busy={deltaBusy} onClick={() => collectNow(deltaState?.degraded !== undefined)}>
             {t('delta.collectNow')}
           </ActionButton>
         </div>)}

@@ -132,7 +132,8 @@ disable that call. Sessions without a compaction summary keep the normal empty s
 **After the charter is no longer empty (0.4.0):** every new compaction summary is collected automatically as
 pending draft candidates in the Review Center (tagged with their compaction-summary provenance in the
 proposal list and batches section), never selected by default and never self-applying. A notice offers
-"Collect now" when collection is paused or behind. Set `deltaCollection.enabled: false` to turn collection
+"Collect now" when collection is paused, behind, or degraded — retrying after a degradation temporarily
+clears the backoff and the failure cap. Set `deltaCollection.enabled: false` to turn collection
 off; the same `languageFollow` switch governs cross-language background translation of those drafts.
 
 The **History completion scan** section offers a bounded deep scan of this session's messages and summaries

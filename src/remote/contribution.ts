@@ -6,6 +6,7 @@ import {
   charterBootstrapDraftResultSchema,
   charterCalibrationStatusRequestSchema,
   charterDeltaSessionRequestSchema,
+  charterDeltaCollectRequestSchema,
   charterDeltaStatusResultSchema,
   charterDeltaCollectResultSchema,
   charterExecutionDiagnosticsResultSchema,
@@ -269,8 +270,8 @@ export const charterRemoteContribution: TypertRemoteContribution = {
       source: 'json',
       codec: {
         mode: 'strict',
-        typeSymbol: 'dsh-charter/CharterDeltaSessionRequest',
-        create: () => charterDeltaSessionRequestSchema,
+        typeSymbol: 'dsh-charter/CharterDeltaCollectRequest',
+        create: () => charterDeltaCollectRequestSchema,
       },
     }],
     result: {

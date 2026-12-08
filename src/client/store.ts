@@ -60,6 +60,8 @@ export interface CharterSource {
   readonly deltaStatus?: () => Promise<import('../host/types.js').CharterDeltaStatusResult | undefined>
   /** 0.4.0 E4: manual delta collection trigger (Host stays authoritative). */
   readonly collectDelta?: (targetLanguage?: 'zh' | 'en') => Promise<import('../host/types.js').CharterDeltaCollectResult | undefined>
+  /** Explicit user retry after a degraded collection (clears the attempt cap). */
+  readonly retryCollectDelta?: (targetLanguage?: 'zh' | 'en') => Promise<import('../host/types.js').CharterDeltaCollectResult | undefined>
   /** 0.4.0 E5: manual bounded history scan (absent/disabled Hosts return a failure). */
   readonly scanHistory?: (targetLanguage?: 'zh' | 'en') => Promise<import('../host/types.js').CharterHistoryScanResult | undefined>
   readonly applyHistoryScan?: (scanRunId: string, refs: readonly string[]) => Promise<import('../host/types.js').CharterHistoryApplyResult | undefined>
@@ -351,6 +353,15 @@ export class CharterSessionSource implements CharterSource {
   }
 
   readonly collectDelta = async (targetLanguage?: 'zh' | 'en'): Promise<import('../host/types.js').CharterDeltaCollectResult | undefined> => {
+    return this.invokeCollectDelta(targetLanguage, false)
+  }
+
+  /** Explicit user retry: overrides the backoff window and the attempt cap. */
+  readonly retryCollectDelta = async (targetLanguage?: 'zh' | 'en'): Promise<import('../host/types.js').CharterDeltaCollectResult | undefined> => {
+    return this.invokeCollectDelta(targetLanguage, true)
+  }
+
+  private invokeCollectDelta = async (targetLanguage: 'zh' | 'en' | undefined, retry: boolean): Promise<import('../host/types.js').CharterDeltaCollectResult | undefined> => {
     const remote = this.remote
     if (remote === undefined || typeof (remote as unknown as { collectDelta?: unknown }).collectDelta !== 'function') return undefined
     const resolvedTarget = (() => {
@@ -370,7 +381,7 @@ export class CharterSessionSource implements CharterSource {
         | { readonly ok: true; readonly value: import('../host/types.js').CharterDeltaCollectResult }
         | { readonly ok: false; readonly error: unknown }
       >
-    }).collectDelta({ sessionId: this.sessionId, ...(resolvedTarget === undefined ? {} : { targetLanguage: resolvedTarget }) }).catch(() => undefined)
+    }).collectDelta({ sessionId: this.sessionId, ...(resolvedTarget === undefined ? {} : { targetLanguage: resolvedTarget }), ...(retry ? { retry: true } : {}) }).catch(() => undefined)
     if (result === undefined || !result.ok) return undefined
     return result.value
   }
@@ -928,6 +939,14 @@ export class CharterSessionSource implements CharterSource {
 
   private async stop(): Promise<void> {
     this.clearWatchdog()
+    // The delta poll timer must not outlive the attach: an orphaned interval
+    // would keep calling a stale remote after detach/reattach cycles.
+    if (this.deltaTimer !== undefined) {
+      clearInterval(this.deltaTimer)
+      this.deltaTimer = undefined
+    }
+    this.deltaPollAt = 0
+    this.deltaPolling = false
     const summaryStream = this.summaryStream
     const snapshots = this.snapshotStream
     const stream = this.stream

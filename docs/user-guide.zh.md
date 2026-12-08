@@ -116,7 +116,7 @@ npm run build
 检查/编辑草案后点击**应用草案**即可生效。草案本身不会进入 prompt。抽取是确定性的本地计算；当语言跟随开启（默认开启）且草案语言与界面语言不一致时，宿主会通过你配置的模型做一次有界后台翻译——设 `languageFollow: false` 可关闭该调用。没有压缩摘要的 Session
 保持普通空状态。
 
-**契约非空之后（0.4.0）：** 每份新的压缩摘要会被自动采集为 Review Center 中的待审草案候选（在待审列表与批次区以 compaction-summary 来源标记），默认不勾选、永不自动生效；采集暂停或落后时会出现「立即采集」提示。`deltaCollection.enabled: false` 可关闭自动采集；跨语言后台翻译仍由 `languageFollow` 开关治理。
+**契约非空之后（0.4.0）：** 每份新的压缩摘要会被自动采集为 Review Center 中的待审草案候选（在待审列表与批次区以 compaction-summary 来源标记），默认不勾选、永不自动生效；采集暂停、落后或降级时会出现「立即采集」提示——降级后重试会临时清除退避与失败上限。`deltaCollection.enabled: false` 可关闭自动采集；跨语言后台翻译仍由 `languageFollow` 开关治理。
 
 **历史补全扫描**（Review Center 手动入口，`historyScan.enabled` 默认关）：有界深扫本会话消息与摘要，每次扫描都是手动动作并把有界摘录发送给你配置的模型。扫描要求先在 profile 级确认校准披露——未确认时会看到 `CALIBRATION_CONSENT_REQUIRED`。
 

@@ -1317,7 +1317,7 @@ export class CharterService extends Service {
   /** 0.4.0 compaction-delta collection: watermark catch-up, one summary per deposit. */
   async collectDelta(
     sessionId: SessionIdType,
-    request: { readonly targetLanguage?: 'zh' | 'en' } = {},
+    request: { readonly targetLanguage?: 'zh' | 'en'; readonly retry?: boolean } = {},
   ): Promise<import('./types.js').CharterDeltaCollectResult> {
     if (this.config.deltaCollection.enabled !== true) {
       return { ok: false, code: 'UNAVAILABLE', message: 'Delta collection is disabled by the profile configuration' }
@@ -1351,6 +1351,12 @@ export class CharterService extends Service {
       // charter belongs to the bootstrap flow (E0 §5 / scope §1.5).
       if (record.current.objective === undefined && record.current.items.length === 0) {
         return { ok: true, deposited: 0, deduped: 0, throughSeq: this.watermarkFor(record), revision: record.current.revision }
+      }
+      // An explicit user retry (the notice button) overrides the backoff
+      // window and the attempt cap; automatic polling keeps the cap.
+      if (request.retry === true) {
+        this.deltaFailures.delete(sessionId)
+        this.deltaDegraded.delete(sessionId)
       }
       const failures = this.deltaFailures.get(sessionId)
       if (failures !== undefined && failures.count >= this.config.deltaCollection.maxAttempts) {

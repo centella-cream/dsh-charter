@@ -274,7 +274,7 @@ export class CharterRemoteService extends TypertRemoteService {
       session: (request: { readonly sessionId: SessionId }): SessionId => request.sessionId,
     },
   })
-  collectDelta(request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }): Promise<import('../host/types.js').CharterDeltaCollectResult> {
+  collectDelta(request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly retry?: boolean }): Promise<import('../host/types.js').CharterDeltaCollectResult> {
     return this.ctx.charter.collectDelta(request.sessionId, request)
   }
 

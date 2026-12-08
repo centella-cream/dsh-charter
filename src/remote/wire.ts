@@ -710,6 +710,12 @@ export const charterDeltaSessionRequestSchema = z.object({
   sessionId: z.string().min(1).max(256),
 }).strict()
 
+export const charterDeltaCollectRequestSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+  targetLanguage: z.enum(['zh', 'en']).optional(),
+  retry: z.boolean().optional(),
+}).strict()
+
 export const charterDeltaCollectResultSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
@@ -891,7 +897,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       request: { readonly sessionId: SessionId },
     ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaStatusResult>>
     'charter/collectDelta': (
-      request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' },
+      request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly retry?: boolean },
     ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaCollectResult>>
     'charter/calibrationStatus': (
       request: { readonly sessionId: SessionId },
@@ -977,7 +983,7 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
         request: { readonly sessionId: SessionId },
       ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaStatusResult>>
       collectDelta: (
-        request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' },
+        request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly retry?: boolean },
       ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaCollectResult>>
       calibrationStatus: (
         request: { readonly sessionId: SessionId },
