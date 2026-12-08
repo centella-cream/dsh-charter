@@ -72,7 +72,7 @@
 
 确定性信号（仅用 record 内已有数据，v1 范围）：
 
-- 连续 N 个 revision 无 progress/evidence/validity/条目变化（N 可配，默认 E0 冻结；
+- 连续 N 个 revision 无 progress/evidence/validity/条目变化（N 可配，默认 E0 冻结；信号④收工标准状态正式折叠入信号②/就绪队列诊断——2026-12-08 范围变更；
   **metadata-only 写入不计入**——扫描回执、水印推进等不产生业务 revision 的记录既不推进
   "最后变化 revision"，也不重置本信号；**自动 deposit 新增的 pending 条目同样不计入**——
   采集不是执行进展，持续压缩而无执行动作的会话不得因 deposit 逃过停滞检测，pending 积压
@@ -122,15 +122,10 @@ deliverable、无环、canonical 顺序、接受时同一 Change Set 校验整�
   （环/悬空/端点状态）在**同一 Change Set** 原子生效；拒绝进 tombstone 记录 disposition。
   当前 `deliverable.requires` op 只能直接写 accepted 条目（`src/core/commands.ts`），
   pending 通道是新增 op。
-- **(b) 草案期关系候选**：增量草案（§1.5）与历史补全（§1.6）的候选可携带 `proposedRequires`
-  候选引用（workspace-v2 §6.3 `batch-candidate` 形状已定义；core 已支持同批解析——
-  `item.accept` 对 proposedRequires 做 Change Set 内拓扑排序与端点校验，
-  `src/core/commands.ts` `reorderAccepts`）。**来源严格限定**：确定性抽取器**永不**从正文
-  猜测依赖（继承 §10.2 "不从正文猜测依赖"迁移红线，同样约束抽取器）；候选关系只来自
-  ① 校准层（opt-in，prompt 扩展输出同批 ref 间的候选边，带置信度，默认不勾选）；
-  ② 模型提案（`charter_propose`，模型可见变更，进 §3 A/B 与 capability 门禁）；
-  ③ 用户在图/列表上手工建立（0.2.2 已交付）。候选边在依赖图视图按既有"候选泳道"渲染
-  （charter-dependency-graph-v1 D9/D10，pending 候选虚线边已实现），不进入执行拓扑。
+- **(b) 草案期关系候选（移至 0.4.x，2026-12-08 范围变更）**：候选边只来自校准层
+  （需 prompt v3 扩展并重跑 0.3.4 冻结 A/B）、模型提案与用户手工；确定性抽取器**永不**
+  从正文猜测依赖（红线继承）。0.4.0 不实现本项；模型提案（`charter_propose` requires）
+  与用户手工通道已随 E3 落地。
 - **(c) supersede 关系候选（条件项，E0 决策 Q13）**：压缩摘要是会话的"最新状态"，增量草案
   的校准层可产出"该候选取代既有条目 X"的 supersede 建议候选（`item.supersede` op 已存在，
   replacement 同 kind 约束不变）；默认不勾选，独立徽章，接受时与依赖边清理在同一
@@ -368,7 +363,7 @@ fixture、执行类 A/B 预注册执行记录、增量草案隐私/预算/失败
 | E1 readiness + 停滞检测 v1 | 派生状态、ready queue、收工标准声明与清单诊断、停滞检测（record 内信号 + 待审积压 notice；metadata-only 回执不计入信号） | 派生规则表驱动测试；prompt 预算/确定性门禁；UI 落地 |
 | E2 执行记忆 schema v3 | schema v3（decision/environment、`inferred`、水印、pending relation 形状）、迁移/围栏、decision/environment CRUD 与 evidence 绑定、progress proposal | v2↔v3 round-trip 全矩阵；downgrade 围栏验证 |
 | E3 relation proposal 与关系持续建设（工具面先行） | pending relation op、`charter_propose` 工具面扩展、维护诊断（边失效提示 + 关系覆盖度信号） | 依赖图/Change Set 既有全量测试零回归 + 新增矩阵；模型可见工具面变更过 §3 A/B 门禁 |
-| E4 压缩增量草案 | 水印与空批次回执、触发/单飞/退避、deposit 合同（一摘要一批 + attachment）、跨契约去重、Review Center 分组、开关/披露、增量校准复用、**草案期候选边（校准层扩展 + 图候选泳道联动）**、`snapshotEvents` 探针结论落地（Q15） | 隐私/预算/失败矩阵门禁；水印幂等（重复触发零重复 deposit）；0.3.x 存量 charter 首采行为验收；同语言默认零模型调用验证 + 跨语言默认翻译受 `languageFollow` 开关与披露验证；**README/用户指南更新落地**（"历史草案仅在空契约出现"与"重新检查"入口语义改写、自动采集 + 跨语言翻译披露、`deltaCollection` 开关文档） |
+| E4 压缩增量草案 | 水印与空批次回执、触发/单飞/退避、deposit 合同（一摘要一批 + attachment）、跨契约去重、Review Center 分组、开关/披露、增量校准复用与语言归一、`snapshotEvents` 探针结论落地（Q15） | 隐私/预算/失败矩阵门禁；水印幂等（重复触发零重复 deposit）；0.3.x 存量 charter 首采行为验收；同语言默认零模型调用验证 + 跨语言默认翻译受 `languageFollow` 开关与披露验证；**README/用户指南更新落地**（"历史草案仅在空契约出现"与"重新检查"入口语义改写、自动采集 + 跨语言翻译披露、`deltaCollection` 开关文档） |
 | E5 历史补全 | 读路径探针结论落地、有界扫描（含存量摘要回扫入口）、source span、`inferred` 候选流、重跑幂等合同、历史补全候选边 | 隐私/预算门禁；Q14 决策落实验收；Review Center 独立分组验收；**README/用户指南的历史补全与存量回扫章节更新** |
 | E6（条件） | assessor 立项评估 | 仅当 §1.2 证明不足 |
 
@@ -390,3 +385,4 @@ fixture、执行类 A/B 预注册执行记录、增量草案隐私/预算/失败
 | 2026-12-08 | **压缩增量草案升级为首要能力域（用户决策）**：新增 §1.5——每次压缩自动采集新增草案（水印增量、默认零模型调用、deposit 进 Review Center、标准 Change Set 增补已有契约、objective 走 proposal、永不自动生效）；原"历史补全草案"改为互补的手动深扫（§1.6），吸收评审结论（读路径前提探针、重跑幂等合同、`inferred` 语义、apply/attachment 合同）。**relation 域扩展为关系持续建设**（§1.4）：既有条目 pending relation、草案期关系候选（确定性抽取禁止猜依赖写入非目标）、supersede 候选（条件项）、关系维护诊断。**schema v3 持久形状清单**纳入水印/`inferred`/pending relation。停滞检测新增待审积压信号；A/B 新增增量管道与关系建设指标；发布门禁由 E1–E4 扩为 **E1–E5**；开放问题扩为 Q1–Q14；实施阶段重排（E4=增量草案、E5=历史补全）。基准更新至 `main` @ `b8775af`（0.3.5 已发布）。*注：本条的"默认零模型调用""Q1–Q14"表述已被下条 v2 修订取代，按变更记录惯例原文保留。* |
 | 2026-12-08 | **评审修订（v2）**：①修正"默认零模型调用"表述——抽取层零调用；`languageFollow` 现状默认开，跨语言会话的自动采集默认触发后台翻译（用户决策：沿用该默认；披露同步）。②存量覆盖对齐（用户决策：首采只从最新摘要开始）——§1.6 定位扩为三类（摘要外遗漏/首摘要之前/水印前存量摘要），存量摘要回扫以 summary 事件为必选源，Q12 记录决策。③采集批次改为**一摘要一批**（`proposalBatchSchema.source` 单源形状、ref 每摘要独立命名空间、evidence 归属逐份可溯；合并批次需 v3 形状扩展，E0 二选一并记倾向）。④空批次水印推进定义落地方向：有界扫描回执（metadata-only，不动 business revision、不计入停滞信号），并入 Q9；§1.2 增加 metadata-only 不计入注记。⑤`snapshotEvents()` deprecated 事实入文 + 新增 Q15 兼容探针。⑥E3 收窄为工具面先行，草案期候选边移入 E4/E5，依赖注记同步。⑦Q10 增加 backpressure（到顶暂停采集、不推进水印、不自动 purge）。⑧E4 退出条件改为"同语言零调用 + 跨语言受开关验证"；兼容矩阵写实数 13。⑨同步 docs/README(.zh)、user-guide(.zh) 过时表述与路线图错位段落。**确认决策（2026-12-08）**：增量采集默认开启并沿用 `languageFollow` 默认；存量首采从最新摘要开始；E1–E5 全门禁不拆版维持。开放问题 Q1–Q15。 |
 | 2026-12-08 | **评审定稿（v3，范围冻结）**：①路线图 §14.2.3 残留的"默认路径零模型调用"改为"抽取层零调用 + 跨语言按 `languageFollow` 默认有界翻译（可关）"；②兼容门禁改为"13 个已声明版本 + 未跟踪 `latest`/`next` 探针"；③[charter-design-v1](charter-design-v1.zh.md) 双语抽取器表述澄清（抽取器零调用；`languageFollow` 可触发翻译）；④停滞信号明确排除自动 deposit 的新增 pending（§1.2 + Q5）；⑤§1.6 存量回扫措辞改"复用 E4 管线、随 E5 交付"；⑥E4/E5 退出条件加入 README/用户指南更新；⑦状态头标注范围已冻结，E0 详细设计为开工前置。 |
+| 2026-12-08 | **范围变更（第三轮审查定案，用户认可方向）**：①草案期候选边（E4）移至 0.4.x——实现依赖校准 prompt v3 升级并重跑 0.3.4 冻结的 A/B（发布门禁层级），§5 E4 退出条件与 §1.4(b) 同步收窄；②E1 停滞信号④正式折叠入信号②（收工标准清单=就绪队列确定性诊断，已实现），§1.2 同步。E1–E5 其余范围与门禁不变；发布门禁（A/B、Gateway 矩阵、人工验收）仍未执行，不宣称可用。 |

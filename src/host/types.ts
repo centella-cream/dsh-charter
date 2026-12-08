@@ -417,6 +417,7 @@ export type CharterExecutionDiagnosticsResult =
         readonly pendingBacklog: { readonly count: number; readonly oldestCreatedRevision: number | null }
       }
       readonly readyQueueIds: readonly string[]
+      readonly unprojectedDecisions: number
       readonly readinessEnabled: boolean
     }
   | { readonly ok: false; readonly code: string; readonly message: string }

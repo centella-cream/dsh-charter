@@ -41,7 +41,7 @@ import { changeSetPreviewDigest, planChangeSet, type PlannedChangeSet } from '..
 import { sha256Json, sha256Text } from '../core/digest.js'
 import { renderCharterPrompt } from '../core/render.js'
 import { dependencyProjection } from '../core/dependencies.js'
-import { readyQueue, executionDisplay } from '../core/dependencies.js'
+import { readyQueue, executionDisplay, unprojectedDecisionCount } from '../core/dependencies.js'
 import { stallReport } from '../core/stall.js'
 import { buildStandingEnvelope, STANDING_TOOL_MAX_ITEMS, STANDING_TOOL_MAX_BYTES } from '../core/standing-envelope.js'
 import { sourceIntegrity } from '../core/source-integrity.js'
@@ -1509,7 +1509,9 @@ export class CharterService extends Service {
         const evidenceByClientRef: Record<string, readonly import('../core/schemas.js').CharterEvidence[]> = {}
         capped.forEach((candidate, index) => {
           const clientRef = `dd-${seq}-${index}`
-          const excerpt = candidate.text.slice(0, 512)
+          // Calibrated candidates cite their mergedFrom source excerpt; plain
+          // L1 candidates cite their own text (compaction-summary evidence).
+          const excerpt = calibrationExcerpts.get(candidate.text) ?? candidate.text.slice(0, 512)
           evidenceByClientRef[clientRef] = [{
             kind: 'compaction-summary',
             sessionId: sessionId as string,
@@ -1667,7 +1669,7 @@ export class CharterService extends Service {
 
     // Messages via the existing candidate surface (user-only, Q14).
     let messages = 0
-    {
+    try {
       const allMessages = this.readUserMessages(session)
       const newest = allMessages.slice(-cap)
       if (allMessages.length > newest.length) truncated = true
@@ -1679,6 +1681,8 @@ export class CharterService extends Service {
         slices.push({ ref: `m-${message.seq}`, kind: 'message', seq: message.seq, text })
         messages += 1
       }
+    } catch (error) {
+      degraded = degraded ?? `user messages unavailable: ${error instanceof Error ? error.message : String(error)}`
     }
     const filteredSlices = sourceFilter === 'messages'
       ? slices.filter(slice => slice.kind === 'message')
@@ -2895,6 +2899,7 @@ export class CharterService extends Service {
       stall,
       readyQueueIds: readyQueue(record.current.items).map(item => item.id),
       readinessEnabled: this.config.readiness?.enabled === true,
+      unprojectedDecisions: unprojectedDecisionCount(record.current.items),
     }
   }
 

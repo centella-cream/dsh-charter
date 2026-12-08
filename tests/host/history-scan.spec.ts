@@ -88,7 +88,7 @@ describe('0.4.0 E5 history-completion scan', () => {
       .resolves.toMatchObject({ ok: false, code: 'HISTORY_SCAN_DISABLED' })
   })
 
-  it('scans summaries and messages and deposits reviewed candidates as inferred pendings', async () => {
+  it('scans summaries and messages and binds inferred/summary spans per candidate', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-hist-'))
     roots.push(root)
     const ctx = await mount(root, {
@@ -133,22 +133,115 @@ describe('0.4.0 E5 history-completion scan', () => {
     const messageCandidate = scan.candidates.find(candidate => candidate.source.kind === 'message')
     expect(summaryCandidate).toMatchObject({ inferred: false, kind: 'invariant' })
     expect(messageCandidate).toMatchObject({ inferred: true })
+    expect(scan.coverage.truncated).toBe(false)
+    expect(scan.coverage.scannedSummaries).toBe(1)
+    expect(scan.coverage.scannedMessages).toBe(1)
+  })
+})
 
-    // Candidate-level dedupe: the seeded deliverable text is echoed by the
-    // model verbatim for one candidate — add it here via a second scan run and
-    // assert the coverage counter increments without breaking span binding.
+describe('0.4.0 E5 gates and coverage', () => {
+  it('requires acknowledged calibration disclosure before scanning', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-hist-consent-'))
+    roots.push(root)
+    const ctx = await mount(root, {
+      historyScan: { enabled: true, maxMessages: 200, maxTotalBytes: 262_144 },
+      calibration: { enabled: false, consentVersion: 0 },
+    })
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('hist-consent'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_330 },
+    })
+    await waitForReady(service, session)
+    await expect(service.scanHistory(session.id))
+      .resolves.toMatchObject({ ok: false, code: 'CALIBRATION_CONSENT_REQUIRED' })
+  })
+
+  it('counts candidate-level dedupe into coverage and reports truncation', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-hist-dedupe-'))
+    roots.push(root)
+    const ctx = await mount(root, {
+      historyScan: { enabled: true, maxMessages: 1, maxTotalBytes: 262_144 },
+      calibration: { enabled: false, consentVersion: 2 },
+    })
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('hist-dedupe'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_340 },
+    })
+    await waitForReady(service, session)
+    expect((await service.edit({
+      sessionId: session.id,
+      mutationId: 'dedupe-seed',
+      baseRevision: 0,
+      ops: [{ type: 'item.add', item: { clientRef: 'dd-seed', kind: 'deliverable', text: 'Publish the artifact', order: 0, progress: 'not-started' } }],
+    })).ok).toBe(true)
+
+    const append = session as unknown as { append(type: string, data: unknown): unknown }
+    append.append('compaction/summary', {
+      summary: [{ type: 'text', text: '## Critical Context\n- Must verify the changelog before publishing\n' }],
+    })
+    append.append('compaction/summary', {
+      summary: [{ type: 'text', text: '## Pending Jobs\n- Publish the artifact\n' }],
+    })
+
+    await installFakeLlm(ctx, session, JSON.stringify([
+      { kind: 'invariant', text: 'Must verify the changelog before publishing', uncertain: false, mergedFrom: ['s-0'] },
+      { kind: 'deliverable', text: 'Publish the artifact', uncertain: false, mergedFrom: ['s-0'] },
+    ]))
+
+    const scan = await service.scanHistory(session.id, { targetLanguage: 'en' })
+    expect(scan).toMatchObject({ ok: true })
+    if (!scan.ok) return
+    // Two summaries hit maxMessages=1: the tail source is dropped and the
+    // truncation is declared in coverage.
+    expect(scan.coverage.truncated).toBe(true)
+    // The echoed deliverable matches the accepted seed at candidate level.
+    expect(scan.coverage.deduped).toBeGreaterThanOrEqual(1)
+    expect(scan.candidates.some(candidate => candidate.text === 'Publish the artifact')).toBe(false)
+    expect(scan.candidates.some(candidate => candidate.text === 'Must verify the changelog before publishing')).toBe(true)
+  })
+})
+
+describe('0.4.0 E5 apply contract', () => {
+  it('applies reviewed candidates from a scan run as pending with evidence', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-hist-apply-'))
+    roots.push(root)
+    const ctx = await mount(root, {
+      historyScan: { enabled: true, maxMessages: 200, maxTotalBytes: 262_144 },
+      calibration: { enabled: false, consentVersion: 2 },
+    })
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('hist-apply'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_350 },
+    })
+    await waitForReady(service, session)
+    expect((await service.edit({
+      sessionId: session.id,
+      mutationId: 'apply-seed',
+      baseRevision: 0,
+      ops: [{ type: 'item.add', item: { clientRef: 'ap-seed', kind: 'deliverable', text: 'Publish the artifact', order: 0, progress: 'not-started' } }],
+    })).ok).toBe(true)
+
+    const append = session as unknown as { append(type: string, data: unknown): unknown }
+    append.append('compaction/summary', {
+      summary: [{ type: 'text', text: '## Critical Context\n- Must verify the changelog before publishing\n' }],
+    })
+
+    await installFakeLlm(ctx, session, JSON.stringify([
+      { kind: 'invariant', text: 'Must verify the changelog before publishing', uncertain: false, mergedFrom: ['s-0'] },
+    ]))
+
+    const scan = await service.scanHistory(session.id, { targetLanguage: 'en' })
+    if (!scan.ok) throw new Error(`scan failed: ${scan.message}`)
+    expect(scan.candidates).toHaveLength(1)
     const applied = await service.applyHistoryScan(session.id, {
       scanRunId: scan.scanRunId,
       refs: scan.candidates.map(candidate => candidate.ref),
     })
-    expect(applied).toMatchObject({ ok: true, applied: 2 })
+    expect(applied).toMatchObject({ ok: true, applied: 1 })
     const view = service.view(session)
     const pending = view.items.filter(item => item.review === 'pending')
-    expect(pending).toHaveLength(2)
-    const messagePending = pending.find(item => item.text.startsWith('Always announce outages'))
-    expect(messagePending).toMatchObject({ origin: 'user', inferred: true })
-    // Pending candidates never enter the prompt.
-    expect(view.promptText).not.toContain('status page')
+    expect(pending).toHaveLength(1)
+    expect(view.promptText).not.toContain('changelog')
     // The batch carries Host provenance and per-item evidence through the
     // trusted-attachment channel.
     expect(view.proposalBatches?.some(batch => batch.candidates.some(candidate =>
@@ -159,7 +252,6 @@ describe('0.4.0 E5 history-completion scan', () => {
       scanRunId: 'hs-does-not-exist',
       refs: ['x'],
     })).resolves.toMatchObject({ ok: false, code: 'HISTORY_RUN_EXPIRED' })
-
   })
 
   it('rejects unknown candidate refs on apply', async () => {

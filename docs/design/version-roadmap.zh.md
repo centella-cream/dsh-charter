@@ -521,8 +521,8 @@ DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/pee
   只读围栏（解除 0.2.0 的"不新增 item kind"非目标，属有意识版本级决策）；v3 同时承载
   增量水印、`inferred` 标记与 pending relation 形状；
 - **关系持续建设**（原 relation proposal 扩展，用户决策 2026-12-08）：既有 deliverable 的
-  pending relation proposal、草案期候选边（只来自校准层/模型提案/用户手工；**确定性抽取器
-  永不从正文猜测依赖**）、supersede 候选（条件项）、关系维护诊断与依赖图候选泳道联动；
+  pending relation proposal、关系维护诊断与依赖图候选泳道联动；**草案期候选边移至 0.4.x**
+  （2026-12-08 范围变更：依赖校准 prompt v3 + A/B 重跑）；**确定性抽取器永不从正文猜测依赖**；
 - **压缩增量草案（首要能力域，用户决策 2026-12-08）**：charter 非空后，每次压缩产生的新
   摘要被**自动**增量采集（水印推进、抽取层零模型调用；跨语言会话按 `languageFollow`
   默认触发有界后台翻译（可关）、校准 opt-in 沿用既有开关），候选

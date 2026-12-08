@@ -474,26 +474,39 @@ describe('0.4.0 review-fix contracts', () => {
 })
 
 describe('progress proposal total cap (P1-4)', () => {
-  it('rejects a propose op once the array holds 64 entries in any review state', () => {
+  const proposals = Array.from({ length: 64 }, (_, index) => ({
+    id: `pp-${index}`,
+    itemId: 'item-del-1',
+    progress: (index % 2 === 0 ? 'in-progress' : 'blocked') as 'in-progress' | 'blocked',
+    origin: 'user' as const,
+    review: (index % 2 === 0 ? 'accepted' : 'rejected') as 'accepted' | 'rejected',
+    createdRevision: 1,
+    reviewedAtRevision: 1,
+  }))
+  it('prunes oldest settled proposals to make room, but an all-pending array deadlocks', () => {
     let record = seedRecord()
-    const proposals = Array.from({ length: 64 }, (_, index) => ({
-      id: `pp-${index}`,
-      itemId: 'item-del-1',
-      progress: (index % 2 === 0 ? 'in-progress' : 'blocked') as 'in-progress' | 'blocked',
-      origin: 'user' as const,
-      review: (index % 3 === 0 ? 'accepted' : index % 3 === 1 ? 'rejected' : 'pending') as 'accepted' | 'rejected' | 'pending',
-      createdRevision: 1,
-      ...(index % 3 === 2 ? {} : { reviewedAtRevision: 1 }),
-    }))
     record = { ...record, progressProposals: proposals }
     expect(() => assertRecordConsistency(record, LIMITS)).not.toThrow()
-    expect(() => applyOps({
+    // Room is made by pruning the oldest settled entries.
+    const next = applyOps({
       snapshot: record.current,
-      ops: [{ type: 'deliverable.progressPropose', itemId: 'item-del-1', progress: 'done', clientRef: 'pp-65' }],
-      ids: { 'pp-65': 'pp-65' },
+      ops: [{ type: 'deliverable.progressPropose', itemId: 'item-del-1', progress: 'done', clientRef: 'pp-new' }],
+      ids: { 'pp-new': 'pp-new' },
       nextRevision: record.current.revision + 1,
       limits: LIMITS,
       progressProposals: proposals,
-    })).toThrow(/exceeds 64 progress proposals in total/)
+    })
+    expect(next.progressProposals.length).toBe(64)
+    expect(next.progressProposals.some(proposal => proposal.id === 'pp-new')).toBe(true)
+    // An all-pending array still deadlocks (the pending cap is a real review queue).
+    const pending = proposals.map(proposal => ({ ...proposal, review: 'pending' as const, reviewedAtRevision: undefined }))
+    expect(() => applyOps({
+      snapshot: record.current,
+      ops: [{ type: 'deliverable.progressPropose', itemId: 'item-del-1', progress: 'done', clientRef: 'pp-new2' }],
+      ids: { 'pp-new2': 'pp-new2' },
+      nextRevision: record.current.revision + 1,
+      limits: LIMITS,
+      progressProposals: pending,
+    })).toThrow(/exceeds 64 pending progress proposals/)
   })
 })

@@ -86,6 +86,42 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
   const [scanSelected, setScanSelected] = useState<ReadonlySet<string>>(new Set())
   const [scanRunId, setScanRunId] = useState<string | undefined>(undefined)
   const [scanCoverage, setScanCoverage] = useState<string | undefined>(undefined)
+  const [deltaState, setDeltaState] = useState<{ degraded?: string; behind: boolean } | undefined>(undefined)
+  const [deltaBusy, setDeltaBusy] = useState(false)
+
+  useEffect(() => {
+    let disposed = false
+    const probe = (): void => {
+      source.deltaStatus?.().then(result => {
+        if (disposed || result === undefined || result.ok === false) return
+        setDeltaState({
+          ...(result.delta.degraded === undefined ? {} : { degraded: result.delta.degraded }),
+          behind: result.delta.latestSummarySeq >= result.delta.watermarkSeq,
+        })
+      }).catch(() => undefined)
+    }
+    probe()
+    const timer = setInterval(probe, 30_000)
+    return () => {
+      disposed = true
+      clearInterval(timer)
+    }
+  }, [source])
+
+  const collectNow = (): void => {
+    setDeltaBusy(true)
+    source.collectDelta?.().then(() => {
+      setDeltaBusy(false)
+      source.deltaStatus?.().then(result => {
+        if (result !== undefined && result.ok) {
+          setDeltaState({
+            ...(result.delta.degraded === undefined ? {} : { degraded: result.delta.degraded }),
+            behind: result.delta.latestSummarySeq >= result.delta.watermarkSeq,
+          })
+        }
+      }).catch(() => undefined)
+    }).catch(() => setDeltaBusy(false))
+  }
 
   const loadProgressProposals = (): void => {
     source.progressProposals?.().then(rows => {
@@ -348,6 +384,17 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
         })}
                 </ul>
               </section>)}
+
+    {area === 'review' && (deltaState !== undefined && (deltaState.behind || deltaState.degraded !== undefined)) && (<div className="charter-notice charter-notice--warning" role="status" style={{ order: PAGE_ORDER.review.progressProposals }}>
+          <span>
+            {deltaState.degraded !== undefined
+              ? t('delta.degraded', { reason: deltaState.degraded })
+              : t('delta.behind')}
+          </span>
+          <ActionButton variant="outline" disabled={deltaBusy || saving || unknownBlocked} busy={deltaBusy} onClick={collectNow}>
+            {t('delta.collectNow')}
+          </ActionButton>
+        </div>)}
 
     {area === 'review' && (progressRows.length > 0 || progressError !== undefined) && (<section className="charter-card charter-section" aria-labelledby="charter-progress-title" style={{ order: PAGE_ORDER.review.progressProposals }}>
                 <div className="charter-cardhead">

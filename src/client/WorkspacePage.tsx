@@ -261,6 +261,9 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
             {facts.map(item => (<li key={item.id} className="charter-row">
                 <span className="charter-row__text">{item.text}</span>
                 <span className="charter-row__meta">{item.kind === 'decision' ? t('facts.addDecision') : t('facts.addEnvironment')}{item.inferred === true ? ` · ${t('history.inferred')}` : ''}</span>
+                <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.openEditor({ kind: 'edit', item }, view)}>
+                  {t('facts.edit')}
+                </ActionButton>
                 <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'item.archive', itemId: item.id })}>
                   {t('item.archive')}
                 </ActionButton>

@@ -56,6 +56,10 @@ export interface CharterSource {
   readonly progressProposals?: () => Promise<import('../core/schemas.js').ProgressProposal[]>
   /** 0.4.0 E1: deterministic execution diagnostics (absent on old Hosts). */
   readonly executionDiagnostics?: () => Promise<import('../host/types.js').CharterExecutionDiagnosticsResult | undefined>
+  /** 0.4.0 E4: delta collection status probe (absent on old Hosts). */
+  readonly deltaStatus?: () => Promise<import('../host/types.js').CharterDeltaStatusResult | undefined>
+  /** 0.4.0 E4: manual delta collection trigger (Host stays authoritative). */
+  readonly collectDelta?: (targetLanguage?: 'zh' | 'en') => Promise<import('../host/types.js').CharterDeltaCollectResult | undefined>
   /** 0.4.0 E5: manual bounded history scan (absent/disabled Hosts return a failure). */
   readonly scanHistory?: (targetLanguage?: 'zh' | 'en') => Promise<import('../host/types.js').CharterHistoryScanResult | undefined>
   readonly applyHistoryScan?: (scanRunId: string, refs: readonly string[]) => Promise<import('../host/types.js').CharterHistoryApplyResult | undefined>
@@ -333,6 +337,32 @@ export class CharterSessionSource implements CharterSource {
   }
 
   /** 0.4.0 E2/E3: pending progress proposals (bounded, newest last). */
+  readonly deltaStatus = async (): Promise<import('../host/types.js').CharterDeltaStatusResult | undefined> => {
+    const remote = this.remote
+    if (remote === undefined || typeof (remote as unknown as { deltaStatus?: unknown }).deltaStatus !== 'function') return undefined
+    const result = await (remote as unknown as {
+      deltaStatus: (request: { readonly sessionId: SessionId }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterDeltaStatusResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    }).deltaStatus({ sessionId: this.sessionId }).catch(() => undefined)
+    if (result === undefined || !result.ok) return undefined
+    return result.value
+  }
+
+  readonly collectDelta = async (targetLanguage?: 'zh' | 'en'): Promise<import('../host/types.js').CharterDeltaCollectResult | undefined> => {
+    const remote = this.remote
+    if (remote === undefined || typeof (remote as unknown as { collectDelta?: unknown }).collectDelta !== 'function') return undefined
+    const result = await (remote as unknown as {
+      collectDelta: (request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterDeltaCollectResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    }).collectDelta({ sessionId: this.sessionId, ...(targetLanguage === undefined ? {} : { targetLanguage }) }).catch(() => undefined)
+    if (result === undefined || !result.ok) return undefined
+    return result.value
+  }
+
   readonly progressProposals = async (): Promise<import('../core/schemas.js').ProgressProposal[]> => {
     const remote = this.remote
     if (remote === undefined || typeof (remote as unknown as { progressProposals?: unknown }).progressProposals !== 'function') return []
