@@ -87,8 +87,6 @@ const itemBase = {
   proposedRequires: z.array(identifierSchema).optional(),
   reviewedAtRevision: z.number().int().positive().optional(),
   contentModified: z.boolean().optional(),
-  /** v3: the text is a bounded inference (message-span scan), not a quote. */
-  inferred: z.literal(true).optional(),
 }
 
 /**
@@ -125,9 +123,28 @@ export const environmentItemSchema = z.object({
   ...inferredField,
 }).strict()
 
+/**
+ * v3-only item variants carrying the `inferred` marker. Kept separate from the
+ * v2 schemas so a v3 record can never strict-parse as v2 (the 0.3.x fence
+ * input) — the v2 union below must stay inferred-free.
+ */
+export const invariantItemV3Schema = z.object({
+  kind: z.literal('invariant'),
+  ...itemBase,
+  inferred: z.literal(true).optional(),
+}).strict()
+
+export const deliverableItemV3Schema = z.object({
+  kind: z.literal('deliverable'),
+  ...itemBase,
+  inferred: z.literal(true).optional(),
+  progress: deliverableProgressSchema,
+  requires: z.array(identifierSchema).optional(),
+}).strict()
+
 export const charterItemSchema = z.discriminatedUnion('kind', [
-  invariantItemSchema,
-  deliverableItemSchema,
+  invariantItemV3Schema,
+  deliverableItemV3Schema,
   decisionItemSchema,
   environmentItemSchema,
 ])
@@ -631,7 +648,7 @@ export const charterRecordSchema = z.object({
   proposalBatches: z.array(proposalBatchSchema).optional(),
   objectiveProposals: z.array(objectiveProposalSchema).optional(),
   /** 0.4.0 execution-memory additions (all optional; lazily migrated). */
-  progressProposals: z.array(progressProposalSchema).optional(),
+  progressProposals: z.array(progressProposalSchema).max(64).optional(),
   deltaWatermarkSeq: z.number().int().nonnegative().optional(),
   deltaScanReceipts: z.array(deltaScanReceiptSchema).max(8).optional(),
 }).strict()

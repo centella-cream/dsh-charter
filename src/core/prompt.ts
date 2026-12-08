@@ -66,9 +66,17 @@ export function encodePromptText(value: string): string {
  * Metadata such as review state, verification, origin, evidence, revision and
  * timestamps never enters the model-visible text.
  */
+export interface ExecutionProjection {
+  /** Per-deliverable readiness (`executionDisplay === 'ready'`). */
+  readonly readyById: ReadonlyMap<string, boolean>
+  /** Ready queue in deterministic topology × order, as projection `D<n>` keys. */
+  readonly readyQueueKeys: readonly string[]
+}
+
 export function renderCharterPrompt<T extends PromptItem>(
   objective: CharterObjective | undefined,
   items: readonly T[],
+  execution?: ExecutionProjection,
 ): string {
   const standing = [...items].filter(isStanding).sort(compareOrderedItems)
   if (objective === undefined && standing.length === 0) return ''
@@ -77,10 +85,12 @@ export function renderCharterPrompt<T extends PromptItem>(
   const deliverables = standing.filter(isDeliverable) as readonly DependencyPromptItem[]
   const dependencyAware = deliverables.some(item => (item.requires?.length ?? 0) > 0)
 
+  const renderReady = (item: DependencyPromptItem): string =>
+    execution === undefined ? '' : `,"ready":${JSON.stringify(execution.readyById.get(item.id) === true)}`
   const rendered = dependencyAware
-    ? renderDependencyDeliverables(deliverables)
+    ? renderDependencyDeliverables(deliverables, renderReady)
     : deliverables.map(item =>
-      `{"text":${encodePromptText(item.text)},"progress":${JSON.stringify(item.progress)}}`,
+      `{"text":${encodePromptText(item.text)},"progress":${JSON.stringify(item.progress)}${renderReady(item)}}`,
     )
 
   // 0.4.0 Q1/Q8: decisions join the projection only when standing decisions
@@ -88,12 +98,16 @@ export function renderCharterPrompt<T extends PromptItem>(
   const decisions = standing.filter(isDecision).slice(0, PROMPT_MAX_DECISIONS)
     .map(item => encodePromptText(item.text))
   const decisionsField = decisions.length === 0 ? '' : `,"decisions":[${decisions.join(',')}]`
+  const readyQueueField = execution === undefined || execution.readyQueueKeys.length === 0
+    ? ''
+    : `,"readyQueue":[${execution.readyQueueKeys.map(key => JSON.stringify(key)).join(',')}]`
 
   return CHARTER_PROMPT_PREFIX
     + `{"objective":${objective === undefined ? 'null' : encodePromptText(objective.current.text)}`
     + `,"invariants":[${invariants.join(',')}]`
     + `,"deliverables":[${rendered.join(',')}]`
     + decisionsField
+    + readyQueueField
     + '}'
 }
 
@@ -103,7 +117,10 @@ interface DependencyPromptItem extends PromptItem {
   readonly requires?: readonly string[] | undefined
 }
 
-function renderDependencyDeliverables(deliverables: readonly DependencyPromptItem[]): string[] {
+function renderDependencyDeliverables(
+  deliverables: readonly DependencyPromptItem[],
+  renderReady: (item: DependencyPromptItem) => string,
+): string[] {
   const byId = new Map(deliverables.map(item => [item.id, item]))
   const pending = new Map(deliverables.map(item => [item.id, new Set(
     (item.requires ?? []).filter(id => byId.has(id) && id !== item.id),
@@ -130,6 +147,7 @@ function renderDependencyDeliverables(deliverables: readonly DependencyPromptIte
     return `{"key":${JSON.stringify(keyById.get(item.id))}`
       + `,"text":${encodePromptText(item.text)}`
       + `,"progress":${JSON.stringify(item.progress)}`
+      + renderReady(item)
       + `,"requires":[${requires.map(value => JSON.stringify(value)).join(',')}]}`
   })
 }

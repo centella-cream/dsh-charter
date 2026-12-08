@@ -39,8 +39,9 @@ import {
 import { queryItems, type ItemQueryRequest } from '../core/query.js'
 import { changeSetPreviewDigest, planChangeSet, type PlannedChangeSet } from '../core/change-set.js'
 import { sha256Json, sha256Text } from '../core/digest.js'
+import { renderCharterPrompt } from '../core/render.js'
 import { dependencyProjection } from '../core/dependencies.js'
-import { readyQueue } from '../core/dependencies.js'
+import { readyQueue, executionDisplay } from '../core/dependencies.js'
 import { stallReport } from '../core/stall.js'
 import { buildStandingEnvelope, STANDING_TOOL_MAX_ITEMS, STANDING_TOOL_MAX_BYTES } from '../core/standing-envelope.js'
 import { sourceIntegrity } from '../core/source-integrity.js'
@@ -449,10 +450,11 @@ export class CharterService extends Service {
   private readonly calibrationRuns = new Map<string, { readonly result: CharterCalibrationResult; readonly draftHandle: string; readonly at: number }>()
   private readonly deltaInflight = new Set<SessionIdType>()
   private readonly historyScanRuns = new Map<string, {
+    sessionId: SessionIdType
     candidates: readonly import('./types.js').CharterHistoryCandidate[]
     at: number
   }>()
-  private readonly deltaFailures = new Map<SessionIdType, { count: number; lastAt: number }>()
+  private readonly deltaFailures = new Map<SessionIdType, { count: number; lastAt: number; backoffUntil: number }>()
   private readonly deltaDegraded = new Map<SessionIdType, string>()
   private sessionsTable: KvTable<SessionIdType, CharterRecord> | undefined
   private archivesTable: KvTable<string, CharterArchiveCacheEntry> | undefined
@@ -1192,7 +1194,7 @@ export class CharterService extends Service {
   private latestSummarySeq(session: Session): number | { error: string } | string {
     try {
       const events = readSessionEvents(session)
-      let latest = 0
+      let latest = -1
       for (const event of events) {
         if (compactionSummaryEvent({
           type: event.type,
@@ -1224,13 +1226,22 @@ export class CharterService extends Service {
       return { ok: false, code: 'UNAVAILABLE', message: `session events are not readable: ${latest}` }
     }
     const record = this.recordFor(session)
+    // Degraded is permanent at maxAttempts, otherwise it is a backoff window.
+    const failures = this.deltaFailures.get(sessionId)
+    const permanent = failures !== undefined && failures.count >= this.config.deltaCollection.maxAttempts
+    const backoffActive = !permanent && failures !== undefined && Date.now() < failures.backoffUntil
+    const degraded = permanent
+      ? this.deltaDegraded.get(sessionId)
+      : backoffActive
+        ? 'backing off after a failed deposit; retrying automatically'
+        : undefined
     return {
       ok: true,
       delta: {
-        latestSummarySeq: latest,
+        latestSummarySeq: Math.max(0, latest),
         watermarkSeq: this.watermarkFor(record),
         pending: this.deltaInflight.has(sessionId),
-        ...(this.deltaDegraded.get(sessionId) === undefined ? {} : { degraded: this.deltaDegraded.get(sessionId)! }),
+        ...(degraded === undefined ? {} : { degraded }),
       },
     }
   }
@@ -1280,16 +1291,18 @@ export class CharterService extends Service {
   ): { kept: readonly { readonly kind: 'invariant' | 'deliverable'; readonly text: string }[]; deduped: number } {
     const keys = new Set<string>()
     for (const item of record.current.items) {
+      // Dedup keys come from the review-bearing population only: archived and
+      // superseded items must not suppress new candidates (P2 fix).
+      if (item.review !== 'accepted' && item.review !== 'pending' && item.review !== 'rejected') continue
       keys.add(normalizeForDedupe(item.text))
     }
     const kept: { kind: 'invariant' | 'deliverable'; text: string }[] = []
     let deduped = 0
     for (const candidate of candidates) {
       const key = normalizeForDedupe(candidate.text)
-      const shorter = key.length <= key.length ? key : key
       const duplicated = keys.has(key)
         || [...keys].some(existing =>
-          (existing.length >= 12 || shorter.length >= 12)
+          (existing.length >= 12 || key.length >= 12)
           && (existing.startsWith(key) || key.startsWith(existing)))
       if (duplicated) {
         deduped += 1
@@ -1339,28 +1352,44 @@ export class CharterService extends Service {
           message: this.deltaDegraded.get(sessionId) ?? 'Delta collection is degraded after repeated failures',
         }
       }
+      // Metadata watermark writes are only defined on v3 records (the delta
+      // fields do not exist on v1/v2 strict schemas). A pre-0.4.0 record
+      // activates after its first business mutation migrates it; never promote
+      // the stored version from here (E0 Q6 lazy migration).
+      const rawStored = this.sessionsTable?.get(sessionId)
+      const isV3 = rawStored !== undefined
+        && (rawStored as { recordSchemaVersion?: unknown }).recordSchemaVersion === CHARTER_RECORD_SCHEMA_VERSION
+      if (!isV3) {
+        return {
+          ok: true,
+          deposited: 0,
+          deduped: 0,
+          throughSeq: this.watermarkFor(record),
+          revision: record.current.revision,
+        }
+      }
       let depositedTotal = 0
       let dedupedTotal = 0
-      // The watermark is the NEXT summary seq to collect (seq space is
-      // 0-based, so a fresh charter starts at 0; E0 Q9).
-      const watermarkStart = this.watermarkFor(record)
-      for (let seq = watermarkStart; seq <= latest; seq += 1) {
-        // Find the summary event with this exact seq (ascending catch-up order).
-        const events = readSessionEvents(session)
-        const event = events.find(candidate => candidate.seq === seq)
-        const parsed = event === undefined ? undefined : compactionSummaryEvent({
+      // The watermark is the NEXT summary seq to collect. Legacy charters
+      // (0.3.x upgrades, watermark absent) collect only the latest summary on
+      // their first run (E0 Q12) — no historical backfill.
+      const legacyFirstCollection = record.deltaWatermarkSeq === undefined
+      const watermarkStart = legacyFirstCollection ? latest : this.watermarkFor(record)
+      // Collect only the summary events in range, ascending; non-summary event
+      // seqs are skipped implicitly by a single tail advance (no O(N) rewrites).
+      const events = readSessionEvents(session)
+      const summaries = events
+        .filter(event => event.seq >= watermarkStart && event.seq <= latest)
+        .map(event => ({ event, parsed: compactionSummaryEvent({
           type: event.type,
           seq: event.seq,
           time: event.time,
           data: event.data,
-        })
-        if (parsed === undefined) {
-          // Not a summary (or unreadable): advance past it with an empty receipt.
-          await this.advanceDeltaWatermark(session, seq + 1, {
-            at: Date.now(), throughSeq: seq, deposited: 0, deduped: 0, empty: true,
-          })
-          continue
-        }
+        }) }))
+        .filter((entry): entry is { event: typeof events[number]; parsed: NonNullable<ReturnType<typeof compactionSummaryEvent>> } =>
+          entry.parsed !== undefined)
+      for (const { event, parsed } of summaries) {
+        const seq = event.seq
         if (utf8Bytes(parsed.text) > this.config.deltaCollection.maxSummaryBytes) {
           await this.advanceDeltaWatermark(session, seq + 1, {
             at: Date.now(), throughSeq: seq, deposited: 0, deduped: 0, empty: true,
@@ -1369,9 +1398,12 @@ export class CharterService extends Service {
           continue
         }
         const extraction = structuredFromSummary(parsed.text, this.config)
+        // Oversized candidates cannot fit the item budget: drop them here so
+        // one oversized summary cannot poison every retry (P1-8).
+        const oversizedCount = extraction.items.filter(item => item.oversized).length
         const filtered = filterContractDraftItems(
           extraction.items
-            .filter(item => item.kind !== 'objective')
+            .filter(item => item.kind !== 'objective' && !item.oversized)
             .map(item => ({ ref: item.ref, kind: item.kind as 'invariant' | 'deliverable', text: item.text })),
         )
         const recordNow = this.recordFor(session) ?? record
@@ -1389,6 +1421,7 @@ export class CharterService extends Service {
           await this.advanceDeltaWatermark(session, seq + 1, {
             at: Date.now(), throughSeq: seq,
             deposited: 0, deduped: deduped.deduped, empty: true,
+            ...(oversizedCount === 0 ? {} : { reason: `dropped ${oversizedCount} oversized candidate(s)` }),
           })
           dedupedTotal += deduped.deduped
           continue
@@ -1442,7 +1475,8 @@ export class CharterService extends Service {
         }, { kind: 'host' }, proposalSource, { hostAttachments: { evidenceByClientRef } })
         if (!result.ok) {
           const attempts = (this.deltaFailures.get(sessionId)?.count ?? 0) + 1
-          this.deltaFailures.set(sessionId, { count: attempts, lastAt: Date.now() })
+          const backoffUntil = Date.now() + this.config.deltaCollection.backoffMs * attempts
+          this.deltaFailures.set(sessionId, { count: attempts, lastAt: Date.now(), backoffUntil })
           if (attempts >= this.config.deltaCollection.maxAttempts) {
             this.deltaDegraded.set(sessionId, `delta deposit failed ${attempts} times: ${result.message}`.slice(0, 256))
           }
@@ -1470,8 +1504,26 @@ export class CharterService extends Service {
     }
   }
 
+  /**
+   * Q12: a successful bootstrap apply records the draft's summary seq as the
+   * initial delta watermark (+1, next-to-collect), so the bootstrap summary is
+   * never re-collected as a delta draft.
+   */
+  private async markBootstrapWatermark(sessionIdStr: string, summarySeq: number): Promise<void> {
+    const session = this.ctx.sessions.get(SessionId(sessionIdStr))
+    if (session === undefined) return
+    try {
+      await this.advanceDeltaWatermark(session, summarySeq + 1, {
+        at: Date.now(), throughSeq: summarySeq, deposited: 0, deduped: 0, empty: true,
+        reason: 'bootstrap initial watermark',
+      })
+    } catch {
+      // Non-fatal: the legacy first-collection rule still prevents backfill.
+    }
+  }
+
   /** E5: bounded deep-scan source slices, newest first, budgeted (E0 §6). */
-  private historyScanSources(session: Session): {
+  private historyScanSources(session: Session, sourceFilter: 'messages' | 'summaries' | 'both' = 'both'): {
     slices: readonly { ref: string; kind: 'message' | 'summary'; seq: number; text: string }[]
     scannedMessages: number
     scannedSummaries: number
@@ -1524,14 +1576,24 @@ export class CharterService extends Service {
     } else {
       degraded = degraded ?? 'message candidates unavailable; scanning summaries only'
     }
-    return { slices: slices.reverse(), scannedMessages: messages, scannedSummaries: summaries, truncated, ...(degraded === undefined ? {} : { degraded }) }
+    const filteredSlices = sourceFilter === 'messages'
+      ? slices.filter(slice => slice.kind === 'message')
+      : sourceFilter === 'summaries'
+        ? slices.filter(slice => slice.kind === 'summary')
+        : slices
+    return { slices: filteredSlices.reverse(), scannedMessages: messages, scannedSummaries: summaries, truncated, ...(degraded === undefined ? {} : { degraded }) }
   }
 
   /** E5 manual deep scan: bounded history in, pending candidates out (E0 §6). */
   async scanHistory(
     sessionId: SessionIdType,
-    request: { readonly targetLanguage?: 'zh' | 'en' } = {},
+    request: { readonly targetLanguage?: 'zh' | 'en'; readonly source?: 'messages' | 'summaries' | 'both' } = {},
+    actor: import('../core/schemas.js').CharterActor = { kind: 'owner' },
   ): Promise<import('./types.js').CharterHistoryScanResult> {
+    // The scan sends session history to the configured model: an owner resource.
+    if (actor.kind !== 'owner' && actor.kind !== 'host') {
+      return { ok: false, code: 'FORBIDDEN', message: 'history scan is owner-only' }
+    }
     if (this.config.historyScan.enabled !== true) {
       return { ok: false, code: 'HISTORY_SCAN_DISABLED', message: 'History scan is disabled by the profile configuration' }
     }
@@ -1547,7 +1609,7 @@ export class CharterService extends Service {
     if (model === undefined) {
       return { ok: false, code: 'HISTORY_SCAN_UNAVAILABLE', message: 'No configured model is available for the history scan' }
     }
-    const sources = this.historyScanSources(session)
+    const sources = this.historyScanSources(session, request.source ?? 'both')
     if (sources.slices.length === 0) {
       return {
         ok: true,
@@ -1655,7 +1717,7 @@ export class CharterService extends Service {
       })
     }
     const scanRunId = `hs-${sha256Text(`${sessionId}:${Date.now()}:${candidates.length}`).slice(7, 23)}`
-    this.historyScanRuns.set(scanRunId, { candidates, at: Date.now() })
+    this.historyScanRuns.set(scanRunId, { sessionId, candidates, at: Date.now() })
     this.trimMap(this.historyScanRuns, 32)
     return {
       ok: true,
@@ -1678,9 +1740,9 @@ export class CharterService extends Service {
     request: { readonly scanRunId: string; readonly refs: readonly string[] },
   ): Promise<import('./types.js').CharterHistoryApplyResult> {
     const run = this.historyScanRuns.get(request.scanRunId)
-    if (run === undefined || Date.now() - run.at > 30 * 60_000) {
+    if (run === undefined || Date.now() - run.at > 30 * 60_000 || run.sessionId !== sessionId) {
       this.historyScanRuns.delete(request.scanRunId)
-      return { ok: false, code: 'HISTORY_RUN_EXPIRED', message: 'History scan result expired; run the scan again' }
+      return { ok: false, code: 'HISTORY_RUN_EXPIRED', message: 'History scan result expired, unknown, or bound to another Session; run the scan again' }
     }
     if (request.refs.length === 0) {
       return { ok: false, code: 'INVALID_ARGUMENT', message: 'select at least one candidate' }
@@ -1721,11 +1783,13 @@ export class CharterService extends Service {
       return {
         type: 'item.propose' as const,
         item: candidate.kind === 'invariant'
-          ? { clientRef, kind: 'invariant' as const, text: candidate.text, order: baseOrder + index, inferred: true }
-          : { clientRef, kind: 'deliverable' as const, text: candidate.text, order: baseOrder + index, progress: 'not-started' as const, inferred: true },
+          ? { clientRef, kind: 'invariant' as const, text: candidate.text, order: baseOrder + index, ...(candidate.inferred ? { inferred: true as const } : {}) }
+          : { clientRef, kind: 'deliverable' as const, text: candidate.text, order: baseOrder + index, progress: 'not-started' as const, ...(candidate.inferred ? { inferred: true as const } : {}) },
       }
     })
-    const mutationId = `histscan-${sha256Text(request.scanRunId).slice(7, 39)}`
+    // Content-derived: the same run+refs replays exactly; a different ref set
+    // within one run is a separate Change Set, not MUTATION_ID_REUSED.
+    const mutationId = `histscan-${sha256Text(`${request.scanRunId}:${[...request.refs].sort().join(',')}`).slice(7, 39)}`
     const result = await this.edit({
       sessionId: sessionId as string,
       mutationId,
@@ -2655,12 +2719,21 @@ export class CharterService extends Service {
     // change, gated by readiness.enabled (default false, A/B before default-on).
     const record = this.recordFor(session)
     if (record === undefined) return base
-    const queue = readyQueue(record.current.items)
+    const items = record.current.items
+    const queue = readyQueue(items)
     if (queue.length === 0) return base
-    const keys = dependencyProjection(record.current.items)
+    const readyById = new Map(items
+      .filter((item): item is Extract<import('../core/schemas.js').CharterItem, { kind: 'deliverable' }> =>
+        item.kind === 'deliverable' && item.review === 'accepted' && item.lifecycle === 'current')
+      .map(item => [item.id, executionDisplay(item, items) === 'ready']))
+    const readyQueueKeys = dependencyProjection(items)
       .filter(row => queue.some(item => item.id === row.id))
       .map(row => row.localKey)
-    const decorated = `${base}Current ready queue (proceed in this order): ${keys.join(', ')}\n`
+    const decorated = renderCharterPrompt(
+      view.objective ?? undefined,
+      items,
+      { readyById, readyQueueKeys },
+    )
     return utf8Bytes(decorated) <= this.config.maxPromptBytes ? decorated : base
   }
 
@@ -2676,7 +2749,16 @@ export class CharterService extends Service {
     if (record === undefined) {
       return { ok: false, code: 'UNAVAILABLE', message: 'Charter record is not readable' }
     }
-    const stall = stallReport(record, { revisionThreshold: this.config.stall?.revisionThreshold ?? 8 })
+    const raw = stallReport(record, { revisionThreshold: this.config.stall?.revisionThreshold ?? 8 })
+    const stall: NonNullable<Extract<import('./types.js').CharterExecutionDiagnosticsResult, { ok: true }>['stall']> = {
+      revision: raw.revision,
+      lastProgressRevision: raw.lastProgressRevision,
+      signals: raw.signals.map(signal => ({ kind: signal.kind as string, sinceRevision: signal.sinceRevision, detail: signal.detail })),
+      pendingBacklog: {
+        count: raw.pendingBacklog.count,
+        oldestCreatedRevision: raw.pendingBacklog.oldestCreatedRevision ?? null,
+      },
+    }
     return {
       ok: true,
       stall,
@@ -2872,7 +2954,9 @@ export class CharterService extends Service {
       }
       const draft = this.structuredDraftForHandle(parsedRequest.data.draftHandle)
       if (draft === undefined) return unavailableResult('INVALID_ARGUMENT', 'structured bootstrap draft expired; request a new draft')
-      return this.applyCalibratedBootstrap(normalized, parsedRequest.data.draftHandle, run.result, draft, actor)
+      const calibratedResult = await this.applyCalibratedBootstrap(normalized, parsedRequest.data.draftHandle, run.result, draft, actor)
+      if (calibratedResult.ok) await this.markBootstrapWatermark(parsedRequest.data.sessionId, draft.source.summarySeq)
+      return calibratedResult
     }
     const usesStructured = structuredRefs.length > 0
       || normalized.ops.some(op => op.type === 'objective.initialize' && op.clientRef?.startsWith('d-obj-') === true)
@@ -2887,7 +2971,9 @@ export class CharterService extends Service {
       if (proposal === undefined) {
         return unavailableResult('INVALID_ARGUMENT', 'structured bootstrap draft expired; request a new draft')
       }
-      return this.applyStructuredBootstrap(normalized, parsedRequest.data.draftHandle, proposal, actor)
+      const structuredResult = await this.applyStructuredBootstrap(normalized, parsedRequest.data.draftHandle, proposal, actor)
+      if (structuredResult.ok) await this.markBootstrapWatermark(parsedRequest.data.sessionId, proposal.source.summarySeq)
+      return structuredResult
     }
     if (legacyExtraction === undefined || !legacyExtraction.available) {
       return unavailableResult('INVALID_ARGUMENT', 'No reviewable compaction draft is available for this Session')
@@ -2969,7 +3055,7 @@ export class CharterService extends Service {
       projectionVersion: 1,
     }, legacyExtraction.proposal)
     const applyRequest = { ...normalized, ops }
-    return this.edit(applyRequest, actor, {
+    const legacyResult = await this.edit(applyRequest, actor, {
       kind: 'compaction-summary',
       summarySeq: legacyExtraction.proposal.source.summarySeq,
       at: legacyExtraction.proposal.source.at,
@@ -2981,6 +3067,8 @@ export class CharterService extends Service {
         projectionVersion: 1,
       }, legacyExtraction.proposal),
     }, { allowContentModified: true, dedupeSourceDigest: sourceDigest })
+    if (legacyResult.ok) await this.markBootstrapWatermark(normalized.sessionId, legacyExtraction.proposal.source.summarySeq)
+    return legacyResult
   }
 
   private applyCalibratedBootstrap(

@@ -104,6 +104,21 @@ function assertEditable(item: CharterItem): void {
   }
 }
 
+/**
+ * P1-6 escape hatch: a pending or accepted item must never hold proposed
+ * prerequisites that reference an item that just left the lifecycle (reject /
+ * archive / supersede / purge). Stripping the dangling proposals keeps every
+ * lifecycle op available regardless of agent-proposed relations.
+ */
+function stripProposedReferencesTo(items: Map<string, CharterItem>, removedId: string): void {
+  for (const [id, item] of items) {
+    if (id === removedId || item.kind !== 'deliverable') continue
+    if (item.proposedRequires === undefined || !item.proposedRequires.includes(removedId)) continue
+    const { proposedRequires: _stripped, ...rest } = item
+    items.set(id, rest as CharterItem)
+  }
+}
+
 function resolveProposedRequires(
   item: NewItemInput,
   ids: Readonly<Record<string, string>>,
@@ -382,6 +397,7 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
           verification: { state: 'unchecked' },
           validity: { state: 'unassessed' },
         })
+        stripProposedReferencesTo(items, item.id)
         changes.push({ type: 'item.rejected', itemId: item.id })
         break
       }
@@ -397,6 +413,7 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
           )
         }
         items.set(item.id, { ...item, lifecycle: 'archived' })
+        stripProposedReferencesTo(items, item.id)
         changes.push({ type: 'item.archived', itemId: item.id })
         break
       }
@@ -428,6 +445,7 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
           throw charterError('INVALID_REFERENCE', `minted item id ${replacementId} already exists`)
         }
         items.set(item.id, { ...item, lifecycle: 'superseded', supersededBy: replacementId })
+        stripProposedReferencesTo(items, item.id)
         items.set(replacementId, itemFromInput(
           resolveProposedRequires(op.replacement, input.ids),
           replacementId,
@@ -534,6 +552,11 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         )
         if (duplicated !== undefined) {
           throw charterError('INVALID_TRANSITION', `a pending progress proposal for ${item.id} already targets ${op.progress}`)
+        }
+        const pendingProgressCount = [...progressProposals.values()]
+          .filter(proposal => proposal.review === 'pending').length
+        if (pendingProgressCount >= 64) {
+          throw charterError('QUOTA_EXCEEDED', 'charter exceeds 64 pending progress proposals')
         }
         const id = requireMappedId(input.ids, op.clientRef)
         if (progressProposals.has(id)) throw charterError('INVALID_REFERENCE', `minted proposal id ${id} already exists`)
@@ -667,6 +690,7 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
   }
   for (const id of purgeIds) {
     items.delete(id)
+    stripProposedReferencesTo(items, id)
     changes.push({ type: 'item.purged', itemId: id })
   }
 

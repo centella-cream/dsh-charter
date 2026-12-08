@@ -59,10 +59,9 @@ const PROGRESS_CHANGE_TYPES = new Set<string>([
   'item.verification.changed',
   'item.validity.changed',
   'item.attested',
-  'deliverable.progressProposed',
-  'deliverable.progressResolved',
-  'deliverable.requiresProposed',
-  'deliverable.requiresResolved',
+  // 0.4.0 pending proposals (progress/relation) are agent-inspirable and must
+  // not reset the stall clock; the user-accepted forms emit their own
+  // deliverable.progressed / requires.changed entries above (P2 fix).
 ])
 
 /** Change types an automatic delta deposit produces (never progress, Q5). */

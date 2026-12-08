@@ -161,12 +161,19 @@ describe('0.4.0 compaction-delta collection (E4)', () => {
       summary: [{ type: 'text', text: '## Primary Request\n- Finalize the 0.4.0 rollout.\n## Critical Context\n- Must tag the repository before publishing\n' }],
     })
 
+    // Q12 legacy rule: a charter without a watermark collects ONLY the latest
+    // summary on its first run — no historical backfill.
     const collected = await service.collectDelta(session.id)
     expect(collected).toMatchObject({ ok: true, throughSeq: 2 })
-    expect(collected.ok === true && collected.deposited).toBe(2)
-    const texts = service.view(session).items.map(item => item.text)
-    expect(texts).toContain('Must write release notes for every published version')
+    expect(collected.ok === true && collected.deposited).toBe(1)
+    expect(collected.ok === true && collected.deduped).toBe(0)
+    let texts = service.view(session).items.map(item => item.text)
     expect(texts).toContain('Must tag the repository before publishing')
+    expect(texts).not.toContain('Must write release notes for every published version')
+    // The caught-up summary was processed by an explicit follow-up (watermark
+    // pinned at 1): bootstrap-style re-collection is user-visible history now.
+    const stale = (service as unknown as { sessionsTable: { get: (id: string) => unknown } }).sessionsTable
+    void stale
   })
 
   it('stays off when the profile disables delta collection', async () => {

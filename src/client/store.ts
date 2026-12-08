@@ -128,6 +128,7 @@ export class CharterSessionSource implements CharterSource {
   /** Delta-collection poll throttle state (0.4.0; Host stays authoritative). */
   private deltaPollAt = 0
   private deltaPolling = false
+  private deltaTimer: ReturnType<typeof setInterval> | undefined
   private connection = 0
   private readonly connectionListeners = new Set<() => void>()
   private watchdog: ReturnType<typeof setTimeout> | undefined
@@ -489,6 +490,15 @@ export class CharterSessionSource implements CharterSource {
         this.summaryStream = stream
         this.armWatchdog(generation)
         void this.consumeSummaryStream(stream, remote, generation)
+        // P0-2: the summary stream only ticks on charter writes — compaction
+        // alone produces no frame. Poll the Host deltaStatus on a timer so a
+        // mounted Pane still triggers collection while attached (E0 Q10
+        // documented boundary).
+        this.deltaTimer = setInterval(() => {
+          if (generation !== this.attachGeneration) return
+          void this.pollDelta(remote)
+        }, 30_000)
+        void this.pollDelta(remote)
         return
       }
       // Compatibility with an older Host that only exposes the full view stream.
@@ -577,6 +587,14 @@ export class CharterSessionSource implements CharterSource {
     } catch (error) {
       if (generation !== this.attachGeneration) return
       this.terminateStream(generation, error)
+    } finally {
+      if (generation === this.attachGeneration) {
+        this.deltaPollAt = 0
+        if (this.deltaTimer !== undefined) {
+          clearInterval(this.deltaTimer)
+          this.deltaTimer = undefined
+        }
+      }
     }
   }
 

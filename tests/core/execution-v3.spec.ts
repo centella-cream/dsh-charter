@@ -14,7 +14,7 @@ import {
   requestDigestOf,
 } from '../../src/core/record.js'
 import { applyOps } from '../../src/core/commands.js'
-import { renderCharterPrompt } from '../../src/core/render.js'
+import { buildSnapshotUnchecked, renderCharterPrompt } from '../../src/core/render.js'
 import { DEFAULT_CHARTER_LIMITS, type CharterLimits } from '../../src/core/limits.js'
 import { stallReport, pendingBacklogOverdue } from '../../src/core/stall.js'
 import { assertEditAuthorized } from '../../src/core/authorization.js'
@@ -418,5 +418,57 @@ describe('delta scan receipts (E0 Q9 shape)', () => {
     expect(charterRecordSchema.safeParse(record).success).toBe(true)
     expect(charterRecordSchema.safeParse({ ...record, deltaScanReceipts: Array.from({ length: 9 }, (_, i) => ({ at: i, throughSeq: i, deposited: 0, deduped: 0, empty: true })) }).success).toBe(false)
     expect(charterRecordSchema.safeParse({ ...record, deltaWatermarkSeq: -1 }).success).toBe(false)
+  })
+})
+
+describe('0.4.0 review-fix contracts', () => {
+  it('strips dangling proposed references when an endpoint leaves the lifecycle (P1-6)', () => {
+    let record = seedRecord()
+    const addSecond = normalizeEditRequest({
+      sessionId: 's', mutationId: 'p1-6', baseRevision: record.current.revision,
+      ops: [{ type: 'item.add', item: { clientRef: 'd9', kind: 'deliverable', text: 'Dependent work', order: 2, progress: 'not-started' } }],
+    })
+    record = commitRecord({ record, request: addSecond, requestDigest: requestDigestOf(addSecond, record.identity, { kind: 'owner' }), ids: { 'd9': 'item-d9' }, actor: { kind: 'owner' }, at: 2, limits: LIMITS })
+    const propose = normalizeEditRequest({
+      sessionId: 's', mutationId: 'p1-6b', baseRevision: record.current.revision,
+      ops: [{ type: 'deliverable.proposeRequires', itemId: 'item-d9', requires: ['item-del-1'] }],
+    })
+    record = commitRecord({ record, request: propose, requestDigest: requestDigestOf(propose, record.identity, { kind: 'agent-tool' }), ids: {}, actor: { kind: 'agent-tool' }, at: 3, limits: LIMITS })
+    // The dependent d9 carries a pending relation onto del-1; archiving the
+    // prerequisite must cascade-strip it (P1-6 escape hatch).
+    const archive = normalizeEditRequest({
+      sessionId: 's', mutationId: 'p1-6c', baseRevision: record.current.revision,
+      ops: [{ type: 'item.archive', itemId: 'item-del-1' }],
+    })
+    record = commitRecord({ record, request: archive, requestDigest: requestDigestOf(archive, record.identity, { kind: 'owner' }), ids: {}, actor: { kind: 'owner' }, at: 5, limits: LIMITS })
+    expect(() => assertRecordConsistency(record, LIMITS)).not.toThrow()
+    expect(record.current.items.every(item =>
+      item.kind !== 'deliverable' || item.proposedRequires === undefined || item.proposedRequires.length === 0)).toBe(true)
+  })
+
+  it('never accepts inferred markers inside a v2 record (fence integrity)', () => {
+    const v3 = seedRecord()
+    const withInferred: CharterRecord = {
+      ...v3,
+      current: buildSnapshotUnchecked(
+        v3.current.revision,
+        v3.current.objective,
+        v3.current.items.map(item =>
+          item.kind === 'invariant' ? { ...item, inferred: true as const } : item),
+      ),
+    }
+    expect(charterRecordSchema.safeParse(withInferred).success).toBe(true)
+    expect(charterRecordV2Schema.safeParse(withInferred).success).toBe(false)
+  })
+
+  it('keeps agent progress proposals out of the stall clock (P2)', () => {
+    let record = seedRecord()
+    const propose = normalizeEditRequest({
+      sessionId: 's', mutationId: 'stall-pp', baseRevision: record.current.revision,
+      ops: [{ type: 'deliverable.progressPropose', itemId: 'item-del-1', progress: 'in-progress', clientRef: 'sp-1' }],
+    })
+    record = commitRecord({ record, request: propose, requestDigest: requestDigestOf(propose, record.identity, { kind: 'agent-tool' }), ids: { 'sp-1': 'sp-1' }, actor: { kind: 'agent-tool' }, at: 2, limits: LIMITS })
+    const report = stallReport(record)
+    expect(report.lastProgressRevision).toBe(1)
   })
 })

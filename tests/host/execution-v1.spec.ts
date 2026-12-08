@@ -147,9 +147,11 @@ describe('0.4.0 E1/E3 host surfaces', () => {
       ],
     })
     const decorated = service.promptText(session)
-    expect(decorated).toContain('Current ready queue')
+    // E0-frozen projection shape (Q8): per-deliverable ready flags + readyQueue.
+    expect(decorated).toContain('"ready":true')
+    expect(decorated).toContain('"readyQueue":["D1","D2"]')
     // The stored snapshot stays canonical.
-    expect(service.view(session).promptText).not.toContain('Current ready queue')
+    expect(service.view(session).promptText).not.toContain('"readyQueue"')
 
     const diagnostics = service.executionDiagnosticsById(session.id)
     expect(diagnostics).toMatchObject({ ok: true, readinessEnabled: true })

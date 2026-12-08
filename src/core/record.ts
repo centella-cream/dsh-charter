@@ -593,6 +593,7 @@ export function commitRecord(input: CommitRecordInput): CharterRecord {
     ids: input.ids,
     nextRevision: revision,
     limits: input.limits,
+    origin: input.actor.kind === 'agent-tool' || input.actor.kind === 'host' ? 'agent' : 'user',
     ...(input.record.objectiveProposals === undefined ? {} : { objectiveProposals: input.record.objectiveProposals }),
     ...(cascadedProgress.length === 0 ? {} : { progressProposals: cascadedProgress }),
     ...(proposalBatchId === undefined ? {} : { proposalBatchId }),
