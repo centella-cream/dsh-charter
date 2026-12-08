@@ -77,14 +77,16 @@ export function defineCharterProposeTool(charter: CharterService): ToolDefinitio
     description:
       'Create pending proposals for the current Session charter. This tool is not a write path: the user must '
       + 'review and accept proposals in the Review Center. Only invariants and deliverables are allowed; objectives, '
-      + 'acceptance, archival, purge, and progress changes are not. At most 16 items. A deliverable may carry '
-      + 'requires: ids of current active deliverables that must finish first, exactly as returned by charter_read. '
-      + 'Display keys such as "D1" are labels, not valid references, and items within one call cannot reference '
-      + 'each other. requires is stored as pending proposed prerequisites and resolved on acceptance.',
+      + 'acceptance, archival, and purge are not. At most 16 entries in total. A deliverable may carry requires: ids '
+      + 'of current active deliverables that must finish first, exactly as returned by charter_read. Display keys '
+      + 'such as "D1" are labels, not valid references, and items within one call cannot reference each other. '
+      + 'requires is stored as pending proposed prerequisites and resolved on acceptance. Additionally you may '
+      + 'propose progress for an existing deliverable (progressProposals) or a prerequisite change on an existing '
+      + 'deliverable (requireProposals); both land in the Review Center as pending and never apply themselves.',
     parameters: {
       items: {
         type: 'array',
-        description: 'Pending invariant/deliverable proposals; max 16 items.',
+        description: 'Pending invariant/deliverable proposals; combined max 16 entries.',
         items: {
           type: 'object',
           additionalProperties: false,
@@ -99,6 +101,34 @@ export function defineCharterProposeTool(charter: CharterService): ToolDefinitio
                 + 'Not "D1"-style display keys.',
               items: { type: 'string' },
             },
+          },
+        },
+      },
+      progressProposals: {
+        type: 'array',
+        description:
+          'Optional proposed progress values for existing active deliverables: {itemId, progress}. '
+          + 'Pending until the user accepts; never applies itself.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            itemId: { type: 'string', required: true },
+            progress: { type: 'string', enum: ['not-started', 'in-progress', 'blocked', 'done', 'cancelled'], required: true },
+          },
+        },
+      },
+      requireProposals: {
+        type: 'array',
+        description:
+          'Optional prerequisite changes on existing active deliverables: {itemId, requires} where requires '
+          + 'lists active-or-pending deliverable ids. Pending until the user accepts.',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          properties: {
+            itemId: { type: 'string', required: true },
+            requires: { type: 'array', items: { type: 'string' }, required: true },
           },
         },
       },
@@ -119,15 +149,21 @@ export function defineCharterProposeTool(charter: CharterService): ToolDefinitio
     async execute(args, exec) {
       const session = exec.agent?.session
       if (session === undefined) throw new Error('charter_propose requires a live Agent session')
-      if (!Array.isArray(args.items)) {
-        return { ok: false, message: 'items must be an array' }
+      const rawItems = Array.isArray(args.items) ? args.items : []
+      const rawProgress = Array.isArray(args.progressProposals) ? args.progressProposals : []
+      const rawRequires = Array.isArray(args.requireProposals) ? args.requireProposals : []
+      if (rawItems.length + rawProgress.length + rawRequires.length === 0) {
+        return { ok: false, message: 'at least one proposal is required' }
       }
-      if (args.items.length > 16) {
-        return { ok: false, message: 'charter_propose accepts at most 16 items' }
+      if (rawItems.length + rawProgress.length + rawRequires.length > 16) {
+        return { ok: false, message: 'charter_propose accepts at most 16 entries' }
       }
-      const items = args.items
+      const items = rawItems
       const callId = exec.callId === undefined ? undefined : String(exec.callId)
-      return charter.proposeFromAgent(session, items as never, callId)
+      return charter.proposeFromAgent(session, items as never, callId, {
+        progressProposals: rawProgress as never,
+        requireProposals: rawRequires as never,
+      })
     },
   })
 }

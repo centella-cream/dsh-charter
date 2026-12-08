@@ -8,6 +8,7 @@ import {
   charterDeltaSessionRequestSchema,
   charterDeltaStatusResultSchema,
   charterDeltaCollectResultSchema,
+  charterExecutionDiagnosticsResultSchema,
   charterCalibrationStatusResultSchema,
   charterCalibrateBootstrapRequestSchema,
   charterCalibrationResponseSchema,
@@ -145,6 +146,27 @@ export const charterRemoteContribution: TypertRemoteContribution = {
       mode: 'strict',
       typeSymbol: 'dsh-charter/CharterBootstrapDraftResult',
       create: () => charterBootstrapDraftResultSchema,
+    },
+  }, {
+    id: 'dsh-charter#charter/executionDiagnostics',
+    service: 'charterRemote',
+    namespace: 'charter',
+    method: 'executionDiagnostics',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: {
+        mode: 'strict',
+        typeSymbol: 'dsh-charter/CharterDeltaSessionRequest',
+        create: () => charterDeltaSessionRequestSchema,
+      },
+    }],
+    result: {
+      mode: 'strict',
+      typeSymbol: 'dsh-charter/CharterExecutionDiagnosticsResult',
+      create: () => charterExecutionDiagnosticsResultSchema,
     },
   }, {
     id: 'dsh-charter#charter/deltaStatus',

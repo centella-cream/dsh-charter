@@ -192,6 +192,7 @@ export interface CharterView {
     readonly sourceIntegrity?: import('../core/source-registry.js').SourceIntegrity
   }> | undefined
   readonly objectiveProposals?: import('../core/schemas.js').ObjectiveProposal[] | undefined
+  readonly progressProposals?: import('../core/schemas.js').ProgressProposal[] | undefined
 }
 
 /** Export/initialize/restore are maintenance operations, never model tools. */
@@ -406,6 +407,20 @@ export type CharterArchiveListResult =
 export type CharterArchiveReadResult =
   | { readonly ok: true; readonly archive: import('../core/schemas.js').CharterRecordArchive }
   | { readonly ok: false; readonly code: CharterErrorCode; readonly message: string }
+
+export type CharterExecutionDiagnosticsResult =
+  | {
+      readonly ok: true
+      readonly stall: {
+        readonly revision: number
+        readonly lastProgressRevision: number
+        readonly signals: readonly { readonly kind: string; readonly sinceRevision: number; readonly detail: string }[]
+        readonly pendingBacklog: { readonly count: number; readonly oldestCreatedRevision: number | undefined }
+      }
+      readonly readyQueueIds: readonly string[]
+      readonly readinessEnabled: boolean
+    }
+  | { readonly ok: false; readonly code: string; readonly message: string }
 
 export interface CharterDeltaStatus {
   readonly latestSummarySeq: number

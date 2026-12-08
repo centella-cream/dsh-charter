@@ -590,6 +590,32 @@ export const charterCalibrationStatusRequestSchema = z.object({
   sessionId: z.string().min(1).max(256),
 }).strict()
 
+export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    stall: z.object({
+      revision: z.number().int().nonnegative(),
+      lastProgressRevision: z.number().int().nonnegative(),
+      signals: z.array(z.object({
+        kind: z.string(),
+        sinceRevision: z.number().int().nonnegative(),
+        detail: z.string(),
+      }).strict()),
+      pendingBacklog: z.object({
+        count: z.number().int().nonnegative(),
+        oldestCreatedRevision: z.number().int().nonnegative().nullable(),
+      }).strict(),
+    }).strict(),
+    readyQueueIds: z.array(z.string()),
+    readinessEnabled: z.boolean(),
+  }).strict(),
+  z.object({
+    ok: z.literal(false),
+    code: z.string(),
+    message: z.string(),
+  }).strict(),
+])
+
 export const charterDeltaStatusResultSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
@@ -776,6 +802,9 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'charter/bootstrapDraft': (
       request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly awaitTranslation?: boolean },
     ) => Promise<RemoteResult<CharterBootstrapDraftResult>>
+    'charter/executionDiagnostics': (
+      request: { readonly sessionId: SessionId },
+    ) => Promise<RemoteResult<import('../host/types.js').CharterExecutionDiagnosticsResult>>
     'charter/deltaStatus': (
       request: { readonly sessionId: SessionId },
     ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaStatusResult>>
@@ -850,6 +879,9 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       bootstrapDraft: (
         request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly awaitTranslation?: boolean },
       ) => Promise<RemoteResult<CharterBootstrapDraftResult>>
+      executionDiagnostics: (
+        request: { readonly sessionId: SessionId },
+      ) => Promise<RemoteResult<import('../host/types.js').CharterExecutionDiagnosticsResult>>
       deltaStatus: (
         request: { readonly sessionId: SessionId },
       ) => Promise<RemoteResult<import('../host/types.js').CharterDeltaStatusResult>>

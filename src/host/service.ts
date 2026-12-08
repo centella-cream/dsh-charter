@@ -40,6 +40,8 @@ import { queryItems, type ItemQueryRequest } from '../core/query.js'
 import { changeSetPreviewDigest, planChangeSet, type PlannedChangeSet } from '../core/change-set.js'
 import { sha256Json, sha256Text } from '../core/digest.js'
 import { dependencyProjection } from '../core/dependencies.js'
+import { readyQueue } from '../core/dependencies.js'
+import { stallReport } from '../core/stall.js'
 import { buildStandingEnvelope, STANDING_TOOL_MAX_ITEMS, STANDING_TOOL_MAX_BYTES } from '../core/standing-envelope.js'
 import { sourceIntegrity } from '../core/source-integrity.js'
 import {
@@ -202,6 +204,8 @@ export interface CharterConfig extends CharterLimits {
   }
   /** 0.4.0 stall detection threshold (E0 §4). */
   readonly stall: { readonly revisionThreshold: number }
+  /** 0.4.0 readiness projection (E0 §4): model-visible, default off until A/B. */
+  readonly readiness: { readonly enabled: boolean }
 }
 
 const DEFAULT_DELTA_COLLECTION = {
@@ -224,6 +228,7 @@ export const DEFAULT_CHARTER_CONFIG: CharterConfig = {
   calibration: DEFAULT_CALIBRATION_OPTIONS,
   deltaCollection: DEFAULT_DELTA_COLLECTION,
   stall: { revisionThreshold: 8 },
+  readiness: { enabled: false },
 }
 
 export const Config: Schema<CharterConfig> = Schema.object({
@@ -255,6 +260,9 @@ export const Config: Schema<CharterConfig> = Schema.object({
   stall: Schema.object({
     revisionThreshold: Schema.number().step(1).min(1).max(256).default(DEFAULT_CHARTER_CONFIG.stall.revisionThreshold).description('Consecutive revisions without execution progress before the stall signal fires.'),
   }).default(DEFAULT_CHARTER_CONFIG.stall),
+  readiness: Schema.object({
+    enabled: Schema.boolean().default(false).description('Project the ready queue into the model-visible prompt (0.4.0 E1; model-visible change — keep off until the pre-registered A/B passes).'),
+  }).default(DEFAULT_CHARTER_CONFIG.readiness),
   calibration: Schema.object({
     enabled: Schema.boolean().description('Opt-in draft calibration. Sends compaction draft text and current charter items to the configured model; results are review-only proposals.').default(DEFAULT_CALIBRATION_OPTIONS.enabled),
     consentVersion: Schema.number().step(1).min(0).description(CALIBRATION_DISCLOSURE).default(DEFAULT_CALIBRATION_OPTIONS.consentVersion),
@@ -1845,6 +1853,7 @@ export class CharterService extends Service {
       capabilities,
       ...(parsedRecord.proposalBatches === undefined ? {} : { proposalBatches: [...parsedRecord.proposalBatches] }),
       ...(parsedRecord.objectiveProposals === undefined ? {} : { objectiveProposals: [...parsedRecord.objectiveProposals] }),
+      ...(parsedRecord.progressProposals === undefined ? {} : { progressProposals: [...parsedRecord.progressProposals] }),
       message: 'This Session is not live in the current Host process; '
         + 'showing the stored charter read-only. Open or start the Session here to edit it.',
     }
@@ -1984,6 +1993,7 @@ export class CharterService extends Service {
       capabilities,
       ...(record.proposalBatches === undefined ? {} : { proposalBatches: [...record.proposalBatches] }),
       ...(record.objectiveProposals === undefined ? {} : { objectiveProposals: [...record.objectiveProposals] }),
+      ...(record.progressProposals === undefined ? {} : { progressProposals: [...record.progressProposals] }),
     }
   }
 
@@ -2340,7 +2350,41 @@ export class CharterService extends Service {
     const view = this.view(session)
     // Never inject a charter that exceeds the current budget configuration;
     // the UI exposes the over-budget state so the user can trim it down.
-    return view.status === 'ready' && !view.overBudget ? view.promptText : ''
+    const base = view.status === 'ready' && !view.overBudget ? view.promptText : ''
+    if (base === '' || this.config.readiness?.enabled !== true) return base
+    // E1 readiness projection: decoration happens at projection time only —
+    // the stored snapshot and its digests stay canonical (E0 §4). Model-visible
+    // change, gated by readiness.enabled (default false, A/B before default-on).
+    const record = this.recordFor(session)
+    if (record === undefined) return base
+    const queue = readyQueue(record.current.items)
+    if (queue.length === 0) return base
+    const keys = dependencyProjection(record.current.items)
+      .filter(row => queue.some(item => item.id === row.id))
+      .map(row => row.localKey)
+    const decorated = `${base}Current ready queue (proceed in this order): ${keys.join(', ')}\n`
+    return utf8Bytes(decorated) <= this.config.maxPromptBytes ? decorated : base
+  }
+
+  /** E1 deterministic execution diagnostics: stall signals + ready queue. */
+  executionDiagnosticsById(sessionId: SessionIdType): import('./types.js').CharterExecutionDiagnosticsResult {
+    let record: CharterRecord | undefined
+    const session = this.ctx.sessions.get(sessionId)
+    if (session !== undefined) record = this.recordFor(session)
+    else {
+      const stored = this.sessionsTable?.get(sessionId)
+      if (stored !== undefined) record = parseStoredRecord(stored)
+    }
+    if (record === undefined) {
+      return { ok: false, code: 'UNAVAILABLE', message: 'Charter record is not readable' }
+    }
+    const stall = stallReport(record, { revisionThreshold: this.config.stall?.revisionThreshold ?? 8 })
+    return {
+      ok: true,
+      stall,
+      readyQueueIds: readyQueue(record.current.items).map(item => item.id),
+      readinessEnabled: this.config.readiness?.enabled === true,
+    }
   }
 
   readForModel(
@@ -3157,12 +3201,32 @@ export class CharterService extends Service {
       readonly requires?: readonly string[]
     }[],
     toolCallId?: string,
+    extra: {
+      readonly progressProposals?: readonly { readonly itemId: string; readonly progress: 'not-started' | 'in-progress' | 'blocked' | 'done' | 'cancelled' }[]
+      readonly requireProposals?: readonly { readonly itemId: string; readonly requires: readonly string[] }[]
+    } = {},
   ): Promise<{ readonly ok: boolean; readonly message?: string; readonly revision?: number }> {
-    if (items.length === 0) return { ok: false, message: 'at least one proposal is required' }
-    if (items.length > 16) return { ok: false, message: 'charter_propose accepts at most 16 items' }
+    const total = items.length
+      + (extra.progressProposals?.length ?? 0)
+      + (extra.requireProposals?.length ?? 0)
+    if (total === 0) return { ok: false, message: 'at least one proposal is required' }
+    if (total > 16) return { ok: false, message: 'charter_propose accepts at most 16 entries' }
     const view = this.view(session)
     if (view.status !== 'ready') return { ok: false, message: 'Charter is not editable in its current state' }
     const nextOrder = view.items.length === 0 ? 0 : Math.max(...view.items.map(item => item.order)) + 1
+    const activeIds = new Set(view.items
+      .filter(item => item.kind === 'deliverable' && item.review === 'accepted' && item.lifecycle === 'current')
+      .map(item => item.id))
+    const unknownProgress = (extra.progressProposals ?? [])
+      .map(proposal => proposal.itemId).filter(id => !activeIds.has(id))
+    if (unknownProgress.length > 0) {
+      return { ok: false, message: `progress proposals must reference current active deliverables: ${[...new Set(unknownProgress)].join(', ')}` }
+    }
+    const unknownTargets = (extra.requireProposals ?? [])
+      .map(proposal => proposal.itemId).filter(id => !activeIds.has(id))
+    if (unknownTargets.length > 0) {
+      return { ok: false, message: `require proposals must target current active deliverables: ${[...new Set(unknownTargets)].join(', ')}` }
+    }
     const activeDeliverableIds = new Set(view.items
       .filter(item => item.kind === 'deliverable' && item.review === 'accepted' && item.lifecycle === 'current')
       .map(item => item.id))
@@ -3191,6 +3255,16 @@ export class CharterService extends Service {
             }),
           },
     }))
+    // 0.4.0 Q3/E3: progress and relation proposals ride the same pending-only
+    // agent-tool Change Set (never effective content).
+    let entryIndex = ops.length
+    for (const proposal of extra.progressProposals ?? []) {
+      ops.push({ type: 'deliverable.progressPropose', itemId: proposal.itemId, progress: proposal.progress, clientRef: `proposal-progress-${entryIndex}` })
+      entryIndex += 1
+    }
+    for (const proposal of extra.requireProposals ?? []) {
+      ops.push({ type: 'deliverable.proposeRequires', itemId: proposal.itemId, requires: [...proposal.requires].sort() })
+    }
     if (toolCallId === undefined || toolCallId.length === 0) {
       return { ok: false, message: 'charter_propose requires a real tool call identity' }
     }
@@ -3208,6 +3282,8 @@ export class CharterService extends Service {
       toolCallId: callId,
       projectionVersion: 1,
       at: Date.now(),
+      // The projection digest binds only item proposals: source integrity
+      // recomputes it from the persisted batch candidates (item kinds only).
       digest: agentProjectionDigest(callId, items.map(item => ({
         kind: 'item' as const,
         text: item.text,
@@ -3337,6 +3413,9 @@ export class CharterService extends Service {
               ...(inspection.record.objectiveProposals === undefined
                 ? {}
                 : { objectiveProposals: inspection.record.objectiveProposals }),
+              ...(inspection.record.progressProposals === undefined
+                ? {}
+                : { progressProposals: inspection.record.progressProposals }),
             })
             const nextRecord = commitRecord({
               record: inspection.record,
