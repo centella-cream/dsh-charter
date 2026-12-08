@@ -422,6 +422,39 @@ export type CharterExecutionDiagnosticsResult =
     }
   | { readonly ok: false; readonly code: string; readonly message: string }
 
+export interface CharterHistoryCandidate {
+  readonly ref: string
+  readonly kind: 'invariant' | 'deliverable'
+  readonly text: string
+  readonly inferred: boolean
+  readonly uncertain: boolean
+  readonly source: {
+    readonly kind: 'message' | 'summary'
+    readonly seq: number
+    readonly excerpt: string
+  }
+}
+
+export type CharterHistoryScanResult =
+  | {
+      readonly ok: true
+      readonly scanRunId: string
+      readonly candidates: readonly CharterHistoryCandidate[]
+      readonly coverage: {
+        readonly scannedMessages: number
+        readonly scannedSummaries: number
+        readonly truncated: boolean
+        readonly deduped: number
+      }
+      readonly degraded?: string
+      readonly expiresAt: number
+    }
+  | { readonly ok: false; readonly code: string; readonly message: string }
+
+export type CharterHistoryApplyResult =
+  | { readonly ok: true; readonly applied: number; readonly revision: number }
+  | { readonly ok: false; readonly code: string; readonly message: string }
+
 export interface CharterDeltaStatus {
   readonly latestSummarySeq: number
   readonly watermarkSeq: number

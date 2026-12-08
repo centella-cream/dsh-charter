@@ -73,7 +73,7 @@ function truncateAtBoundary(text: string, maxBytes: number): string {
   return parts.length === 0 ? '' : `${parts.map(part => part.text).join(' ')}…`
 }
 
-function targetName(target: 'zh' | 'en'): string {
+export function targetName(target: 'zh' | 'en'): string {
   return target === 'zh' ? 'Simplified Chinese' : 'English'
 }
 

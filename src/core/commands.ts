@@ -67,6 +67,7 @@ function itemFromInput(
     ...links?.supersedes === undefined ? {} : { supersedes: links.supersedes },
     ...links?.proposalBatchId === undefined ? {} : { proposalBatchId: links.proposalBatchId },
     ...(input.contentModified === true ? { contentModified: true } : {}),
+    ...(input.inferred === true ? { inferred: true as const } : {}),
   }
   if (input.kind === 'invariant') {
     return { kind: 'invariant', ...common }

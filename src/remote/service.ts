@@ -233,6 +233,24 @@ export class CharterRemoteService extends TypertRemoteService {
 
   @remoteMethod({
     resources: {
+      session: (request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }): SessionId => request.sessionId,
+    },
+  })
+  scanHistory(request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' }): Promise<import('../host/types.js').CharterHistoryScanResult> {
+    return this.ctx.charter.scanHistory(request.sessionId, request)
+  }
+
+  @remoteMethod({
+    resources: {
+      session: (request: { readonly sessionId: SessionId; readonly scanRunId: string; readonly refs: readonly string[] }): SessionId => request.sessionId,
+    },
+  })
+  applyHistoryScan(request: { readonly sessionId: SessionId; readonly scanRunId: string; readonly refs: readonly string[] }): Promise<import('../host/types.js').CharterHistoryApplyResult> {
+    return this.ctx.charter.applyHistoryScan(request.sessionId, request)
+  }
+
+  @remoteMethod({
+    resources: {
       session: (request: { readonly sessionId: SessionId }): SessionId => request.sessionId,
     },
   })

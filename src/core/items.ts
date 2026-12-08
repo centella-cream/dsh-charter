@@ -40,6 +40,7 @@ export function normalizeItemShape(item: CharterItem): CharterItem {
     ...(item.validity === undefined ? {} : { validity: item.validity }),
     ...(item.evidence === undefined ? {} : { evidence: [...item.evidence] }),
     ...(item.contentModified === true ? { contentModified: true } : {}),
+    ...(item.inferred === true ? { inferred: true as const } : {}),
   }
   if (item.kind === 'deliverable') {
     return {
@@ -53,11 +54,7 @@ export function normalizeItemShape(item: CharterItem): CharterItem {
     }
   }
   if (item.kind === 'decision' || item.kind === 'environment') {
-    return {
-      kind: item.kind,
-      ...common,
-      ...(item.inferred === true ? { inferred: true as const } : {}),
-    }
+    return { kind: item.kind, ...common }
   }
   return { kind: 'invariant', ...common, ...(item.proposedRequires === undefined ? {} : { proposedRequires: [...item.proposedRequires] }) }
 }

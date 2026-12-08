@@ -58,6 +58,7 @@ function normalizeNewItem(input: NewItemInput): NewItemInput {
     order: input.order,
     ...(input.origin === undefined ? {} : { origin: input.origin }),
     ...(input.contentModified === true ? { contentModified: true } : {}),
+    ...(input.inferred === true ? { inferred: true as const } : {}),
   }
   if (input.kind === 'invariant') {
     return { kind: 'invariant', ...base }

@@ -590,6 +590,64 @@ export const charterCalibrationStatusRequestSchema = z.object({
   sessionId: z.string().min(1).max(256),
 }).strict()
 
+export const charterHistoryCandidateSchema = z.object({
+  ref: z.string().min(1).max(64),
+  kind: z.enum(['invariant', 'deliverable']),
+  text: z.string(),
+  inferred: z.boolean(),
+  uncertain: z.boolean(),
+  source: z.object({
+    kind: z.enum(['message', 'summary']),
+    seq: z.number().int().nonnegative(),
+    excerpt: z.string(),
+  }).strict(),
+}).strict()
+
+export const charterHistoryScanRequestSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+  targetLanguage: z.enum(['zh', 'en']).optional(),
+}).strict()
+
+export const charterHistoryScanResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    scanRunId: z.string().min(1).max(256),
+    candidates: z.array(charterHistoryCandidateSchema),
+    coverage: z.object({
+      scannedMessages: z.number().int().nonnegative(),
+      scannedSummaries: z.number().int().nonnegative(),
+      truncated: z.boolean(),
+      deduped: z.number().int().nonnegative(),
+    }).strict(),
+    degraded: z.string().optional(),
+    expiresAt: z.number().int().nonnegative(),
+  }).strict(),
+  z.object({
+    ok: z.literal(false),
+    code: z.string(),
+    message: z.string(),
+  }).strict(),
+])
+
+export const charterHistoryApplyRequestSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+  scanRunId: z.string().min(1).max(256),
+  refs: z.array(z.string().min(1).max(64)).min(1).max(64),
+}).strict()
+
+export const charterHistoryApplyResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    applied: z.number().int().nonnegative(),
+    revision: z.number().int().nonnegative(),
+  }).strict(),
+  z.object({
+    ok: z.literal(false),
+    code: z.string(),
+    message: z.string(),
+  }).strict(),
+])
+
 export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok', [
   z.object({
     ok: z.literal(true),
@@ -802,6 +860,12 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'charter/bootstrapDraft': (
       request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly awaitTranslation?: boolean },
     ) => Promise<RemoteResult<CharterBootstrapDraftResult>>
+    'charter/scanHistory': (
+      request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' },
+    ) => Promise<RemoteResult<import('../host/types.js').CharterHistoryScanResult>>
+    'charter/applyHistoryScan': (
+      request: { readonly sessionId: SessionId; readonly scanRunId: string; readonly refs: readonly string[] },
+    ) => Promise<RemoteResult<import('../host/types.js').CharterHistoryApplyResult>>
     'charter/executionDiagnostics': (
       request: { readonly sessionId: SessionId },
     ) => Promise<RemoteResult<import('../host/types.js').CharterExecutionDiagnosticsResult>>
@@ -879,6 +943,12 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       bootstrapDraft: (
         request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en'; readonly awaitTranslation?: boolean },
       ) => Promise<RemoteResult<CharterBootstrapDraftResult>>
+      scanHistory: (
+        request: { readonly sessionId: SessionId; readonly targetLanguage?: 'zh' | 'en' },
+      ) => Promise<RemoteResult<import('../host/types.js').CharterHistoryScanResult>>
+      applyHistoryScan: (
+        request: { readonly sessionId: SessionId; readonly scanRunId: string; readonly refs: readonly string[] },
+      ) => Promise<RemoteResult<import('../host/types.js').CharterHistoryApplyResult>>
       executionDiagnostics: (
         request: { readonly sessionId: SessionId },
       ) => Promise<RemoteResult<import('../host/types.js').CharterExecutionDiagnosticsResult>>

@@ -87,6 +87,8 @@ const itemBase = {
   proposedRequires: z.array(identifierSchema).optional(),
   reviewedAtRevision: z.number().int().positive().optional(),
   contentModified: z.boolean().optional(),
+  /** v3: the text is a bounded inference (message-span scan), not a quote. */
+  inferred: z.literal(true).optional(),
 }
 
 /**
@@ -181,6 +183,7 @@ export const invariantInputSchema = z.object({
   order: z.number().int().nonnegative(),
   origin: z.enum(['user', 'agent', 'fork']).optional(),
   contentModified: z.boolean().optional(),
+  inferred: z.literal(true).optional(),
 }).strict()
 
 export const deliverableInputSchema = z.object({
@@ -193,6 +196,7 @@ export const deliverableInputSchema = z.object({
   proposedRequires: z.array(identifierSchema).optional(),
   origin: z.enum(['user', 'agent', 'fork']).optional(),
   contentModified: z.boolean().optional(),
+  inferred: z.literal(true).optional(),
 }).strict()
 
 export const decisionInputSchema = z.object({
@@ -202,6 +206,7 @@ export const decisionInputSchema = z.object({
   order: z.number().int().nonnegative(),
   origin: z.enum(['user', 'agent', 'fork']).optional(),
   contentModified: z.boolean().optional(),
+  inferred: z.literal(true).optional(),
 }).strict()
 
 export const environmentInputSchema = z.object({
@@ -211,6 +216,7 @@ export const environmentInputSchema = z.object({
   order: z.number().int().nonnegative(),
   origin: z.enum(['user', 'agent', 'fork']).optional(),
   contentModified: z.boolean().optional(),
+  inferred: z.literal(true).optional(),
 }).strict()
 
 export const newItemInputSchema = z.discriminatedUnion('kind', [
