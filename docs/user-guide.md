@@ -124,8 +124,10 @@ intentional: only user-confirmed content becomes effective.
 
 If an existing Session has a compaction summary and its charter is empty, the Charter tab automatically shows a
 **history draft** extracted from the latest summary. Review/edit the draft and click **Apply draft** to make it
-effective. The draft itself never enters the prompt, and no model call is made. Sessions without a compaction
-summary keep the normal empty state.
+effective. The draft itself never enters the prompt. Extraction is deterministic and local; when language
+following is enabled (the default) and the draft's language differs from the active UI language, the host
+performs a bounded background translation through your configured model — set `languageFollow: false` to
+disable that call. Sessions without a compaction summary keep the normal empty state.
 
 1. Open a started Session. The header shows Chat, Trajectory, then Charter. If Charter is missing, confirm the
    profile boot graph contains `dsh-charter/client.js` and that the Session is not blank (a blank Session hides

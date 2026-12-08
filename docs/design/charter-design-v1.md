@@ -455,7 +455,9 @@ charter is empty, the client asks `charter.bootstrap(sessionId)` once. The Host 
 
 The extractor removes markdown punctuation, splits long candidates at sentence/clause/code-point boundaries
 into multiple items instead of truncating them, keeps the objective whole, and skips malformed or empty
-summaries. It imposes no hidden candidate cap. It makes no model call and writes no storage record.
+summaries. It imposes no hidden candidate cap. The extractor itself makes no model call and writes no
+storage record; the client may then request bounded language normalization (0.3.3 `languageFollow`),
+which can call the configured model and is separately switchable.
 
 The result is a **review-only proposal** with the summary sequence, timestamp, and shadowed-token count. The UI
 shows it in a draft panel; the user edits text, unchecks items, and clicks Apply. Apply maps the reviewed fields to one atomic edit: candidates that fit the context budget become

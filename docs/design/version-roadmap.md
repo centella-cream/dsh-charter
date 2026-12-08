@@ -6,7 +6,7 @@ English | [中文](version-roadmap.zh.md)
 >
 > **Status:** Active — version and scope authority.
 > **Version scope:** 0.1 history, the published 0.2 line, and published 0.3.0 through 0.3.5.
-> **Baseline:** 2026-12-01; `0.2.2` and `0.3.0`–`0.3.5` are published (`0.3.3` on 2026-11-24, `0.3.4` on 2026-11-25, `0.3.5` on 2026-12-01); `0.3.4` was the draft-calibration patch line (authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)); `0.4.0` is the decided full contract-capability upgrade (authority: [charter-execution-v1.zh.md](charter-execution-v1.zh.md)).
+> **Baseline:** 2026-12-08; `0.2.2` and `0.3.0`–`0.3.5` are published (`0.3.3` on 2026-11-24, `0.3.4` on 2026-11-25, `0.3.5` on 2026-12-01); `0.3.4` was the draft-calibration patch line (authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)); `0.4.0` is the decided full contract-capability upgrade (authority: [charter-execution-v1.zh.md](charter-execution-v1.zh.md); scope revised 2026-12-08: compaction-delta drafts became the primary capability, relation upkeep was added, release gates are E1–E5).
 > **Authority:** Chinese [version-roadmap.zh.md](version-roadmap.zh.md) is normative for scope.
 > **Supersedes / Superseded by:** none / none
 
@@ -32,7 +32,9 @@ The release path is:
   → 0.3.4 contract-draft calibration (semantic aggregation/rewriting, independent language-following fallback, diff review, opt-in; published)
   → 0.3.5 draft apply seam/state/objective-edit fix (published 2026-12-01)
   → 0.4.0 full contract-capability upgrade (readiness/ready queue, stall detection, execution memory + record schema v3,
-    relation proposal, history-completion drafts, optional assessor; scope decided, detailed design E0 first)
+    relation upkeep (pending relation + draft-time candidate edges + maintenance diagnostics),
+    compaction-delta drafts (auto-collected on every compaction, reviewed, then merged into the existing charter — the primary capability),
+    history-completion drafts, optional assessor; scope decided 2026-11-24, revised 2026-12-08, detailed design E0 first)
 ```
 
 **`0.1.0-rc.6`** is published and formally accepted; its GitHub Release uses recovery tag `v0.1.0-rc.6-republished`. **`0.1.0-rc.5`** is the previous accepted release and its canonical GitHub tag/release is pending restoration. `0.1.1-rc.1` remains a post-stable patch spelling, not another rc.6.
@@ -61,9 +63,13 @@ rc.5 fixed the correctness defect inside the promised 0.1 workflow: previously e
 - `0.3.5` was published on 2026-12-01: fixes the structured-draft `items`/`draftItems` seam, serializes
   calibration and language following, accepts user-edited objectives, and surfaces apply errors. The release passed
   source gates, compatibility, candidate/promotion gates, and local human acceptance.
-- `0.4.0` is the next feature line (full contract-capability upgrade, scope decided 2026-11-24): readiness/ready
-  queue, stall detection, execution memory (decision/environment/evidence/progress proposal, record schema v3 +
-  downgrade fence), relation proposal, history-completion drafts, conditional LLM assessor. Authority:
+- `0.4.0` is the next feature line (full contract-capability upgrade, scope decided 2026-11-24; revised
+  2026-12-08): readiness/ready queue, stall detection, execution memory (decision/environment/evidence/
+  progress proposal, record schema v3 + downgrade fence), relation upkeep (pending relation on existing
+  deliverables, draft-time candidate edges, maintenance diagnostics), **compaction-delta drafts (auto-collected
+  after every compaction and merged into the existing charter after review; only collection and staging are
+  automatic — nothing applies itself)**, history-completion drafts (bounded manual deep scan), conditional LLM
+  assessor. Authority:
   [charter-execution-v1.zh.md](charter-execution-v1.zh.md) (`Proposed`, detailed design E0 first). Neither line
   is pushed, merged, tagged, or published before human acceptance.
 - `0.1.0-rc.6` remains an earlier public release. Historical rc tags and releases are immutable.
@@ -328,7 +334,7 @@ Alpha milestones may change the schema, but every change must ship fixture migra
 | `0.3.0` | All-section GUI refactor: design system, IA/routing, Change Set contract, Pane/store split, a11y/screenshot evidence | New record schema/domain, new Remote/model capability, compatibility declaration changes, pushing/merging/tagging/publishing or availability claims before human acceptance |
 | `0.3.5` | Draft apply contract/state fix: canonical Host `items`, serialized calibration/translation, editable objective, apply error details; published 2026-12-01 | Record schema/domain, prompt/tool changes, auto-applied calibration, execution claims, publishing before review/human acceptance |
 | `0.3.4` | Draft-calibration patch line: `calibrateBootstrap`/`calibrationStatus` additive Remotes, additive `applyBootstrap` extension, host adaptive batched calibration (per-batch one-shot, capped concurrency, split retry, local cross-batch merge; opt-in + consentVersion + pre-registered A/B), `evidence.excerpt` provenance with zero record-schema change, preserved 0.3.3 language-following fallback (translation + calibration may both call; documented cost) | Record schema/domain, prompt/tool-surface changes, auto-applied calibration, changed bootstrap/apply behavior, "improves model execution/completeness" claims, publishing before human acceptance |
-| `0.4.0` | Full contract-capability upgrade: readiness/ready queue and stall detection (prompt projection change), execution memory (decision/environment/evidence/progress proposal, record schema v3 + migration + downgrade fence), relation proposal, history-completion drafts, conditional assessor; execution-metric A/B | Implementation before E0 detailed design review, schema v3 without migration fixtures/downgrade fence, direct model writes, enforced execution policy, model-visible changes on by default without pre-registered A/B, releasing before all of E1–E4 pass (complete 0.4.0, no E1-only split), publishing before human acceptance |
+| `0.4.0` | Full contract-capability upgrade: readiness/ready queue and stall detection (prompt projection change), execution memory (decision/environment/evidence/progress proposal, record schema v3 + migration + downgrade fence, carrying the delta watermark / `inferred` marker / pending relation shapes), relation upkeep (pending relation, draft-time candidate edges, maintenance diagnostics; deterministic extraction never guesses dependencies), compaction-delta drafts (auto collection + Change Set merge, never self-applying), history-completion drafts (manual deep scan), conditional assessor; execution-metric A/B | Implementation before E0 detailed design review, schema v3 without migration fixtures/downgrade fence, direct model writes, delta drafts self-applying / auto-applying / entering the prompt as pending, deterministic extraction guessing dependencies, enforced execution policy, model-visible changes on by default without pre-registered A/B, releasing before all of E1–E5 pass (complete 0.4.0, no split), publishing before human acceptance |
 
 ## 16. `0.3.x` GUI line, `0.3.3` extraction, `0.3.4` calibration, and `0.4.0` contract upgrade
 
@@ -339,10 +345,11 @@ following. The GUI remains client-only except for the additive draft methods doc
 `0.3.4` (decided 2026-11-24) adds opt-in model calibration of review drafts on top of the shipped 0.3.3
 infrastructure: semantic aggregation, readable rewriting in the UI language (translation remains an independent fallback so both may call), and
 original-vs-calibrated diff review, with zero record-schema change and full degradation to the deterministic
-draft. `0.4.0` (scope decided 2026-11-24) is the full contract-capability upgrade — readiness, stall detection,
-execution memory with record schema v3, relation proposal, and history completion — with detailed design (E0)
-required before implementation. 0.4.0 ships complete: E1–E4 are all release gates with no E1-only split; the
-conditional assessor (E5) is not a release gate.
+draft. `0.4.0` (scope decided 2026-11-24; revised 2026-12-08) is the full contract-capability upgrade — readiness,
+stall detection, execution memory with record schema v3, relation upkeep, compaction-delta drafts (auto-collected
+after every compaction, reviewed, then merged into the existing charter), and history completion — with detailed
+design (E0) required before implementation. 0.4.0 ships complete: E1–E5 are all release gates with no partial
+split; the conditional assessor (E6) is not a release gate.
 
 Authority: [charter-gui-v1.zh.md](charter-gui-v1.zh.md) (`Active`), [the extraction design](charter-draft-extraction-v1.zh.md)
 (`Active`, released with 0.3.3), [the calibration design](charter-draft-calibration-v1.zh.md) (`Historical`, published 0.3.4,

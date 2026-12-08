@@ -4,7 +4,7 @@
 
 > **状态：** Active — 版本与范围权威。
 > **版本范围：** 0.1 历史、已发布的 0.2 线，以及已发布的 0.3.0–0.3.5。
-> **基准：** 2026-12-01；`0.2.2` 与 `0.3.0`–`0.3.5` 已发布（`0.3.3` 于 2026-11-24、`0.3.4` 于 2026-11-25、`0.3.5` 于 2026-12-01）；`0.3.4` 是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)）。
+> **基准：** 2026-12-08；`0.2.2` 与 `0.3.0`–`0.3.5` 已发布（`0.3.3` 于 2026-11-24、`0.3.4` 于 2026-11-25、`0.3.5` 于 2026-12-01）；`0.3.4` 是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)；2026-12-08 修订范围：压缩增量草案升为首要能力域，关系持续建设纳入，发布门禁 E1–E5）。
 > **权威：** 中文版本为 scope 的 normative。
 > **替代/被替代：** 无 / 无
 
@@ -30,7 +30,9 @@
   → 0.3.4：契约草案校准（语义聚合/可读改写/保留 0.3.3 语言归一独立回退/diff 审阅；opt-in、零 record schema；已发布）
   → 0.3.5：草案 apply 合同/目标编辑/校准状态回归修复（2026-12-01 已发布）
   → 0.4.0：完整契约功能升级（readiness/ready queue、停滞检测、执行记忆 + record schema v3、
-    relation proposal、历史补全草案、可选 assessor；范围已决策，详细设计 E0 先行）
+    关系持续建设（relation proposal + 草案期候选 + 维护诊断）、压缩增量草案（每次压缩自动
+    采集 + 增补已有契约，首要能力域）、历史补全草案、可选 assessor；
+    范围已决策（2026-11-24；2026-12-08 修订），详细设计 E0 先行）
 ```
 
 **`0.1.0-rc.5`** 已发布到 npm，是最新发布版本；其规范 GitHub tag/release 待恢复。**`0.1.0-rc.6`** 在验收前
@@ -65,9 +67,12 @@ rc.5 修复了与产品承诺冲突的审阅正确性问题：此前历史草案
   [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)（`Historical`）。
 - `0.3.5` 于 2026-12-01 发布：修复结构化草案 apply 的 `items`/`draftItems` seam、校准/翻译状态串行化、目标文本可编辑和 apply 错误透出；已通过源码门禁、兼容矩阵、candidate/promotion 门禁与本地人工验收。
   定位约束：只修复草案质量与审阅/apply 合同，不声称提升模型长程任务完成率。
-- `0.4.0` 为下一功能线（完整契约功能升级，范围已决策 2026-11-24）：readiness/ready queue、
-  停滞检测、执行记忆（decision/environment/evidence/progress proposal，record schema v3 +
-  downgrade fence）、relation proposal、历史补全草案、条件式 LLM assessor；权威：
+- `0.4.0` 为下一功能线（完整契约功能升级，范围已决策 2026-11-24；2026-12-08 修订）：
+  readiness/ready queue、停滞检测、执行记忆（decision/environment/evidence/progress
+  proposal，record schema v3 + downgrade fence）、关系持续建设（既有条目 pending
+  relation、草案期候选边、维护诊断）、**压缩增量草案（每次压缩自动采集新增候选、审阅后
+  增补已有契约；自动的只是采集与待审，永不自动生效）**、历史补全草案（手动深扫）、
+  条件式 LLM assessor；权威：
   [charter-execution-v1.zh.md](charter-execution-v1.zh.md)（`Proposed`，详细设计 E0 先行）。
   人工验收前两条线均不推送、不合并、不 tag/publish、不声称可用。
 - `0.1.0-rc.6` 仍是更早的公开版本。历史 rc tag/release 不可变。
@@ -471,6 +476,14 @@ ranges/`dshReleases`。对里程碑的影响：不新增人工门禁类别，但
 
 ### 14.2 `0.3.0` 新增范围：全栏目 GUI 全面重构（已发布）
 
+范围：Workspace、Review Center、Diagnostics & Maintenance 所有栏目统一迁移到同一设计系统与交互合同；
+设计 token 化、真实路由/滚动/焦点、Change Set v2 最小合同与完整 rail/sheet、Pane/store 拆分、DOM/浏览器
+可访问性与截图证据。纯客户端：不改 record schema、迁移、Host service、Remote/wire、prompt 投影、模型能力、
+DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/peer/`dshReleases` 精确声明与有界 0.2 线范围，论证见 [compatibility.zh.md](compatibility.zh.md)。
+
+权威与状态：设计与执行细节由 [charter-gui-v1.zh.md](charter-gui-v1.zh.md) 持有（`Active`）；W0–W6 源码与构建完成，机器门禁通过，
+人工验收与最终对照证据已随 0.3.0 发布完成。退出条件：GUI 方案 §8 证据与人工验收；W0–W6 完成后才进入发布流程。
+
 ### 14.2.1 `0.3.1` 收敛范围（已发布）
 
 - 依赖图审计：泳道标题、方向箭头、44px 沿边命中区、历史线型、自适应高度、移除未使用 `ops`。
@@ -494,37 +507,38 @@ ranges/`dshReleases`。对里程碑的影响：不新增人工门禁类别，但
 - 退出条件：校准方案 §11 测试验收 + A/B 协议 1 预注册执行 + 人工验收；人工验收前不推送
   开发分支、不合并 `main`、不 tag/release/publish、不声称可用。
 
-### 14.2.3 `0.4.0` 范围：完整契约功能升级（范围已决策，详细设计 E0 先行）
+### 14.2.3 `0.4.0` 范围：完整契约功能升级（范围已决策 2026-11-24；2026-12-08 修订，详细设计 E0 先行）
 
 权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)（`Proposed`）。从"草案质量"
-升级为"契约支撑执行"：
+升级为"契约支撑执行并随会话演进持续增补"：
 
 - **执行契约 / readiness**：prompt 投影派生 `ready/waiting/blocked/done/conflict` 状态与
   ready queue；用户可写收工标准（声明性进 prompt + 确定性收工清单诊断，插件不强制执行策略）；
-- **停滞检测**：确定性信号（连续 N revision 无变化、ready queue 长期非空、evidence 全 stale）
-  产出诊断/notice/proposal 提示；LLM judge 不进 v1；
+- **停滞检测**：确定性信号（连续 N revision 无变化、ready queue 长期非空、evidence 全 stale、
+  待审候选积压）产出诊断/notice/proposal 提示；LLM judge 不进 v1；
 - **执行记忆**：`decision`/`environment` 新 item kind + evidence 绑定 + progress proposal
   （模型提案、用户接受）——**需要 record schema v3** + v2→v3 惰性迁移 + 0.3.x future-schema
-  只读围栏（解除 0.2.0 的"不新增 item kind"非目标，属有意识版本级决策）；
-- **relation proposal**：从 0.4.x 收回 0.4.0（与依赖/readiness 同类能力）；
-- **历史补全草案**：有界读取会话历史，产出带 source span + `inferred` 标记的候选，用户审阅；
+  只读围栏（解除 0.2.0 的"不新增 item kind"非目标，属有意识版本级决策）；v3 同时承载
+  增量水印、`inferred` 标记与 pending relation 形状；
+- **关系持续建设**（原 relation proposal 扩展，用户决策 2026-12-08）：既有 deliverable 的
+  pending relation proposal、草案期候选边（只来自校准层/模型提案/用户手工；**确定性抽取器
+  永不从正文猜测依赖**）、supersede 候选（条件项）、关系维护诊断与依赖图候选泳道联动；
+- **压缩增量草案（首要能力域，用户决策 2026-12-08）**：charter 非空后，每次压缩产生的新
+  摘要被**自动**增量采集（水印推进、抽取层零模型调用；跨语言会话按 `languageFollow`
+  默认触发有界后台翻译（可关）、校准 opt-in 沿用既有开关），候选
+  deposit 进 Review Center 独立分组（默认不勾选），用户审阅后经标准 Change Set 增补已有
+  契约（objective 走 proposal→redirect 语义）；**自动的只是采集与待审，永不自动生效、
+  永不自动 apply、pending 永不进 prompt**；总开关默认开、可关、披露；
+- **历史补全草案**（手动深扫，与增量草案互补）：有界读取会话历史，产出带 source span +
+  `inferred` 标记的候选，用户审阅；读路径前提（压缩后消息可读性、角色面）E0 探针先行；
   与 0.3.4 校准严格分离（校准只能基于 compaction summary）；
 - **可选 LLM assessor**：只读、输出 proposal/diagnostic、永不写入；条件立项、后置；
-- **A/B**：执行类指标（ready queue drain、evidence coverage、提前收工率、返工率），与 0.3.4
-  文本质量 A/B 严格分离；模型可见变更默认灰度/可关。
+- **A/B**：执行类指标（ready queue drain、evidence coverage、提前收工率、返工率、增量
+  管道质量、关系建设指标），与 0.3.4 文本质量 A/B 严格分离；模型可见变更默认灰度/可关。
 - 跨会话复用（模板导出/导入 + 来源绑定）明确推迟 0.4.x+，不是记忆存储。
-- **完整 0.4.0（用户决策 2026-11-24）**：E1–E4（readiness/停滞检测、执行记忆 schema v3、
-  relation proposal、历史补全）全部为发布门禁，不设 E1-only 拆版回退；任一阶段未达标即
-  推迟整个 0.4.0。E5（assessor）为条件立项，不属发布门禁。
-
-范围：Workspace、Review Center、Diagnostics & Maintenance 所有栏目统一迁移到同一设计系统与交互合同；
-设计 token 化、真实路由/滚动/焦点、Change Set v2 最小合同与完整 rail/sheet、Pane/store 拆分、DOM/浏览器
-可访问性与截图证据。纯客户端：不改 record schema、迁移、Host service、Remote/wire、prompt 投影、模型能力、
-DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/peer/`dshReleases` 精确声明与有界 0.2 线范围，论证见 [compatibility.zh.md](compatibility.zh.md)。
-
-权威与状态：设计与执行细节由 [charter-gui-v1.zh.md](charter-gui-v1.zh.md) 持有（`Active`）；W0–W6 源码与构建完成，机器门禁通过，
-人工验收与最终对照证据仍待完成。人工验收前置约束：开发分支 `feat/0.3.0-gui` 不推送、不合并 `main`、不 tag/release/publish，
-不得声称 `0.3.0` 可用或已发布。退出条件：GUI 方案 §8 证据与人工验收；W0–W6 完成后才进入发布流程。
+- **完整 0.4.0（用户决策 2026-11-24；2026-12-08 扩围）**：E1–E5（readiness/停滞检测、
+  执行记忆 schema v3、关系持续建设、压缩增量草案、历史补全）全部为发布门禁，不设任何
+  拆版回退；任一阶段未达标即推迟整个 0.4.0。E6（assessor）为条件立项，不属发布门禁。
 
 ## 14. 0.2.0 非目标
 
@@ -599,4 +613,4 @@ DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/pee
 | `0.3.3` | 结构化草案抽取：`charter/bootstrapDraft` additive Remote、objective `clientRef`、折叠/oversized/ref；自动 zh/en 语言归一（`languageFollow` 可关，失败回退源语言）（已发布） | record schema/domain、prompt 投影、模型工具面变更、破坏 legacy bootstrap/apply、无开关的无界模型调用 |
 | `0.3.5` | 草案 apply 合同与状态机修复：Host `items` 与 client 读端统一、校准/翻译串行、目标文本可编辑、apply 错误详情；2026-12-01 已发布 | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、"提升模型执行表现/完整性"宣称、未经审查/人工验收发布 |
 | `0.3.4` | 契约草案校准补丁线：`calibrateBootstrap`/`calibrationStatus` additive Remote、`applyBootstrap` additive 扩展、宿主自适应分批校准（每批 one-shot、受限并发、拆批重试、Host 跨批归并；opt-in + consentVersion + A/B 预注册）、`evidence.excerpt` provenance（零 record schema 变更）、保留 0.3.3 语言归一独立回退 | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、既有 bootstrap/apply 行为变化、"提升模型执行表现/完整性"宣称、未经人工验收发布 |
-| `0.4.0` | 完整契约功能升级：readiness/ready queue 与停滞检测（prompt 投影变更）、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence）、relation proposal、历史补全草案、条件式 assessor；执行类 A/B | 未经 E0 详细设计与评审直接实现、无迁移 fixture/downgrade 围栏的 schema v3、模型直接写契约、强制执行策略、未经 A/B 预注册默认开启模型可见变更、E1–E4 未全部达标即发布（完整 0.4.0，不设 E1-only 拆版）、未经人工验收发布 |
+| `0.4.0` | 完整契约功能升级：readiness/ready queue 与停滞检测（prompt 投影变更）、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence，含水印/`inferred`/pending relation 形状）、关系持续建设（pending relation、草案期候选边、维护诊断；确定性抽取禁止猜依赖）、压缩增量草案（自动采集 + Change Set 增补，永不自动生效）、历史补全草案（手动深扫）、条件式 assessor；执行类 A/B | 未经 E0 详细设计与评审直接实现、无迁移 fixture/downgrade 围栏的 schema v3、模型直接写契约、增量草案自动生效/自动 apply/pending 进 prompt、确定性抽取器猜测依赖关系、强制执行策略、未经 A/B 预注册默认开启模型可见变更、E1–E5 未全部达标即发布（完整 0.4.0，不设拆版）、未经人工验收发布 |
