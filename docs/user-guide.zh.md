@@ -120,6 +120,12 @@ npm run build
 
 **历史补全扫描**（Review Center 手动入口，`historyScan.enabled` 默认关）：有界深扫本会话消息与摘要，每次扫描都是手动动作并把有界摘录发送给你配置的模型。扫描要求先在 profile 级确认校准披露——未确认时会看到 `CALIBRATION_CONSENT_REQUIRED`。
 
+**执行事实（0.4.0）：** Workspace 的「执行事实」卡片创建 decision/environment 条目——记录已定的决策或值得随契约保留的环境事实（例如「我们选择了 PostgreSQL」「运行时是 Node 22」）。它们不参与依赖图，可在同一卡片内编辑或归档。
+
+**进度与依赖提案（0.4.0）：** 模型可以对既有交付物提案进度值与前置变更；两者都会以待审条目出现在 Review Center，由你接受或放弃。接受进度提案会更新交付物进度；接受依赖提案会原子地重新校验整张依赖图。
+
+**执行诊断（0.4.0）：** 「诊断」标签页展示就绪队列（也是书面收工标准背后的确定性收工清单）、停滞信号、带逾期标记的待审积压，以及超出 16 条 prompt 上限的决策数量。`readiness.enabled` 额外把就绪队列投影进模型可见 prompt（默认关闭；预注册 A/B 通过前保持关闭）。
+
 1. 打开任意已开始的会话，会话头部会依次出现「对话」「轨迹」「会话契约」。若没有「会话契约」，先确认 profile 的
    boot graph 包含 `dsh-charter/client.js`，并确认会话不是空白 Session（空白 Session 会隐藏 View 标签栏）。
    「会话契约」标签以稳定的高 order 注册一次，因此排在「对话」「轨迹」和常见插件标签之后。
@@ -263,6 +269,16 @@ Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交�
 | `languageFollowProvider` | 未设置 | 可选专用翻译 provider；需同时设置 model |
 | `languageFollowModel` | 未设置 | 可选专用翻译模型；两者都不设时使用当前会话模型 |
 | `calibration.enabled` | false | opt-in 草案校准；关闭时不发生校准模型调用 |
+| `deltaCollection.enabled` | true | 压缩增量草案自动采集（永不自动生效） |
+| `deltaCollection.maxCandidates` | 24 | 单次增量 deposit 候选上限 |
+| `deltaCollection.maxSummaryBytes` | 65536 | 单摘要抽取输入上限 |
+| `deltaCollection.backoffMs` | 60000 | deposit 失败后的退避基数 |
+| `deltaCollection.maxAttempts` | 3 | 增量采集降级前的连续失败次数 |
+| `readiness.enabled` | false | 将就绪队列投影进模型可见 prompt（A/B 通过前保持关闭） |
+| `stall.revisionThreshold` | 8 | 停滞信号触发的无进展 revision 阈值 |
+| `historyScan.enabled` | false | 手动历史补全扫描（opt-in；每次扫描一次模型调用） |
+| `historyScan.maxMessages` | 200 | 单次扫描的历史条目上限 |
+| `historyScan.maxTotalBytes` | 262144 | 单次扫描的来源字节上限 |
 | `calibration.consentVersion` | 0 | 已确认的披露版本；阅读 v2 校准披露后设为 `2` |
 | `calibration.provider` / `.model` | 未设置 | 可选专用校准路由；两者都不设时使用会话模型 |
 | `calibration.reasoningEffort` | 未设置 | 可选校准路由 reasoning effort |

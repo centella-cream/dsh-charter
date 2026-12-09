@@ -229,6 +229,49 @@ describe('0.4.0 compaction-delta collection (E4)', () => {
     expect(service.view(session).items.filter(item => item.review === 'pending')).toHaveLength(0)
   })
 
+  it('flags backlog overdue past the stall threshold via diagnostics (P2-1)', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-delta-overdue-'))
+    roots.push(root)
+    const ctx = await mount(root)
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('delta-overdue'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_170 },
+    })
+    await waitForReady(service, session)
+    const seeded = await service.edit({
+      sessionId: session.id,
+      mutationId: 'overdue-seed',
+      baseRevision: 0,
+      ops: [{ type: 'item.add', item: { clientRef: 'od-1', kind: 'deliverable', text: 'Review me', order: 0, progress: 'not-started' } }],
+    })
+    if (!seeded.ok) throw new Error('seed failed')
+    const seedItemId = seeded.ids['od-1']!
+    // A delta deposit creates a pending candidate at revision 2.
+    const append = session as unknown as { append(type: string, data: unknown): unknown }
+    append.append('compaction/summary', {
+      summary: [{ type: 'text', text: '## Primary Request\n- Finish the delta flow.\n## Critical Context\n- Must review the deposit flow\n' }],
+    })
+    expect((await service.collectDelta(session.id))).toMatchObject({ ok: true, deposited: 1 })
+    const diagnostics = service.executionDiagnosticsById(session.id)
+    expect(diagnostics).toMatchObject({ ok: true })
+    if (!diagnostics.ok) return
+    // Fresh candidate: counted, not overdue.
+    expect(diagnostics.stall.pendingBacklog.count).toBe(1)
+    expect(diagnostics.stall.pendingBacklog.overdue).toBe(false)
+    // Drive revisions past the default threshold (8) with neutral edits.
+    for (let index = 0; index < 10; index += 1) {
+      await service.edit({
+        sessionId: session.id,
+        mutationId: `overdue-r${index}`,
+        baseRevision: service.view(session).revision,
+        ops: [{ type: 'item.edit', itemId: seedItemId, order: index }],
+      })
+    }
+    const late = service.executionDiagnosticsById(session.id)
+    if (!late.ok) throw new Error('diagnostics unavailable')
+    expect(late.stall.pendingBacklog.overdue).toBe(true)
+  })
+
   it('stays off when the profile disables delta collection', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-delta-off-'))
     roots.push(root)

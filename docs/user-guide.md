@@ -141,6 +141,20 @@ The **History completion scan** section offers a bounded deep scan of this sessi
 configured model). Scanning requires the calibration disclosure acknowledgment at the profile level — you
 will see `CALIBRATION_CONSENT_REQUIRED` until it is acknowledged.
 
+**Execution facts (0.4.0):** the Workspace "Execution facts" card creates decision/environment items —
+facts already settled or worth keeping beside the charter (e.g. "We chose PostgreSQL", "Node 22 is the
+runtime"). They never join the dependency graph and can be edited inline or archived from the same card.
+
+**Progress and dependency proposals (0.4.0):** the agent can propose progress values for existing
+deliverables and prerequisite changes on them; both appear in the Review Center as pending entries that you
+accept or discard. Accepting a progress proposal updates the deliverable's progress; accepting a dependency
+proposal atomically revalidates the whole graph.
+
+**Execution diagnostics (0.4.0):** the Diagnostics tab shows the ready queue (also the completion checklist
+behind a written completion standard), stall signals, the pending-review backlog with an overdue flag, and
+the count of decisions beyond the 16-item prompt cap. `readiness.enabled` additionally projects the ready
+queue into the model-visible prompt (off by default; keep it off until the pre-registered A/B passes).
+
 1. Open a started Session. The header shows Chat, Trajectory, then Charter. If Charter is missing, confirm the
    profile boot graph contains `dsh-charter/client.js` and that the Session is not blank (a blank Session hides
    the View tab bar). The Charter tab is registered once at a stable high order, so it follows Chat, Trajectory, and
@@ -292,6 +306,16 @@ Defaults live in `cordis.patch.yml`. Override the same keys in the profile's `co
 | `languageFollowProvider` | unset | optional dedicated translation provider; requires `languageFollowModel` |
 | `languageFollowModel` | unset | optional dedicated translation model; omit both to use the current session model |
 | `calibration.enabled` | false | opt-in draft calibration; no calibration model call occurs unless enabled |
+| `deltaCollection.enabled` | true | automatic collection of compaction-delta drafts (never self-applying) |
+| `deltaCollection.maxCandidates` | 24 | candidate cap per delta deposit |
+| `deltaCollection.maxSummaryBytes` | 65536 | per-summary extraction input cap |
+| `deltaCollection.backoffMs` | 60000 | backoff base after a failed deposit |
+| `deltaCollection.maxAttempts` | 3 | consecutive failures before delta collection degrades |
+| `readiness.enabled` | false | project the ready queue into the model-visible prompt (keep off until the A/B passes) |
+| `stall.revisionThreshold` | 8 | revisions without execution progress before the stall signal fires |
+| `historyScan.enabled` | false | manual history-completion scan (opt-in; model call per scan) |
+| `historyScan.maxMessages` | 200 | scanned history entries per scan |
+| `historyScan.maxTotalBytes` | 262144 | scanned source bytes per scan |
 | `calibration.consentVersion` | 0 | accepted disclosure version; set to `2` after reading the v2 calibration disclosure |
 | `calibration.provider` / `.model` | unset | optional dedicated calibration route; omit both to use the session model |
 | `calibration.reasoningEffort` | unset | optional reasoning effort for the calibration route |
