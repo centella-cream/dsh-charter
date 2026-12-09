@@ -4,7 +4,7 @@
 > 2026-11-24，2026-12-08 修订（压缩增量草案升为首要能力域，relation 域扩展为关系持续建设，
 > 发布门禁 E1–E5）并经两轮评审收敛口径后定稿，见附录变更记录。
 > **详细设计：** [charter-execution-e0-v1.zh.md](charter-execution-e0-v1.zh.md)（实现随其落地，
-> 状态 `Implemented`）。E1–E5 的代码与测试已落地并通过源码门禁（typecheck / Vitest /
+> 状态 `Implemented —— 待发布验收`）。E1–E5 的代码与测试已落地并通过源码门禁（typecheck / Vitest /
 > `npm run check` 含 build 与 smoke）；**发布门禁未执行**——A/B 预注册执行、13+ 真实 Gateway
 > 矩阵、浏览器/AT 证据、README 截图、verification/CHANGELOG/SHA256SUMS 原子批次与人工验收
 > 全部未做，**不推送、不合并候选、不 tag/publish、不宣称 0.4.0 可用**。已知推迟项（0.4.x，
