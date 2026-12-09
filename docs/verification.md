@@ -20,8 +20,16 @@ Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH deve
 - Previous published release: `0.3.4` (SHA-256 `954efd67…`); earlier `0.3.3` (SHA-256 `707043d3…`), `0.3.2`.
 - Previous releases: `0.3.1`, `0.3.0`, `0.2.2`; published tags and bytes are immutable.
 - Current source line: **0.4.0 implementation branch** (unpublished; record schema **3**, delta/history/execution surfaces landed). The published release remains `0.3.5` (record schema 2).
-- Source gates on the current tree: `npm run check` (51 files / 622 tests), token coverage 41 static + 1 dynamic over 13 declared DSH versions, and `verify:ui-metrics --gate=final`.
+- Source gates on the current tree: `npm run check` (51 files / 623 tests), token coverage 41 static + 1 dynamic over 13 declared DSH versions, and `verify:ui-metrics --gate=final`.
 - Compatibility: thirteen declared DSH versions PASS on the 0.4.0 implementation branch (`compat-matrix --versions all` re-verified 2026-12-09 after the client-test gateway-mock fix; per-version typecheck/build/test in the local matrix); untracked `0.2.3-alpha.3` and `0.2.3-alpha.4` are explicitly unsupported due incompatible Cordis peer graphs; latest `latest`/`next` DSH is declared `0.2.2-rc.5`.
+- **0.4.0 implementation evidence (2026-12-09, current tree, unpublished):**
+  - `npm run check` PASS — 51 files / **622 tests** (typecheck + build + Vitest + client/remote smoke + token coverage).
+  - `compat-matrix --versions all` PASS — **13/13 declared DSH versions** (per-version typecheck/build/test; log: `.tmp/rel-evidence/compat-matrix-0.4.0-impl.log`). Fix note: the initial failure at `0.1.7-rc.2`/`0.2.0-rc.1` was a test-harness gap (`tests/client/execution-source.spec.ts` missing the gateway-client mock required on old DSH Node environments), not a product defect; fixed in the same round.
+  - `smoke:package` PASS — freshly packed artifact (174 files) installs in an empty consumer; exports/bundle valid.
+  - `recovery-smoke` PASS against the packed 0.4.0-implementation artifact (SHA-256 `ca4f4a3a2e8f…`): export/restore/two-restart/digest/healthy-refusal/fault checks.
+  - `verify:ui-metrics --gate=final` PASS.
+  - Untracked DSH `0.2.3-alpha.4` probe FAILS to install (Cordis peer `~4.2.0-alpha.3`) — recorded unsupported in [compatibility.md](design/compatibility.md).
+  - **Not yet executed (release gates):** A/B pre-registered run, real-Gateway/browser/AT evidence, README screenshots, human acceptance, candidate/promotion workflow, tag/publish.
 - Post-release fresh exact CLI install in an isolated `DSH_HOME` resolved `dsh-charter@0.3.2` from npm and
   loaded client `6ef68d25…`, matching the published artifact.
 - Published artifact: `dsh-charter-0.3.2.tgz` SHA-256
