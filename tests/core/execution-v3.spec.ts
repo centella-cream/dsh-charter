@@ -559,3 +559,106 @@ describe('facts evidence contract (E2, narrowed scope)', () => {
     expect(child.deltaWatermarkSeq).toBeUndefined()
   })
 })
+
+describe('facts validity lifecycle (E2)', () => {
+  it('supports attest then stale on a decision fact through ordinary edits', () => {
+    let record = seedRecord()
+    const add = normalizeEditRequest({
+      sessionId: 's',
+      mutationId: 'fact-stale-0',
+      baseRevision: record.current.revision,
+      ops: [{ type: 'item.add', item: { clientRef: 'dec-st', kind: 'decision', text: 'We chose staged rollout', order: 2 } }],
+    })
+    record = commitRecord({
+      record,
+      request: add,
+      requestDigest: requestDigestOf(add, record.identity, { kind: 'owner' }),
+      ids: { 'dec-st': 'item-dec-st' },
+      actor: { kind: 'owner' },
+      at: 2,
+      limits: LIMITS,
+    })
+    // A user can attest a fact like any other item…
+    const attest = normalizeEditRequest({
+      sessionId: 's',
+      mutationId: 'fact-stale-1',
+      baseRevision: record.current.revision,
+      ops: [{ type: 'item.attest', itemId: 'item-dec-st' }],
+    })
+    record = commitRecord({
+      record,
+      request: attest,
+      requestDigest: requestDigestOf(attest, record.identity, { kind: 'owner' }),
+      ids: {},
+      actor: { kind: 'owner' },
+      at: 3,
+      limits: LIMITS,
+    })
+    expect(record.current.items.find(item => item.id === 'item-dec-st')?.validity).toMatchObject({ state: 'attested' })
+    // …and editing the fact text invalidates the attestation (stale rule).
+    const edit = normalizeEditRequest({
+      sessionId: 's',
+      mutationId: 'fact-stale-2',
+      baseRevision: record.current.revision,
+      ops: [{ type: 'item.edit', itemId: 'item-dec-st', text: 'We chose staged rollout with canaries' }],
+    })
+    record = commitRecord({
+      record,
+      request: edit,
+      requestDigest: requestDigestOf(edit, record.identity, { kind: 'owner' }),
+      ids: {},
+      actor: { kind: 'owner' },
+      at: 4,
+      limits: LIMITS,
+    })
+    expect(record.current.items.find(item => item.id === 'item-dec-st')?.validity).toMatchObject({ state: 'stale' })
+    // Environment facts behave identically.
+    const addEnv = normalizeEditRequest({
+      sessionId: 's',
+      mutationId: 'fact-stale-3',
+      baseRevision: record.current.revision,
+      ops: [{ type: 'item.add', item: { clientRef: 'env-st', kind: 'environment', text: 'Node 22 is the runtime', order: 3 } }],
+    })
+    record = commitRecord({
+      record,
+      request: addEnv,
+      requestDigest: requestDigestOf(addEnv, record.identity, { kind: 'owner' }),
+      ids: { 'env-st': 'item-env-st' },
+      actor: { kind: 'owner' },
+      at: 5,
+      limits: LIMITS,
+    })
+    const attestEnv = normalizeEditRequest({
+      sessionId: 's',
+      mutationId: 'fact-stale-4',
+      baseRevision: record.current.revision,
+      ops: [{ type: 'item.attest', itemId: 'item-env-st' }],
+    })
+    record = commitRecord({
+      record,
+      request: attestEnv,
+      requestDigest: requestDigestOf(attestEnv, record.identity, { kind: 'owner' }),
+      ids: {},
+      actor: { kind: 'owner' },
+      at: 6,
+      limits: LIMITS,
+    })
+    const editEnv = normalizeEditRequest({
+      sessionId: 's',
+      mutationId: 'fact-stale-5',
+      baseRevision: record.current.revision,
+      ops: [{ type: 'item.edit', itemId: 'item-env-st', text: 'Node 24 is the runtime' }],
+    })
+    record = commitRecord({
+      record,
+      request: editEnv,
+      requestDigest: requestDigestOf(editEnv, record.identity, { kind: 'owner' }),
+      ids: {},
+      actor: { kind: 'owner' },
+      at: 7,
+      limits: LIMITS,
+    })
+    expect(record.current.items.find(item => item.id === 'item-env-st')?.validity).toMatchObject({ state: 'stale' })
+    expect(() => assertRecordConsistency(record, LIMITS)).not.toThrow()
+  })
+})

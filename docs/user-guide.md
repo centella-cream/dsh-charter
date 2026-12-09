@@ -144,6 +144,8 @@ will see `CALIBRATION_CONSENT_REQUIRED` until it is acknowledged.
 **Execution facts (0.4.0):** the Workspace "Execution facts" card creates decision/environment items —
 facts already settled or worth keeping beside the charter (e.g. "We chose PostgreSQL", "Node 22 is the
 runtime"). They never join the dependency graph and can be edited inline or archived from the same card.
+In 0.4.0 facts are written from your own knowledge and carry no source attachments; binding evidence spans
+to facts is planned for 0.4.x (the schema and storage contract already support it).
 
 **Progress and dependency proposals (0.4.0):** the agent can propose progress values for existing
 deliverables and prerequisite changes on them; both appear in the Review Center as pending entries that you
