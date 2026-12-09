@@ -93,8 +93,12 @@
 
 - 新 item kind：`decision`（已定决策 + 理由 + 时间/revision 锚点）与 `environment`
   （环境事实：版本、路径、账号约束等，绑定 evidence 与 validity/stale 规则）；
-- **evidence 绑定**扩展到全部新 kind（复用 v2 `charterEvidenceSchema`：source ref +
-  projectionVersion + digest + 有界 excerpt）；
+- **evidence 绑定**：v3 schema 对全部 kind 支持 evidence 字段（复用 v2
+  `charterEvidenceSchema`：source ref + projectionVersion + digest + 有界 excerpt），
+  应用/继承/fork/validity-stale 规则全部生效（存储与合同层已交付并测试）。**产品写入
+  路径移至 0.4.x**（2026-12-08 范围变更）：为 fact 候选携带 source span 需要扩展候选
+  生成合同（与冻结的校准解析器共享机制），与草案期候选边同批；0.4.0 的 facts 由用户
+  依自身知识创建（无来源 span 可绑定），schema 层保持 evidence 能力以待 0.4.x 写入路径。
 - **progress proposal**：模型可对既有 deliverable 提案 progress 变化（`charter_propose`
   扩展或新 op，E0 决策），落为 pending proposal，用户接受才写入；模型仍无直接写权限；
 - **record schema v3**：新增 kind/字段对 v2 strict parser 不可读 ⇒ 正式
@@ -364,10 +368,10 @@ fixture、执行类 A/B 预注册执行记录、增量草案隐私/预算/失败
 | --- | --- | --- |
 | E0 详细设计（先行） | schema v3 ADR（含水印/`inferred`/pending relation 形状）、prompt 投影规格、迁移/围栏 fixture 计划、Q1–Q15 决策、A/B 协议预注册、增量/历史补全管线组合图 | 设计评审通过；路线图/权威文档同步修订 |
 | E1 readiness + 停滞检测 v1 | 派生状态、ready queue、收工标准声明与清单诊断、停滞检测（record 内信号 + 待审积压 notice；metadata-only 回执不计入信号） | 派生规则表驱动测试；prompt 预算/确定性门禁；UI 落地 |
-| E2 执行记忆 schema v3 | schema v3（decision/environment、`inferred`、水印、pending relation 形状）、迁移/围栏、decision/environment CRUD 与 evidence 绑定、progress proposal | v2↔v3 round-trip 全矩阵；downgrade 围栏验证 |
+| E2 执行记忆 schema v3 | schema v3（decision/environment、`inferred`、水印、pending relation 形状）、迁移/围栏、decision/environment CRUD 与 evidence 合同（schema/存储层；产品写入路径移至 0.4.x）、progress proposal | v2↔v3 round-trip 全矩阵；downgrade 围栏验证 |
 | E3 relation proposal 与关系持续建设（工具面先行） | pending relation op、`charter_propose` 工具面扩展、生命周期级联清除（P1-6） | 依赖图/Change Set 既有全量测试零回归 + 新增矩阵；模型可见工具面变更过 §3 A/B 门禁（边失效提示/覆盖度信号移至 0.4.x，2026-12-08 范围变更） |
 | E4 压缩增量草案 | 水印与空批次回执、触发/单飞/退避、deposit 合同（一摘要一批 + attachment）、跨契约去重、Review Center 来源标记（compaction-summary provenance chip + 批次区；措辞 2026-12-08 定案：标签语义，非独立 section）、手动采集/降级 notice、开关/披露、增量校准复用与语言归一、`snapshotEvents` 探针结论落地（Q15） | 隐私/预算/失败矩阵门禁；水印幂等（重复触发零重复 deposit）；0.3.x 存量 charter 首采行为验收；同语言默认零模型调用验证 + 跨语言默认翻译受 `languageFollow` 开关与披露验证；**README/用户指南更新落地**（"历史草案仅在空契约出现"与"重新检查"入口语义改写、自动采集 + 跨语言翻译披露、`deltaCollection` 开关文档） |
-| E5 历史补全 | 读路径探针结论落地、有界扫描（含存量摘要回扫入口）、source span、`inferred` 候选流、重跑幂等合同、历史补全候选边 | 隐私/预算门禁；Q14 决策落实验收；扫描区审阅与待审来源标记验收；**README/用户指南的历史补全与存量回扫章节更新** |
+| E5 历史补全 | 读路径探针结论落地、有界扫描（含存量摘要回扫入口）、source span、`inferred` 候选流、重跑幂等合同 | 隐私/预算门禁；Q14 决策落实验收；扫描区审阅与待审来源标记验收；**README/用户指南的历史补全与存量回扫章节更新** |
 | E6（条件） | assessor 立项评估 | 仅当 §1.2 证明不足 |
 
 依赖关系：E4 依赖 E2（水印字段）与 E1（停滞检测共享待审积压信号）；E5 依赖 E2（`inferred`

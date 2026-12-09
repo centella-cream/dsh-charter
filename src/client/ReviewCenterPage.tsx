@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import type { CharterItem } from '../core/schemas.js'
 import type { PaneScope } from './pane-scope.js'
 import { ActionButton, ErrorDetails, StatusTag } from './pane-ui.js'
 import type { CharterHistoryCandidate } from '../host/types.js'
@@ -75,6 +76,11 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
   view,
   } = scope
   const [calibrationDisclosureOpen, setCalibrationDisclosureOpen] = useState(false)
+  const kindLabel = (kind: CharterItem['kind']): string =>
+    kind === 'invariant' ? t('invariants.kicker')
+      : kind === 'deliverable' ? t('deliverables.kicker')
+        : kind === 'decision' ? t('kinds.decision')
+          : t('kinds.environment')
   // 0.4.0 E2/E3/E5 local review surfaces (transient state; all mutations are
   // pending Change Set ops or explicit scan applies — never self-applying).
   const [progressRows, setProgressRows] = useState<ProgressProposal[]>([])
@@ -287,12 +293,15 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                 </div>
                 <ul className="charter-timeline">
                   {inactiveItems.slice(0, reviewLimit).map(item => (<li key={item.id} className="charter-timeline__row">
-                      <span className="charter-timeline__kind">{item.kind === 'invariant' ? t('invariants.kicker') : t('deliverables.kicker')}</span>
+                      <span className="charter-timeline__kind">{kindLabel(item.kind)}</span>
                       <span className="charter-timeline__text">{item.text}</span>
                       <span className="charter-timeline__state">
                         {item.review === 'rejected' ? t('review.rejected') : t(`review.lifecycle.${item.lifecycle}`)}
                       </span>
                       {(item.supersedes !== undefined || item.supersededBy !== undefined) && (<span className="charter-timeline__lineage">{t('review.lineage')}</span>)}
+                      {item.review === 'accepted' && item.lifecycle === 'archived' && (<ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'item.restore', itemId: item.id })}>
+                          {t('item.restore')}
+                        </ActionButton>)}
                     </li>))}
                 </ul>
               </section>)}
@@ -331,7 +340,7 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
             return (<li key={item.id} className="charter-proposal" data-proposal-id={item.id} tabIndex={-1}>
                         <p className="charter-proposal__text">{item.text}</p>
                         <span className="charter-proposal__meta">
-                          {item.kind === 'invariant' ? t('invariants.kicker') : t('deliverables.kicker')}
+                          {kindLabel(item.kind)}
                           {batch === undefined ? '' : ` · ${t(`review.source.${batch.sourceKind}` as never)}`}
                           {item.contentModified === true ? ` · ${t('review.contentModified')}` : ''}
                         </span>

@@ -21,7 +21,7 @@ Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH deve
 - Previous releases: `0.3.1`, `0.3.0`, `0.2.2`; published tags and bytes are immutable.
 - Current source line: **0.4.0 implementation branch** (unpublished; record schema **3**, delta/history/execution surfaces landed). The published release remains `0.3.5` (record schema 2).
 - Source gates on the current tree: `npm run check` (51 files / 622 tests), token coverage 41 static + 1 dynamic over 13 declared DSH versions, and `verify:ui-metrics --gate=final`.
-- Compatibility: thirteen declared DSH versions PASS (local matrix and protected candidate workflow); untracked `0.2.3-alpha.3` is explicitly unsupported due its incompatible Cordis peer graph; latest `latest`/`next` DSH is declared `0.2.2-rc.5`.
+- Compatibility: thirteen declared DSH versions PASS on the 0.4.0 implementation branch (`compat-matrix --versions all` re-verified 2026-12-09 after the client-test gateway-mock fix; per-version typecheck/build/test in the local matrix); untracked `0.2.3-alpha.3` and `0.2.3-alpha.4` are explicitly unsupported due incompatible Cordis peer graphs; latest `latest`/`next` DSH is declared `0.2.2-rc.5`.
 - Post-release fresh exact CLI install in an isolated `DSH_HOME` resolved `dsh-charter@0.3.2` from npm and
   loaded client `6ef68d25…`, matching the published artifact.
 - Published artifact: `dsh-charter-0.3.2.tgz` SHA-256

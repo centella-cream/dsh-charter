@@ -1,6 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import { CharterSessionSource } from '../../src/client/store.js'
+
+// The gateway client entry requires `window` on some DSH generations; these
+// tests only exercise the source wrapper envelopes, so a structural stub is
+// sufficient and portable across the compatibility matrix (mirrors
+// tests/client/store.spec.ts).
+vi.mock('@deepseek-ai/dsh-api-gateway/client', () => ({}))
 
 /** Minimal ClientContext stand-in: locale only; remote is injected directly. */
 function makeCtx(locale: string | undefined): never {

@@ -510,3 +510,52 @@ describe('progress proposal total cap (P1-4)', () => {
     })).toThrow(/exceeds 64 pending progress proposals/)
   })
 })
+
+describe('facts evidence contract (E2, narrowed scope)', () => {
+  it('preserves evidence on decision facts through apply and fork', () => {
+    let record = seedRecord()
+    const request = normalizeEditRequest({
+      sessionId: 's',
+      mutationId: 'fact-ev',
+      baseRevision: record.current.revision,
+      ops: [{ type: 'item.add', item: { clientRef: 'dec-ev', kind: 'decision', text: 'We chose the staged rollout', order: 2 } }],
+    })
+    record = commitRecord({
+      record,
+      request,
+      requestDigest: requestDigestOf(request, record.identity, { kind: 'owner' }),
+      ids: { 'dec-ev': 'item-dec-ev' },
+      actor: { kind: 'owner' },
+      at: 2,
+      limits: LIMITS,
+      hostAttachments: {
+        evidenceByClientRef: {
+          'dec-ev': [{
+            kind: 'compaction-summary',
+            sessionId: 's',
+            seq: 3,
+            projectionVersion: 1,
+            digest: 'sha256:' + 'a'.repeat(64),
+            excerpt: 'We chose the staged rollout (summary excerpt)',
+          }],
+        },
+      },
+    })
+    const fact = record.current.items.find(item => item.id === 'item-dec-ev')
+    expect(fact?.evidence).toHaveLength(1)
+    expect(fact?.evidence?.[0]).toMatchObject({ kind: 'compaction-summary', seq: 3 })
+    // Fork carries the fact and its evidence to the child.
+    const child = forkRecord({
+      parentSessionId: 's',
+      parent: record,
+      childIdentity: { createdAt: 3, parentSession: 's' },
+      ids: { 'item-inv-1': 'c-inv', 'item-del-1': 'c-del', 'item-dec-ev': 'c-dec' },
+      mutationId: 'fork-ev',
+      at: 4,
+      limits: LIMITS,
+    })
+    const childFact = child.current.items.find(item => item.id === 'c-dec')
+    expect(childFact?.evidence?.[0]).toMatchObject({ kind: 'compaction-summary', seq: 3 })
+    expect(child.deltaWatermarkSeq).toBeUndefined()
+  })
+})

@@ -36,6 +36,7 @@ This document answers three questions:
 | `0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.5-rc.3` | Not supported | contract differences too large; see section 4 |
 | `0.1.6-alpha.x` | Not supported | same generation as 0.1.5; not individually verified |
 | `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | Not supported | strict-peer install fails because these alpha lines require incompatible Cordis alpha graphs (0.2.3-alpha.3 requires `cordis ~4.2.0-alpha.2`); the supported line pins Cordis 4.1.0. No tests run. |
+- Untracked `0.2.3-alpha.4` (2026-12-09 probe): installation requires Cordis `~4.2.0-alpha.3` while dsh-charter pins Cordis 4.1.0 — **unsupported** until the upstream peer graph stabilizes.
 | `0.3.x` | Not declared | major upgrade requires re-verification |
 
 Upgrade-guide review for `0.2.2-rc.3`/`0.2.2-rc.4` → `0.2.2-rc.5`: the only documented changes are the
