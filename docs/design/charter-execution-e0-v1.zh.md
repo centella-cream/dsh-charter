@@ -127,7 +127,8 @@ Current user-authored session charter. …
   opt-in + consent、注入防御、严格 JSON）；输出候选带 `inferred: true`（message 来源）或
   纯 summary 来源（无 inferred）；每候选绑定 source span（seq/有界 excerpt）。
 - **apply**：标准 Change Set（`item.propose` + trusted-attachment evidence kind=message +
-  selection digest）或 summary evidence；Review Center 独立分组（"来自历史推断"），默认
+  selection digest）或 summary evidence；候选在扫描区（独立 section）审阅，应用后进入
+  待审列表（message 来源标记 + `inferred` 徽章），默认
   不勾选；重跑幂等：同 scanRunId join；scanRun 缓存 TTL 与校准同款。
 - **角色面边界**：user-only（Q14），UI 文案明示"当前读取用户消息与压缩摘要"。
 

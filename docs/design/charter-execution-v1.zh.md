@@ -145,7 +145,8 @@ deliverable、无环、canonical 顺序、接受时同一 Change Set 校验整�
 
 - **能力定义**：charter 非空后，会话每产生一份新的非空 compaction summary，插件**自动**
   对该摘要执行增量抽取，产出候选（objective/invariant/deliverable），以 pending proposal
-  形式 deposit 进 Review Center 独立分组（"来自压缩增量"）；用户审阅、可编辑、可增补依赖
+  形式 deposit 进 Review Center（候选带 compaction-summary 来源标记；措辞定案 2026-12-08：
+  标签语义，非独立 section）；用户审阅、可编辑、可增补依赖
   候选（§1.4(b)），接受后经标准 Change Set 写入已有契约。**自动的只是"采集与待审"，
   永不自动生效**：pending 不进 prompt（workspace-v2 §8.3）、模型无写权限、无自动 apply——
   全部红线不变。
@@ -211,7 +212,7 @@ deliverable、无环、canonical 顺序、接受时同一 Change Set 校验整�
     `src/core/commands.ts` `ApplyOpsInput.hostAttachments`，evidence
     kind=compaction-summary + summarySeq + digest + 有界 excerpt；通道与 0.3.4 相同，
     扩展到新 deposit 方法）；
-  - Review Center 独立分组，默认不勾选，`uncertain` 默认不勾选；单次 deposit 候选数/
+  - Review Center 待审列表（来源标记），默认不勾选，`uncertain` 默认不勾选；单次 deposit 候选数/
     字节上限进配置（默认值 E0 冻结；受 `maxPendingItems`/`maxProposalBatches` 既有上限
     约束，`src/core/limits.ts`）；
   - 接受 = 用户在审阅后提交的标准 Change Set（可编辑文本、可增删、可增补依赖候选），
@@ -242,7 +243,8 @@ deliverable、无环、canonical 顺序、接受时同一 Change Set 校验整�
 > 不得绕过空契约门禁复用 `applyBootstrap`）。
 
 - 有界读取当前会话历史，产出带 **source span（seq/角色/引用片段）+ `inferred` 标记**的
-  候选约束/交付物；候选进入 Review Center 独立分组（"来自历史推断"），默认不勾选；
+  候选约束/交付物；候选在扫描区（独立 section）内审阅，默认不勾选；应用后进入待审列表
+  （message 来源标记 + `inferred` 徽章）；
   接受后 provenance 记 `message` 来源 + `inferred` 标记（v3 schema 承载）。存量摘要回扫
   产出的候选 provenance 仍是 `compaction-summary`（不带 `inferred`）——两类候选在分组内
   可区分，扫描源在候选上可溯。
@@ -365,12 +367,12 @@ fixture、执行类 A/B 预注册执行记录、增量草案隐私/预算/失败
 | E2 执行记忆 schema v3 | schema v3（decision/environment、`inferred`、水印、pending relation 形状）、迁移/围栏、decision/environment CRUD 与 evidence 绑定、progress proposal | v2↔v3 round-trip 全矩阵；downgrade 围栏验证 |
 | E3 relation proposal 与关系持续建设（工具面先行） | pending relation op、`charter_propose` 工具面扩展、生命周期级联清除（P1-6） | 依赖图/Change Set 既有全量测试零回归 + 新增矩阵；模型可见工具面变更过 §3 A/B 门禁（边失效提示/覆盖度信号移至 0.4.x，2026-12-08 范围变更） |
 | E4 压缩增量草案 | 水印与空批次回执、触发/单飞/退避、deposit 合同（一摘要一批 + attachment）、跨契约去重、Review Center 来源标记（compaction-summary provenance chip + 批次区；措辞 2026-12-08 定案：标签语义，非独立 section）、手动采集/降级 notice、开关/披露、增量校准复用与语言归一、`snapshotEvents` 探针结论落地（Q15） | 隐私/预算/失败矩阵门禁；水印幂等（重复触发零重复 deposit）；0.3.x 存量 charter 首采行为验收；同语言默认零模型调用验证 + 跨语言默认翻译受 `languageFollow` 开关与披露验证；**README/用户指南更新落地**（"历史草案仅在空契约出现"与"重新检查"入口语义改写、自动采集 + 跨语言翻译披露、`deltaCollection` 开关文档） |
-| E5 历史补全 | 读路径探针结论落地、有界扫描（含存量摘要回扫入口）、source span、`inferred` 候选流、重跑幂等合同、历史补全候选边 | 隐私/预算门禁；Q14 决策落实验收；Review Center 独立分组验收；**README/用户指南的历史补全与存量回扫章节更新** |
+| E5 历史补全 | 读路径探针结论落地、有界扫描（含存量摘要回扫入口）、source span、`inferred` 候选流、重跑幂等合同、历史补全候选边 | 隐私/预算门禁；Q14 决策落实验收；扫描区审阅与待审来源标记验收；**README/用户指南的历史补全与存量回扫章节更新** |
 | E6（条件） | assessor 立项评估 | 仅当 §1.2 证明不足 |
 
 依赖关系：E4 依赖 E2（水印字段）与 E1（停滞检测共享待审积压信号）；E5 依赖 E2（`inferred`
-标记）；E3 可与 E1 并行先行（纯 op/工具面/诊断），**草案期候选边不进 E3**——随 E4（校准层
-扩展）与 E5（历史补全）的候选流落地。单分支或按阶段分分支由 E0 决定；每阶段独立验收、
+标记）；E3 可与 E1 并行先行（纯 op/工具面/诊断）。**草案期候选边已随 2026-12-08 范围变更
+整体移至 0.4.x**，不在 E4/E5 交付内。单分支或按阶段分分支由 E0 决定；每阶段独立验收、
 `npm run check` 全绿才推进。
 
 **完整 0.4.0（用户决策 2026-11-24；2026-12-08 扩围）：E1–E5 全部是 0.4.0 发布门禁，不设

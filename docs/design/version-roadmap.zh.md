@@ -526,7 +526,7 @@ DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/pee
 - **压缩增量草案（首要能力域，用户决策 2026-12-08）**：charter 非空后，每次压缩产生的新
   摘要被**自动**增量采集（水印推进、抽取层零模型调用；跨语言会话按 `languageFollow`
   默认触发有界后台翻译（可关）、校准 opt-in 沿用既有开关），候选
-  deposit 进 Review Center 独立分组（默认不勾选），用户审阅后经标准 Change Set 增补已有
+  deposit 进 Review Center（候选带来源标记，默认不勾选），用户审阅后经标准 Change Set 增补已有
   契约（objective 走 proposal→redirect 语义）；**自动的只是采集与待审，永不自动生效、
   永不自动 apply、pending 永不进 prompt**；总开关默认开、可关、披露；
 - **历史补全草案**（手动深扫，与增量草案互补）：有界读取会话历史，产出带 source span +
