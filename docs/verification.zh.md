@@ -17,10 +17,15 @@ tarball 和抓取内容位于 `.tmp/`，不进入发布包。
 - 发布证据：tag `v0.3.5` 指向 checksum commit `1046e49`；candidate run `46689042788`；Promotion run `46692366346`。
 - 上一已发布版本：`0.3.4`（SHA-256 `954efd67…`）；更早 `0.3.3`（SHA-256 `707043d3…`）、`0.3.2`。
 - 更早发布：`0.3.1`、`0.3.0`、`0.2.2`；已发布 tag 与字节不可变。
-- 当前源码线：`0.3.5`；修复草案 apply/状态/目标编辑，record schema 仍为 2，standing prompt/工具面未变。
-- 当前源码门禁：`npm run check`（46 文件 / 576 测试）、token 覆盖 41 static + 1 dynamic、
-  13 个声明 DSH 版本，以及 `verify:ui-metrics --gate=final`。
-- 兼容矩阵：13 个声明 DSH 版本 PASS（本地矩阵与受保护 candidate workflow）；未声明 `0.2.3-alpha.3` 因不兼容的 Cordis peer 图明确不支持；`latest`/`next` 为已声明 `0.2.2-rc.5`。
+- 上一已发布版本：`0.3.5`（修复草案 apply/状态/目标编辑，record schema 2；该发布时门禁为 46 文件 / 576 测试）。
+- **当前源码线：0.4.0 实现分支（未发布；record schema 3，delta/history/execution 面已落地）。已发布版本仍为 `0.3.5`（record schema 2）。**
+- 当前源码门禁（2026-12-09）：`npm run check` PASS——51 个文件 / **624 个测试**（typecheck + build + Vitest + client/remote smoke + token 覆盖 41 static + 1 dynamic），以及 `verify:ui-metrics --gate=final`。
+- **0.4.0 实现分支证据（2026-12-09，当前树，未发布）：**
+  - `compat-matrix --versions all` PASS——**13/13 个声明 DSH 版本**（逐版本 typecheck/build/test；修复说明：`0.1.7-rc.2`/`0.2.0-rc.1` 的初始失败是测试 harness 缺少 gateway-client mock，非产品缺陷；日志 `.tmp/rel-evidence/compat-matrix-0.4.0-impl.log`）。
+  - `smoke:package` PASS——新打包产物（174 个文件）在空消费者中安装，导出/bundle 有效。
+  - `recovery-smoke` PASS——对最终实现树打包产物执行 export/restore/two-restart/digest/健康拒绝/故障检查；产物摘要记录于仓库根 `SHA256SUMS`（不进包，避免自引用）。
+  - 未跟踪 DSH `0.2.3-alpha.3` 与 `0.2.3-alpha.4` 探针安装失败（不兼容的 Cordis peer 图）——已记录为不支持；`latest`/`next` 为已声明 `0.2.2-rc.5`。
+  - **尚未执行（发布门禁）**：A/B 预注册执行、真实 Gateway/浏览器/AT 证据、README 截图、人工验收、candidate/promotion 流程、tag/publish。
 - 发布后在隔离 `DSH_HOME` 做 exact CLI 安装，npm 解析到 `dsh-charter@0.3.2`，client `6ef68d25…` 与已发布
   artifact 一致。
 - 已发布 artifact：`dsh-charter-0.3.2.tgz` SHA-256
