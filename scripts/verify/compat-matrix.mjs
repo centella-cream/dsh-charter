@@ -56,8 +56,8 @@ for (const version of DECLARED) {
     throw new Error(`engines.dsh ${engineRange} does not admit declared version ${version}`)
   }
 }
-if (semver.satisfies('0.3.0-rc.1', engineRange, { includePrerelease: true })) {
-  throw new Error('engines.dsh must not admit 0.3 prereleases')
+if (!semver.satisfies('0.3.0-rc.1', engineRange, { includePrerelease: true })) {
+  throw new Error('engines.dsh must admit the verified 0.3.0-rc.1 release')
 }
 const SENTINELS = {
   minimum: DECLARED[0],
@@ -144,7 +144,29 @@ async function prepareProject(version, workRoot, allowNewRelease) {
     '@deepseek-ai/dsh-tools': version,
     '@deepseek-ai/dsh-typert-protocol': version,
   }
-  const tools = {
+  const newStore = version.localeCompare('0.3.0-rc.1', undefined, { numeric: true }) >= 0
+  if (newStore) {
+    Object.assign(dshPackages, {
+      '@deepseek-ai/dsh-session-store': version,
+      '@deepseek-ai/dsh-session-data': version,
+      '@deepseek-ai/dsh-session-persistence-jsonl': version,
+      '@deepseek-ai/dsh-tool-registry-native': version,
+      '@deepseek-ai/dsh-agent-loop-testkit': version,
+    })
+  }
+  const tools = newStore ? {
+    '@types/node': '24.10.0',
+    '@types/react': '19.3.0',
+    '@types/react-dom': '19.3.0',
+    '@types/react-test-renderer': '19.3.0',
+    '@tsdown/css': '0.22.2',
+    react: '19.3.1',
+    'react-dom': '19.3.1',
+    'react-test-renderer': '19.3.1',
+    tsdown: '0.22.2',
+    typescript: '5.9.3',
+    vitest: '4.1.12',
+  } : {
     '@types/node': '22.20.5',
     '@types/react': '18.3.31',
     '@types/react-dom': '18.3.7',

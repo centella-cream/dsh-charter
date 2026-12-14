@@ -4,6 +4,29 @@
 
 记录 `dsh-charter` 的重要变更。DSH 插件 ABI 仍在演进，项目保持 pre-1.0 版本线。
 
+## 0.4.0 — 2026-12-14（发布候选）
+
+- 增加 readiness/ready queue 投影与停滞诊断，包括待审积压 overdue 与未投影决策计数。
+- 增加执行记忆：decision/environment facts 的编辑/归档/恢复、progress proposal，以及 record schema v3
+  与 v2→v3 惰性迁移、downgrade fence。
+- 增加关系持续建设：pending prerequisite proposal、Review Center resolve 与生命周期级联。
+- 增加压缩增量草案：摘要水印、手动/自动采集、校准候选、语言跟随、来源附着、重试/降级与 Review Center
+  provenance。
+- 增加手动历史补全扫描：有界来源、`inferred` 候选、选择/apply 与 provenance。
+- 收窄 0.4.0 范围：草案期候选边、关系维护诊断、E1 信号④、facts evidence 产品写入路径移至 0.4.x。
+- 支持 DSH `0.3.0-rc.1`：React 19 客户端类型、测试 harness 的 0.3 session-store/session-data 拆分、native
+tool-registry 测试与 DSH 0.3 slot 包入口；十四个声明 DSH 版本全部通过矩阵。
+- 修复压缩增量审阅：delta status 增加摘要/可采集标记，手动“立即采集”只在实际可 deposit 时出现，并显示采集失败；
+  增量 pending 提案不再把正在审阅的历史草案标 stale，只有已接受的 standing 契约变化才会使其失效，并自动 rebase 到新 revision。
+- 修复 Review Center 死按钮：非空契约不再显示历史草案“重新检查”；执行诊断暴露历史扫描的启用/模型状态，
+  扫描按钮在不可用时禁用并显示原因；扫描区移到 Review Center 末尾并改用标准卡片样式。
+- 0.4.0 历史补全扫描默认开启。它仍是显式手动动作，扫描区展示披露；独立的校准 consent 不再阻塞扫描。
+- 扫描候选改为紧凑两列布局：左侧复选框与“纳入”，右侧候选文本与来源/推断信息，不再把复选框拉伸后堆在文本上方。
+- 成功的历史扫描结果与勾选状态保存在按 Session 的草稿中，切出会话再返回不再丢失扫描草稿。扫描按钮移到卡片标题栏；
+  模型返回的聚合候选会按句子/分号/列表边界拆成原子条目再进入审阅。
+- 扫描候选的整个勾选单元格改为 label，并给 checkbox 固定 16px 命中区；悬停/点击可见复选框与点击“纳入”一样能选中。
+- 应用历史扫描候选后，把本次扫描覆盖的压缩摘要标记为 delta 已覆盖，避免手动应用后又立刻自动弹出一批压缩摘要提案。
+
 ## 0.3.5 — 2026-12-01（已发布）
 
 - 修复结构化草案 apply：Host 发布 `items`，客户端改为读取同一字段，不再读取不存在的 `draftItems`，编辑后的候选保留 `d-*` ref。

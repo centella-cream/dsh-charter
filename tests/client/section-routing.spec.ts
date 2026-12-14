@@ -48,6 +48,7 @@ describe('page reading order (W5 page split)', () => {
     expect(PAGE_ORDER.review.itemProposals).toBeLessThan(PAGE_ORDER.review.messageProposal)
     expect(PAGE_ORDER.review.messageProposal).toBeLessThan(PAGE_ORDER.review.objectiveHistory)
     expect(PAGE_ORDER.review.objectiveHistory).toBeLessThan(PAGE_ORDER.review.inactive)
+    expect(PAGE_ORDER.review.inactive).toBeLessThan(PAGE_ORDER.review.historyScan)
     expect(PAGE_ORDER.diagnostics.contextPreview).toBeLessThan(0)
   })
 

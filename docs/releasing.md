@@ -4,14 +4,15 @@ English | [中文](releasing.zh.md)
 
 > **Status:** Active — current operating record.
 > **Version scope:** current development line.
-> **Baseline:** 2026-12-01
+> **Baseline:** 2026-12-14
 
 This is the current release checklist. It replaces the older per-rc staging notes. Published tags, GitHub
 Releases, and npm versions are immutable: never move a tag, delete a published release, or rebuild bytes after
 tagging.
 
-## Current state (2026-12-01)
+## Current state (2026-12-14)
 
+- **Release candidate:** `0.4.0` — full contract-capability upgrade; locally accepted, moving through the protected candidate/promotion workflow.
 - **Released:** `0.3.5` — draft apply contract/state/target-edit fixes; published 2026-12-01 via protected Release candidate run `46689042788` and Promotion run `46692366346`. Exact tarball SHA-256 `b13f7c68…` (root `SHA256SUMS`); tag `v0.3.5` targets `1046e49`; npm `latest`/`next` and GitHub Release `v0.3.5` are public.
 - **Previous release:** `0.3.4` — opt-in draft calibration; published 2026-11-25 (SHA-256 `954efd67…`).
 - **Earlier release:** `0.3.3` — structured draft extraction + non-blocking zh/en language following; published 2026-11-24.

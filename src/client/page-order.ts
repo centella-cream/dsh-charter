@@ -19,7 +19,7 @@ export const PAGE_ORDER = {
     bootstrap: 50,
     progressProposals: 55,
     relationProposals: 56,
-    historyScan: 57,
+    historyScan: 80,
     objectiveHistory: 60,
     inactive: 70,
   },

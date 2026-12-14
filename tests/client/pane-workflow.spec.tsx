@@ -385,6 +385,64 @@ describe('0.2 workspace and dependency plan', () => {
     expect(textOf(tree.root)).toContain('Archived')
   })
 
+  it('keeps history-scan candidates when the view unmounts and returns', () => {
+    const item = {
+      id: 'deliverable-scan', clientRef: 'deliverable-scan', kind: 'deliverable',
+      text: 'Ship it', order: 0, review: 'accepted', lifecycle: 'current',
+      verification: { state: 'unchecked' }, progress: 'in-progress', origin: 'user', createdRevision: 0,
+    } as unknown as CharterItem
+    const src = source(view({ items: [item] }))
+    const draft = new CharterDraft(sessionId, () => src)
+    draft.bindLifecycle(lifecycle)
+    draft.setHistoryScanDraft({
+      scanRunId: 'hs-pane',
+      candidates: [{
+        ref: 'c1', kind: 'invariant', text: 'Retain the scan candidate', inferred: false, uncertain: false,
+        source: { kind: 'message', seq: 3, excerpt: 'Retain the scan candidate' },
+      }],
+      coverage: { scannedMessages: 1, scannedSummaries: 0, truncated: false, deduped: 0 },
+      selected: ['c1'],
+      expiresAt: Date.now() + 60_000,
+    })
+    const first = mount(src, draft)
+    act(() => first.root.findAll(node => node.type === 'button' && textOf(node).includes('nav.review'))[0]!.props.onClick())
+    expect(textOf(first.root)).toContain('Retain the scan candidate')
+    act(() => first.unmount())
+    trees.splice(trees.indexOf(first), 1)
+    const second = mount(src, draft)
+    act(() => second.root.findAll(node => node.type === 'button' && textOf(node).includes('nav.review'))[0]!.props.onClick())
+    expect(textOf(second.root)).toContain('Retain the scan candidate')
+    expect(textOf(second.root)).toContain('history.apply')
+  })
+
+  it('does not offer a history recheck for a non-empty Charter and disables a disabled scan', async () => {
+    const item = {
+      id: 'deliverable-review', clientRef: 'deliverable-review', kind: 'deliverable',
+      text: 'Ship it', order: 0, review: 'accepted', lifecycle: 'current',
+      verification: { state: 'unchecked' }, progress: 'in-progress', origin: 'user', createdRevision: 0,
+    } as unknown as CharterItem
+    const src = source(view({ items: [item] })) as CharterSessionSource & {
+      executionDiagnostics: () => Promise<unknown>
+    }
+    src.executionDiagnostics = async () => ({
+      ok: true,
+      stall: { revision: 1, lastProgressRevision: 0, signals: [], pendingBacklog: { count: 0, oldestCreatedRevision: null, overdue: false } },
+      readyQueueIds: [],
+      unprojectedDecisions: 0,
+      readinessEnabled: false,
+      historyScan: { enabled: false, modelAvailable: false },
+    })
+    const draft = new CharterDraft(sessionId, () => src)
+    draft.bindLifecycle(lifecycle)
+    const tree = mount(src, draft)
+    act(() => tree.root.findAll(node => node.type === 'button' && textOf(node).includes('nav.review'))[0]!.props.onClick())
+    await act(async () => { await Promise.resolve() })
+    expect(textOf(tree.root)).not.toContain('bootstrap.checkAgain')
+    const scan = tree.root.findAll(node => node.type === 'button' && textOf(node) === 'history.scan')[0]
+    expect(scan?.props.disabled).toBe(true)
+    expect(textOf(tree.root)).toContain('history.disabledHint')
+  })
+
   it('shows proposal batch provenance in Review Center', () => {
     const pending = {
       id: 'item-p', kind: 'invariant', text: 'Pending', review: 'pending', lifecycle: 'current',

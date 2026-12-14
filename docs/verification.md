@@ -3,32 +3,32 @@
 English | [中文](verification.zh.md)
 
 > **Status:** Active — current operating record.
-> **Version scope:** published `0.3.5` (2026-12-01); previous published `0.3.4` (2026-11-25), `0.3.3` (2026-11-24), `0.3.2`.
-> **Baseline:** 2026-12-01
+> **Version scope:** published `0.3.5` (2026-12-01); current development line `0.4.0` (2026-12-13); previous published `0.3.4` (2026-11-25), `0.3.3` (2026-11-24), `0.3.2`.
+> **Baseline:** 2026-12-13
 
-Verification date: 2026-12-01. Latest published release: `0.3.5`; previous published release: `0.3.4` (previous `0.3.3`, `0.3.2`). This is the current evidence record; historical per-commit narratives live in Git
+Verification date: 2026-12-13. Latest published release: `0.3.5`; previous published release: `0.3.4` (previous `0.3.3`, `0.3.2`). This is the current evidence record; historical per-commit narratives live in Git
 history and the Changelog. Temporary directories, profiles, tarballs, and fetched HTML live under `.tmp/` and are
 excluded from the published package.
 
 - **Released:** `0.3.5` on 2026-12-01; npm `latest`/`next` and GitHub Release `v0.3.5`; tag `v0.3.5` targets `1046e49`; exact tarball SHA-256 `b13f7c68176da311fbab68f566025e9e91087643acfe3302e03271f65141fc9e` (8,250,650 B); Release candidate run `46689042788`; Promotion run `46692366346`; source/release commits `ad7df31` / `1046e49`. Previous release: `0.3.4` on 2026-11-25 (SHA-256 `954efd67…`).
 Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH development baseline:
-`0.2.2-rc.5` (the current npm `latest`/`next`).
+`0.3.0-rc.1` (npm `next` and the running Desktop; npm `latest` remains `0.2.2-rc.5`; Node 24.22.3+/React 19 for the DSH 0.3 client runtime; source gates run on Node 22.23.1 and the 0.3 matrix harness).
 
-## 1. Current status (2026-12-01)
+## 1. Current status (2026-12-13)
 
 - Latest published release: `0.3.5` (npm `latest`/`next`, GitHub Release `v0.3.5`; exact SHA-256 `b13f7c68…`).
 - Previous published release: `0.3.4` (SHA-256 `954efd67…`); earlier `0.3.3` (SHA-256 `707043d3…`), `0.3.2`.
 - Previous releases: `0.3.1`, `0.3.0`, `0.2.2`; published tags and bytes are immutable.
 - Current source line: **0.4.0 implementation branch** (unpublished; record schema **3**, delta/history/execution surfaces landed). The published release remains `0.3.5` (record schema 2).
-- Source gates on the current tree: `npm run check` (51 files / 624 tests), token coverage 41 static + 1 dynamic over 13 declared DSH versions, and `verify:ui-metrics --gate=final`.
-- Compatibility: thirteen declared DSH versions PASS on the 0.4.0 implementation branch (`compat-matrix --versions all` re-verified 2026-12-09 after the client-test gateway-mock fix; per-version typecheck/build/test in the local matrix); untracked `0.2.3-alpha.3` and `0.2.3-alpha.4` are explicitly unsupported due incompatible Cordis peer graphs; latest `latest`/`next` DSH is declared `0.2.2-rc.5`.
-- **0.4.0 implementation evidence (2026-12-09, current tree, unpublished):**
-  - `npm run check` PASS — 51 files / **624 tests** (typecheck + build + Vitest + client/remote smoke + token coverage).
-  - `compat-matrix --versions all` PASS — **13/13 declared DSH versions** (per-version typecheck/build/test; log: `.tmp/rel-evidence/compat-matrix-0.4.0-impl.log`). Fix note: the initial failure at `0.1.7-rc.2`/`0.2.0-rc.1` was a test-harness gap (`tests/client/execution-source.spec.ts` missing the gateway-client mock required on old DSH Node environments), not a product defect; fixed in the same round.
+- Source gates on the current tree: `npm run check` (52 files / 633 tests), token coverage 41 static + 1 dynamic over 14 declared DSH versions, and `verify:ui-metrics --gate=final`.
+- Compatibility: fourteen declared DSH versions PASS on the 0.4.0 implementation branch (`compat-matrix --versions all` re-verified 2026-12-14 incl. `0.3.0-rc.1`; per-version typecheck/build/test in the local matrix); untracked `0.2.3-alpha.3`, `0.2.3-alpha.4` and `0.3.0-alpha.1` are explicitly unsupported due incompatible Cordis peer graphs; npm `next` and the running Desktop are `0.3.0-rc.1`; npm `latest` remains `0.2.2-rc.5` (DSH 0.3 Node 24.22.3/React 19).
+- **0.4.0 implementation evidence (2026-12-13, current tree, unpublished):**
+  - `npm run check` PASS — 52 files / **633 tests** (typecheck + build + Vitest + client/remote smoke + token coverage).
+  - `compat-matrix --versions all` PASS — **14/14 declared DSH versions** including `0.3.0-rc.1` (per-version typecheck/build/test; log: `.tmp/rel-evidence/compat-matrix-0.4.0-dsh03.log`). The 0.3 run uses React 19, the session-store/session-data split, and the native tool registry test harness; the old 0.2 line remains green.
   - `smoke:package` PASS — freshly packed artifact (174 files) installs in an empty consumer; exports/bundle valid.
   - `recovery-smoke` PASS against a pack of the final implementation tree: export/restore/two-restart/digest/healthy-refusal/fault checks. The digest of the implementation artifact actually tested is recorded in the root `SHA256SUMS-0.4.0-implementation` (kept outside the package to avoid a self-referencing digest); it covers this tree as committed, and the candidate digest is reproduced by the release freeze workflow.
   - `verify:ui-metrics --gate=final` PASS.
-  - Untracked DSH `0.2.3-alpha.4` probe FAILS to install (Cordis peer `~4.2.0-alpha.3`) — recorded unsupported in [compatibility.md](design/compatibility.md).
+  - Untracked DSH `0.2.3-alpha.4` and `0.3.0-alpha.1` probes FAIL to install on their Cordis alpha peer generation — recorded unsupported in [compatibility.md](design/compatibility.md).
   - **Not yet executed (release gates):** A/B pre-registered run, real-Gateway/browser/AT evidence, README screenshots, human acceptance, candidate/promotion workflow, tag/publish.
 - Post-release fresh exact CLI install in an isolated `DSH_HOME` resolved `dsh-charter@0.3.2` from npm and
   loaded client `6ef68d25…`, matching the published artifact.

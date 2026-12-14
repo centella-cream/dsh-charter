@@ -87,12 +87,25 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
   const [progressError, setProgressError] = useState<string | undefined>(undefined)
   const [scanBusy, setScanBusy] = useState(false)
   const [scanError, setScanError] = useState<string | undefined>(undefined)
-  const [scanCandidates, setScanCandidates] = useState<readonly CharterHistoryCandidate[]>([])
-  const [scanSelected, setScanSelected] = useState<ReadonlySet<string>>(new Set())
-  const [scanRunId, setScanRunId] = useState<string | undefined>(undefined)
-  const [scanCoverage, setScanCoverage] = useState<string | undefined>(undefined)
-  const [deltaState, setDeltaState] = useState<{ degraded?: string; behind: boolean } | undefined>(undefined)
+  const initialScan = useState(() => draft.getHistoryScanDraft())[0]
+  const coverageText = (coverage: {
+    readonly scannedMessages: number
+    readonly scannedSummaries: number
+    readonly truncated: boolean
+    readonly deduped: number
+  }): string => t('history.scanCoverage', {
+    messages: String(coverage.scannedMessages),
+    summaries: String(coverage.scannedSummaries),
+    deduped: String(coverage.deduped),
+  }) + (coverage.truncated ? ` · ${t('history.scanTruncated')}` : '')
+  const [scanCandidates, setScanCandidates] = useState<readonly CharterHistoryCandidate[]>(initialScan?.candidates ?? [])
+  const [scanSelected, setScanSelected] = useState<ReadonlySet<string>>(new Set(initialScan?.selected ?? []))
+  const [scanRunId, setScanRunId] = useState<string | undefined>(initialScan?.scanRunId)
+  const [scanCoverage, setScanCoverage] = useState<string | undefined>(initialScan === undefined ? undefined : coverageText(initialScan.coverage))
+  const [deltaState, setDeltaState] = useState<{ degraded?: string; behind: boolean; hasSummary: boolean; collectable: boolean } | undefined>(undefined)
   const [deltaBusy, setDeltaBusy] = useState(false)
+  const [deltaProblem, setDeltaProblem] = useState<string | undefined>(undefined)
+  const [scanCapability, setScanCapability] = useState<{ enabled: boolean; modelAvailable: boolean } | undefined>(undefined)
 
   useEffect(() => {
     let disposed = false
@@ -101,7 +114,9 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
         if (disposed || result === undefined || result.ok === false) return
         setDeltaState({
           ...(result.delta.degraded === undefined ? {} : { degraded: result.delta.degraded }),
-          behind: result.delta.latestSummarySeq >= result.delta.watermarkSeq,
+          behind: result.delta.hasSummary && result.delta.latestSummarySeq >= result.delta.watermarkSeq,
+          hasSummary: result.delta.hasSummary,
+          collectable: result.delta.collectable,
         })
       }).catch(() => undefined)
     }
@@ -113,22 +128,60 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
     }
   }, [source])
 
+  useEffect(() => {
+    let disposed = false
+    source.executionDiagnostics?.().then(result => {
+      if (disposed || result === undefined || result.ok === false) return
+      setScanCapability(result.historyScan)
+    }).catch(() => undefined)
+    return () => { disposed = true }
+  }, [source])
+
+  const scanReason = scanCapability === undefined
+    ? undefined
+    : !scanCapability.enabled
+      ? t('history.disabledHint')
+      : !scanCapability.modelAvailable ? t('history.modelHint') : undefined
+
+  const emptyCharter = view.objective === null && view.items.length === 0
+  const bootstrapVisible = emptyCharter
+    || bootstrap !== null
+    || bootstrapPhase === 'checking'
+    || bootstrapPhase === 'draft'
+    || bootstrapSaving
+    || bootstrapReplay
+
   const collectNow = (retry: boolean): void => {
     setDeltaBusy(true)
+    setDeltaProblem(undefined)
     const invoke = retry === true && source.retryCollectDelta !== undefined
       ? source.retryCollectDelta
       : source.collectDelta
-    invoke?.().then(() => {
+    if (invoke === undefined) {
       setDeltaBusy(false)
-      source.deltaStatus?.().then(result => {
-        if (result !== undefined && result.ok) {
+      setDeltaProblem(t('delta.failed'))
+      return
+    }
+    void invoke().then(result => {
+      setDeltaBusy(false)
+      if (result === undefined) {
+        setDeltaProblem(t('delta.failed'))
+        return
+      }
+      source.deltaStatus?.().then(status => {
+        if (status !== undefined && status.ok) {
           setDeltaState({
-            ...(result.delta.degraded === undefined ? {} : { degraded: result.delta.degraded }),
-            behind: result.delta.latestSummarySeq >= result.delta.watermarkSeq,
+            ...(status.delta.degraded === undefined ? {} : { degraded: status.delta.degraded }),
+            behind: status.delta.hasSummary && status.delta.latestSummarySeq >= status.delta.watermarkSeq,
+            hasSummary: status.delta.hasSummary,
+            collectable: status.delta.collectable,
           })
         }
       }).catch(() => undefined)
-    }).catch(() => setDeltaBusy(false))
+    }).catch(() => {
+      setDeltaBusy(false)
+      setDeltaProblem(t('delta.failed'))
+    })
   }
 
   const loadProgressProposals = (): void => {
@@ -143,6 +196,7 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.revision])
   const runHistoryScan = (): void => {
+    if (scanReason !== undefined) return
     setScanBusy(true)
     setScanError(undefined)
     source.scanHistory?.().then(result => {
@@ -152,17 +206,25 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
         return
       }
       if (result.ok === false) {
+        if (result.code === 'HISTORY_SCAN_DISABLED') {
+          setScanCapability({ enabled: false, modelAvailable: false })
+        } else if (result.code === 'HISTORY_SCAN_UNAVAILABLE') {
+          setScanCapability({ enabled: true, modelAvailable: false })
+        }
         setScanError(result.code)
         return
       }
       setScanCandidates(result.candidates)
       setScanRunId(result.scanRunId)
       setScanSelected(new Set())
-      setScanCoverage(t('history.scanCoverage', {
-        messages: String(result.coverage.scannedMessages),
-        summaries: String(result.coverage.scannedSummaries),
-        deduped: String(result.coverage.deduped),
-      }) + (result.coverage.truncated ? ` · ${t('history.scanTruncated')}` : ''))
+      setScanCoverage(coverageText(result.coverage))
+      draft.setHistoryScanDraft({
+        scanRunId: result.scanRunId,
+        candidates: result.candidates,
+        coverage: result.coverage,
+        selected: [],
+        expiresAt: result.expiresAt,
+      })
     }).catch(() => {
       setScanBusy(false)
       setScanError('unavailable')
@@ -179,6 +241,9 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
       }
       setScanCandidates([])
       setScanRunId(undefined)
+      setScanSelected(new Set())
+      setScanCoverage(undefined)
+      draft.setHistoryScanDraft(undefined)
       loadProgressProposals()
     }).catch(() => {
       setScanBusy(false)
@@ -394,11 +459,13 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                 </ul>
               </section>)}
 
-    {area === 'review' && (deltaState !== undefined && (deltaState.behind || deltaState.degraded !== undefined)) && (<div className="charter-notice charter-notice--warning" role="status" style={{ order: PAGE_ORDER.review.progressProposals }}>
+    {area === 'review' && (deltaState !== undefined && (deltaState.degraded !== undefined || (deltaState.behind && deltaState.collectable) || deltaProblem !== undefined)) && (<div className="charter-notice charter-notice--warning" role="status" style={{ order: PAGE_ORDER.review.progressProposals }}>
           <span>
-            {deltaState.degraded !== undefined
-              ? t('delta.degraded', { reason: deltaState.degraded })
-              : t('delta.behind')}
+            {deltaProblem !== undefined
+              ? deltaProblem
+              : deltaState?.degraded !== undefined
+                ? t('delta.degraded', { reason: deltaState.degraded })
+                : t('delta.behind')}
           </span>
           <ActionButton variant="outline" disabled={deltaBusy || saving || unknownBlocked} busy={deltaBusy} onClick={() => collectNow(deltaState?.degraded !== undefined)}>
             {t('delta.collectNow')}
@@ -470,54 +537,57 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
     {area === 'review' && (<section className="charter-card charter-section" aria-labelledby="charter-historyscan-title" style={{ order: PAGE_ORDER.review.historyScan }}>
                 <div className="charter-cardhead">
                   <div className="charter-cardtitle">
-                    <span className="charter-kicker">{t('history.kicker')}</span>
                     <h3 id="charter-historyscan-title">{t('history.title')}</h3>
+                  </div>
+                  <div className="charter-cardtools charter-historyscan__tools">
+                    <span className="charter-tag charter-tag--quiet">{t('history.optional')}</span>
+                    <ActionButton variant="outline" disabled={scanBusy || saving || unknownBlocked || scanReason !== undefined} busy={scanBusy} onClick={runHistoryScan}>
+                      {scanBusy ? t('history.scanning') : t('history.scan')}
+                    </ActionButton>
+                    {scanCandidates.length > 0 && (
+                      <ActionButton variant="primary" disabled={scanBusy || saving || unknownBlocked || scanSelected.size === 0} onClick={applySelectedScanCandidates}>
+                        {t('history.apply', { count: scanSelected.size })}
+                      </ActionButton>
+                    )}
                   </div>
                 </div>
                 <p className="charter-copy">{t('history.body')}</p>
-                {scanError === 'HISTORY_SCAN_DISABLED' && (<div className="charter-notice" role="status">
-                    <span>{t('history.disabledHint')}</span>
-                  </div>)}
-                {scanError !== undefined && scanError !== 'HISTORY_SCAN_DISABLED' && (<div className="charter-notice charter-notice--warning" role="alert">
+                {scanReason !== undefined && (<div className="charter-notice" role="status"><span>{scanReason}</span></div>)}
+                {scanError !== undefined && scanError !== 'HISTORY_SCAN_DISABLED' && scanReason === undefined && (<div className="charter-notice charter-notice--warning" role="alert">
                     <span>{t('history.scanFailed', { code: scanError })}</span>
-                    <ActionButton variant="outline" onClick={runHistoryScan}>{t('button.retry')}</ActionButton>
                   </div>)}
                 {scanCoverage !== undefined && (<span className="charter-hint" role="status">{scanCoverage}</span>)}
                 {scanCandidates.length > 0 && (<ul className="charter-proposal-list">
                     {scanCandidates.map(candidate => {
               const checkboxId = `historyscan-${candidate.ref}`
-              return (<li key={candidate.ref} className="charter-proposal">
-                          <input id={checkboxId} type="checkbox" checked={scanSelected.has(candidate.ref)} onChange={event => {
+              return (<li key={candidate.ref} className="charter-proposal charter-proposal--history">
+                          <label className="charter-proposal__check" htmlFor={checkboxId}>
+                            <input id={checkboxId} type="checkbox" checked={scanSelected.has(candidate.ref)} onChange={event => {
                     setScanSelected(previous => {
                         const next = new Set(previous);
                         if (event.target.checked)
                             next.add(candidate.ref);
                         else
                             next.delete(candidate.ref);
+                        const saved = draft.getHistoryScanDraft();
+                        if (saved !== undefined) draft.setHistoryScanDraft({ ...saved, selected: [...next] });
                         return next;
                     });
                 }}/>
-                          <label className="charter-bootstrap__checklabel" htmlFor={checkboxId}>{t('history.candidate')}</label>
-                          <p className="charter-proposal__text">{candidate.text}</p>
-                          <span className="charter-proposal__meta">
-                            {candidate.kind === 'invariant' ? t('invariants.kicker') : t('deliverables.kicker')}
-                            {` · ${candidate.source.kind === 'message' ? t('history.fromMessage', { seq: String(candidate.source.seq) }) : t('history.fromSummary', { seq: String(candidate.source.seq) })}`}
-                            {candidate.inferred ? ` · ${t('history.inferred')}` : ''}
-                            {candidate.uncertain ? ` · ${t('history.uncertain')}` : ''}
-                          </span>
+                            <span>{t('history.candidate')}</span>
+                          </label>
+                          <div className="charter-proposal__body">
+                            <p className="charter-proposal__text">{candidate.text}</p>
+                            <span className="charter-proposal__meta">
+                              {candidate.kind === 'invariant' ? t('invariants.kicker') : t('deliverables.kicker')}
+                              {` · ${candidate.source.kind === 'message' ? t('history.fromMessage', { seq: String(candidate.source.seq) }) : t('history.fromSummary', { seq: String(candidate.source.seq) })}`}
+                              {candidate.inferred ? ` · ${t('history.inferred')}` : ''}
+                              {candidate.uncertain ? ` · ${t('history.uncertain')}` : ''}
+                            </span>
+                          </div>
                         </li>)
             })}
                   </ul>)}
-                <div className="charter-proposal__actions">
-                  <ActionButton variant="outline" disabled={scanBusy || saving || unknownBlocked} busy={scanBusy} onClick={runHistoryScan}>
-                    {scanBusy ? t('history.scanning') : t('history.scan')}
-                  </ActionButton>
-                  {scanCandidates.length > 0 && (
-                    <ActionButton variant="primary" disabled={scanBusy || saving || unknownBlocked || scanSelected.size === 0} onClick={applySelectedScanCandidates}>
-                      {t('history.apply', { count: scanSelected.size })}
-                    </ActionButton>
-                  )}
-                </div>
               </section>)}
 
     {area === 'review' && (view.proposalBatches?.length ?? 0) > 0 && (<section className="charter-card charter-section" aria-labelledby="charter-batches-title" style={{ order: PAGE_ORDER.review.batches }}>
@@ -543,7 +613,7 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                 </ol>
               </section>)}
 
-    {area === 'review' && (<>
+    {area === 'review' && bootstrapVisible && (<>
                 {bootstrapPhase === 'checking' && (<div className="charter-notice">
                     <span role="status">{t('bootstrap.loading')}</span>
                   </div>)}

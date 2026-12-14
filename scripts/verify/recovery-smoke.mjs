@@ -32,7 +32,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Context, Service } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
+import { createLiveSession, MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
@@ -131,6 +133,7 @@ async function mountReal(root, config = {}) {
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(Storage)
   await ctx.plugin(StorageJson, { root: join(root, 'storage') })
   await ctx.plugin(StorageDomain, { backend: 'json' })
@@ -168,6 +171,7 @@ async function mount(state, config = {}) {
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(SessionStore)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(ScriptedStorageDomain, state)
@@ -215,7 +219,7 @@ const realRoot = join(work, 'real-storage')
 mkdirSync(realRoot, { recursive: true })
 const first = await mountReal(realRoot)
 let firstService = first.charter
-const session = first.sessions.create(sessionId, identity())
+const session = await createLiveSession(first, { id: sessionId, ...identity() })
 announce(first, session, 'startup')
 await waitFor(firstService, session, () => firstService.view(session).status === 'ready', 'startup')
 check(firstService.view(session).revision === 0, 'packed startup creates a revision-0 record')
@@ -294,7 +298,7 @@ await first.fiber.dispose()
 if (existsSync(recordPath)) rmSync(recordPath, { force: true })
 const second = await mountReal(realRoot)
 const secondService = second.charter
-const resumed = second.sessions.create(sessionId, identity())
+const resumed = await createLiveSession(second, { id: sessionId, ...identity() })
 announce(second, resumed, 'resume')
 await waitFor(secondService, resumed, () => secondService.view(resumed).recordState?.kind === 'absent-unconfirmed', 'absent')
 check(secondService.view(resumed).status === 'unavailable'
@@ -329,7 +333,7 @@ check(replay.ok === true && replay.replayed === true, 'repeated restore replays 
 await second.fiber.dispose()
 const restartOne = await mountReal(realRoot)
 const restartOneService = restartOne.charter
-const firstResume = restartOne.sessions.create(sessionId, identity())
+const firstResume = await createLiveSession(restartOne, { id: sessionId, ...identity() })
 announce(restartOne, firstResume, 'resume')
 await waitFor(restartOneService, firstResume, () => restartOneService.view(firstResume).status === 'ready', 'restart-1')
 const recordAfterFirstRestart = JSON.stringify(readCharterRecord(realRoot, session.id))
@@ -338,7 +342,7 @@ const toolAfterFirstRestart = JSON.stringify(restartOneService.readForModel(firs
 await restartOne.fiber.dispose()
 const restartTwo = await mountReal(realRoot)
 const restartTwoService = restartTwo.charter
-const secondResume = restartTwo.sessions.create(sessionId, identity())
+const secondResume = await createLiveSession(restartTwo, { id: sessionId, ...identity() })
 announce(restartTwo, secondResume, 'resume')
 await waitFor(restartTwoService, secondResume, () => restartTwoService.view(secondResume).status === 'ready', 'restart-2')
 check(JSON.stringify(readCharterRecord(realRoot, session.id)) === recordAfterFirstRestart
@@ -363,7 +367,7 @@ const putReject = faultState()
 putReject.puts.push('reject')
 const faultCtx = await mount(putReject)
 const faultService = faultCtx.charter
-const faultSession = faultCtx.sessions.create(SessionId('fault-startup'), identity())
+const faultSession = await createLiveSession(faultCtx, { id: SessionId('fault-startup'), ...identity() })
 announce(faultCtx, faultSession, 'startup')
 await waitFor(faultService, faultSession, () => faultService.view(faultSession).recordState?.kind === 'write-uncertain', 'put-reject')
 check(faultService.view(faultSession).status === 'unavailable' && putReject.medium.size === 0,
@@ -375,14 +379,14 @@ const commitReject = faultState()
 commitReject.puts.push('commit-then-reject')
 const commitCtx = await mount(commitReject)
 const commitService = commitCtx.charter
-const commitSession = commitCtx.sessions.create(SessionId('fault-commit'), identity())
+const commitSession = await createLiveSession(commitCtx, { id: SessionId('fault-commit'), ...identity() })
 announce(commitCtx, commitSession, 'startup')
 await waitFor(commitService, commitSession, () => commitService.view(commitSession).recordState?.kind === 'write-uncertain', 'commit-then-reject')
 check(commitReject.medium.size === 1, 'commit-then-reject models a rename that landed before fsync failed')
 await commitCtx.fiber.dispose()
 const commitRestart = await mount(commitReject)
 const commitRestartService = commitRestart.charter
-const commitResume = commitRestart.sessions.create(SessionId('fault-commit'), identity())
+const commitResume = await createLiveSession(commitRestart, { id: SessionId('fault-commit'), ...identity() })
 announce(commitRestart, commitResume, 'resume')
 await waitFor(commitRestartService, commitResume, () => commitRestartService.view(commitResume).status === 'ready', 'commit-restart')
 check(commitRestartService.view(commitResume).recordState?.kind === 'healthy',
@@ -393,7 +397,7 @@ const openReject = faultState()
 openReject.open = 'reject'
 const openCtx = await mount(openReject)
 const openService = openCtx.charter
-const openSession = openCtx.sessions.create(SessionId('fault-open'), identity())
+const openSession = await createLiveSession(openCtx, { id: SessionId('fault-open'), ...identity() })
 announce(openCtx, openSession, 'startup')
 await new Promise(resolvePromise => setTimeout(resolvePromise, 20))
 check(openService.view(openSession).status === 'unavailable' && openReject.medium.size === 0,

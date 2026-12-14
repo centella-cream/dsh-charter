@@ -111,6 +111,27 @@ describe('bootstrap apply namespaces', () => {
 })
 
 describe('per-Session draft ownership', () => {
+  it('retains a history-scan draft across source invalidation and keeps the draft alive', () => {
+    const draft = new CharterDraft(sessionId, () => undefined)
+    draft.bindLifecycle(JSON.stringify({ createdAt: 1_700_000_000_000, cwd: '/work' }))
+    draft.setHistoryScanDraft({
+      scanRunId: 'hs-test',
+      candidates: [{
+        ref: 'c1', kind: 'invariant', text: 'Retain me', inferred: false, uncertain: false,
+        source: { kind: 'message', seq: 1, excerpt: 'Retain me' },
+      }],
+      coverage: { scannedMessages: 1, scannedSummaries: 0, truncated: false, deduped: 0 },
+      selected: ['c1'],
+      expiresAt: Date.now() + 60_000,
+    })
+    expect(draft.isEmpty).toBe(false)
+    draft.invalidateSource()
+    expect(draft.getHistoryScanDraft()).toMatchObject({ scanRunId: 'hs-test', selected: ['c1'] })
+    draft.setHistoryScanDraft(undefined)
+    expect(draft.isEmpty).toBe(true)
+  })
+
+
   it('keeps staged work when the view binding unmounts and remounts', () => {
     const draft = new CharterDraft(sessionId, () => undefined)
     draft.stage(view(2), {
@@ -1499,6 +1520,38 @@ describe('per-Session draft ownership', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     const item = committedInvariant({ id: 'external', text: 'External commit', order: 1 })
     draft.markBootstrapStale(view(0, { items: [item] }))
+    expect(draft.getSnapshot()).toMatchObject({
+      bootstrapPhase: 'failed',
+      bootstrap: null,
+      bootstrapProblem: { kind: 'stale' },
+    })
+  })
+
+  it('keeps a reviewed history draft across pending-only delta revisions and rebases it', async () => {
+    const fake = source({
+      edit: async () => ({ ok: false, code: 'UNAVAILABLE', message: 'unused' }),
+      bootstrap: async () => ({
+        available: true,
+        proposal: {
+          objective: 'Draft objective',
+          invariants: ['Keep it'],
+          deliverables: [],
+          source: { summarySeq: 1, at: 1 },
+        },
+      }),
+    })
+    const draft = new CharterDraft(sessionId, () => fake)
+    draft.bindLifecycle('life-pending-rebase')
+    draft.ensureBootstrap(view(0), true)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(draft.getSnapshot().bootstrapPhase).toBe('draft')
+    const pending = committedInvariant({ id: 'pending-delta', text: 'Collected delta', order: 1, review: 'pending' })
+    draft.syncView(view(1, { items: [pending] }), true)
+    expect(draft.getSnapshot()).toMatchObject({ bootstrapPhase: 'draft', bootstrapBaseRevision: 1 })
+    draft.syncView(view(2, { items: [pending] }), true)
+    expect(draft.getSnapshot()).toMatchObject({ bootstrapPhase: 'draft', bootstrapBaseRevision: 2 })
+    const accepted = committedInvariant({ id: 'accepted-external', text: 'External commit', order: 2 })
+    draft.syncView(view(3, { items: [pending, accepted] }), true)
     expect(draft.getSnapshot()).toMatchObject({
       bootstrapPhase: 'failed',
       bootstrap: null,

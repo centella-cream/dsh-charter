@@ -2,9 +2,9 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
-[![DSH](https://img.shields.io/badge/DSH-13%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
+[![DSH](https://img.shields.io/badge/DSH-14%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.3.5 published](https://img.shields.io/badge/status-0.3.5%20published-brightgreen)](#状态)
+[![Status: 0.4.0 release candidate](https://img.shields.io/badge/status-0.4.0%20release%20candidate-yellow)](#状态)
 
 [English](README.md) | 中文
 
@@ -12,19 +12,20 @@
 
 `dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的会话契约插件。目标、硬约束、交付物、证据和依赖关系在上下文压缩后仍然保留，并且始终可查看、可编辑。
 
-![会话契约 Pane](docs/assets/charter-pane-0.3.5.zh.png)
+![会话契约 Pane（0.3.5 基线）](docs/assets/charter-pane-0.3.5.zh.png)
 
-![依赖关系图](docs/assets/charter-graph-0.3.5.zh.png)
+![依赖关系图（0.3.5 基线）](docs/assets/charter-graph-0.3.5.zh.png)
 
-Pane 把工作区、审阅中心和诊断放在同一文档列中。0.3.5 截图只裁剪右侧 Pane、跟随系统浅色主题、显示 `v0.3.5` 版本芯片，并使用与 README 语言一致的合成演示数据；中文图使用三条中文交付物。演示数据还包含两条合成待审提案，不是用户契约。
+Pane 把工作区、审阅中心和诊断放在同一文档列中。当前图片仍是 0.3.5 基线截图；0.4.0 的新分区、压缩增量草案与历史补全扫描尚未刷新 README 截图。发布负责人已在人工验收中接受该限制，后续补图不改变已发布字节。
 
 ## 状态
 
-- **当前已发布：**`0.3.5` — 草案 apply 合同、校准状态与目标文本编辑修复；2026-12-01 发布。
+- **当前发布候选：**`0.4.0` — 完整契约功能升级：执行契约、执行记忆、关系持续建设、压缩增量草案与历史补全扫描；已通过本地验收，正在走受保护的发布流程。
+- **最近发布：**`0.3.5` — 2026-12-01 发布；npm `latest`/`next` 与 GitHub Release `v0.3.5` 仍指向该版本，直到 0.4.0 promotion 完成。
 - **2026-12-01 已发布：**npm `latest`/`next` 与 GitHub Release `v0.3.5`；精确 tarball digest 记录在根 `SHA256SUMS`。候选通过源码门禁、13 版本兼容矩阵、受保护的 candidate/promotion 门禁，以及本地 Web/Desktop 人工验收。
 - **上一版本：**`0.3.4` — opt-in、consent 门禁的草案校准：语义聚合、可读改写、原文/校准稿审阅、`c-*` apply provenance、真实模型校准状态与诊断。**2026-11-25 已发布**（SHA-256 `954efd67…`）。
 - **更早版本：**`0.3.3` — 结构化草案抽取与自动语言跟随；`0.3.2`、`0.3.1`、`0.3.0` 是更早基线。
-- **主要 DSH 基线：**`0.2.2-rc.5`；十三个声明版本通过源码矩阵验证。
+- **主要 DSH 基线：**`0.3.0-rc.1`；十四个声明版本通过源码矩阵验证。0.4.0 支持 DSH 0.3 / React 19 / Node 24。
 - `0.3.5` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
 
 ## 核心能力
@@ -34,32 +35,32 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。0.3.5 截图
 - **结构化草案审阅。** 压缩摘要变成只读候选：句边界切分、oversized/truncated 标记、重复折叠、稳定 `d-*` ref 和只读 Apply。
 - **可选智能校准。** opt-in、consent 门禁的 Host 模型调用可聚合/改写候选（`c-*`），显示 uncertain/merged/split、原文 excerpt 和“用原文”。默认关闭。
 - **语言跟随。** 先显示源语言草案，需要时后台分批翻译；可配置专用翻译模型。
+- **执行契约与执行记忆（0.4.0）。** ready/waiting/blocked 投影、停滞诊断、decision/environment facts、progress proposal 与 record schema v3 迁移。
+- **压缩增量草案与历史补全（0.4.0）。** 新压缩摘要自动采集为待审候选；历史补全扫描默认开启，候选带来源/推断标记，永不自动生效。
 - **依赖图。** 本地 ego-scoped 图和语义列表共享同一 Change Set；图是增强视图，不是第二权威。
 - **按设计有界。** 上下文/条目/记录/操作预算可见；溢出变成 pending proposal 或显式拒绝，从不静默截断。
 
 ## 安装
 
-最新已发布版本是 `0.3.5`：
+当前发布候选是 `0.4.0`；在 promotion 完成前，最新已发布版本仍是 `0.3.5`：
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.3.5
-# 离线/精确 artifact：
-npm pack dsh-charter@0.3.5
-dsh plugin --profile web add ./dsh-charter-0.3.5.tgz
+# npm promotion 前：使用精确候选 artifact
+dsh plugin --profile web add ./dsh-charter-0.4.0.tgz
+# promotion 完成后：
+dsh plugin --profile web add dsh-charter@0.4.0
 ```
-
-`0.3.5` 是当前已发布版本。
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。
 
 ### 更新与回滚
 
-使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（当前已发布为 `0.3.5`，上一个为 `0.3.4`）；`0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` 写入的 record 无需迁移仍可读取。
+使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（0.4.0 promotion 前为 `0.3.5`，更早为 `0.3.4`）；`0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` 写入的 record 无需迁移仍可读取。
 
 ### 要求
 
-- DSH 版本见[兼容矩阵](docs/design/compatibility.zh.md)；主基线 `0.2.2-rc.5`。
-- Node.js `^22.19.0 || >=24.0.0`。
+- DSH 版本见[兼容矩阵](docs/design/compatibility.zh.md)；主基线 `0.3.0-rc.1`。
+- Node.js `^22.19.0 || ^24.22.3 || >=26.13.1`。
 - Web 或 Desktop profile；`0.2.1+` 才具备 per-Peer Remote authorization。
 
 ## 快速开始
@@ -124,11 +125,11 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
 | `0.1.7-rc.2` | 支持（最低版本） |
 | `0.2.0-rc.1` / `0.2.0-rc.2` | 支持 |
 | `0.2.1-rc.1` … `0.2.1-rc.5` | 支持 |
-| `0.2.2-rc.1` … `0.2.2-rc.5` | 支持（主基线：`0.2.2-rc.5`） |
-| `0.2.3-alpha.x` | 不支持 |
-| `0.3.x` | 验证前不声明 |
+| `0.2.2-rc.1` … `0.2.2-rc.5` | 支持 |
+| `0.3.0-rc.1` | 支持（主基线） |
+| `0.3.0-alpha.1` | 不支持 |
 
-`engines.dsh` 限定 0.2 线；精确 `dshReleases`/peer 列表是矩阵验证支持集。详见[兼容性](docs/design/compatibility.zh.md)。
+精确 `dshReleases`/peer 列表是矩阵验证支持集；DSH 0.3 要求客户端 React 19 与 Node 24.22.3+。详见[兼容性](docs/design/compatibility.zh.md)。
 
 ## 安全与隐私
 

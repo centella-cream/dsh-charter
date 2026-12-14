@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { CharterSection } from './draft-store.js'
 import { CHARTER_LOCALE_NS } from './locales.js'
@@ -14,7 +14,7 @@ export interface SectionNavProps {
 }
 
 /** Underline tabs for the three real Pane routes. */
-export function SectionNav({ t, area, totalPending, onNavigate }: SectionNavProps): JSX.Element {
+export function SectionNav({ t, area, totalPending, onNavigate }: SectionNavProps): ReactNode {
   const items = [
     { id: 'workspace' as const, target: 'overview' as const, label: t('nav.workspace'), help: t('nav.workspaceHelp') },
     { id: 'review' as const, target: 'history' as const, label: t('nav.review'), help: t('nav.reviewHelp'), badge: totalPending },

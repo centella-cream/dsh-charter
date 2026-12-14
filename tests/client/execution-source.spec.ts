@@ -20,6 +20,10 @@ function makeRemote(probes: {
     | { readonly ok: true; readonly value: { readonly deposited: number; readonly deduped: number; readonly throughSeq: number; readonly revision: number } }
     | { readonly ok: false; readonly error: unknown }
   >
+  deltaStatus?: (request: { readonly sessionId: string }) => Promise<
+    | { readonly ok: true; readonly value: { readonly latestSummarySeq: number; readonly watermarkSeq: number; readonly pending: boolean; readonly hasSummary: boolean; readonly collectable: boolean } }
+    | { readonly ok: false; readonly error: unknown }
+  >
   progressProposals?: (request: { readonly sessionId: string }) => Promise<
     | { readonly ok: true; readonly value: { readonly proposals: readonly { id: string }[] } }
     | { readonly ok: false; readonly error: unknown }
@@ -41,6 +45,19 @@ describe('0.4.0 client source wrappers', () => {
     })
     const source = makeSource('zh', remote)
     await expect(source.progressProposals()).resolves.toHaveLength(2)
+  })
+
+  it('unwraps the delta status and its collectability flags', async () => {
+    const remote = makeRemote({
+      deltaStatus: async () => ({
+        ok: true,
+        value: { latestSummarySeq: 3, watermarkSeq: 2, pending: false, hasSummary: true, collectable: true },
+      }),
+    })
+    const source = makeSource('zh', remote)
+    await expect(source.deltaStatus()).resolves.toMatchObject({
+      latestSummarySeq: 3, hasSummary: true, collectable: true,
+    })
   })
 
   it('passes the locale-derived target language to manual delta collection', async () => {

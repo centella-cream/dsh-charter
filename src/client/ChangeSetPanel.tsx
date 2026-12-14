@@ -1,4 +1,5 @@
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ReactNode } from 'react'
 import type { CharterOp } from '../core/schemas.js'
 import {
   groupChangeSetOps,
@@ -45,7 +46,7 @@ export function ChangeSetPanel({
   canUnstage,
   hint,
   onUnstage,
-}: ChangeSetPanelProps): JSX.Element {
+}: ChangeSetPanelProps): ReactNode {
   return (
     <div className="charter-changeset">
       <div className="charter-cardhead">

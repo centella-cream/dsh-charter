@@ -682,6 +682,10 @@ export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok'
     readyQueueIds: z.array(z.string()),
     unprojectedDecisions: z.number().int().nonnegative(),
     readinessEnabled: z.boolean(),
+    historyScan: z.object({
+      enabled: z.boolean(),
+      modelAvailable: z.boolean(),
+    }).strict(),
   }).strict(),
   z.object({
     ok: z.literal(false),
@@ -697,6 +701,8 @@ export const charterDeltaStatusResultSchema = z.discriminatedUnion('ok', [
       latestSummarySeq: z.number().int().nonnegative(),
       watermarkSeq: z.number().int().nonnegative(),
       pending: z.boolean(),
+      hasSummary: z.boolean(),
+      collectable: z.boolean(),
       degraded: z.string().optional(),
     }).strict(),
   }).strict(),

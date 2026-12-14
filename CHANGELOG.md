@@ -5,6 +5,40 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
+## 0.4.0 — 2026-12-14 (release candidate)
+
+- Add readiness/ready-queue projection and stall diagnostics, including pending-backlog overdue and
+  unprojected-decision counts.
+- Add execution memory: decision/environment facts with edit/archive/restore, progress proposals, and record
+  schema v3 with v2→v3 lazy migration and a downgrade fence.
+- Add relation upkeep: pending prerequisite proposals, Review Center resolve, and lifecycle cascades.
+- Add compaction-delta drafts with summary watermarks, manual/automatic collection, calibrated candidates,
+  language following, source attachments, retry/degraded handling, and Review Center provenance.
+- Add manual history-completion scans with bounded sources, `inferred` candidates, selection/apply, and
+  provenance.
+- Narrow 0.4.0 scope: draft-time candidate edges, relation-maintenance diagnostics, E1 signal ④, and the facts
+  evidence product-write path are deferred to 0.4.x.
+- Support DSH `0.3.0-rc.1`: React 19 client types, the 0.3 session-store/session-data split in the test harness,
+  native tool-registry tests, and the DSH 0.3 slot package entries; all fourteen declared DSH versions pass the matrix.
+- Fix compaction-delta review: expose summary/collectability in delta status so the manual Collect button only appears
+  when a summary can actually be deposited, and report collection failures. Pending delta proposals no longer mark a
+  reviewed history draft stale; only an accepted standing-contract change does, with the draft rebased to the new
+  revision.
+- Fix Review Center dead actions: hide the history recheck controls for a non-empty Charter, expose history-scan
+  enabled/model availability through execution diagnostics so the scan button is disabled with a reason
+  instead of failing repeatedly, and move the scan section to the end of the Review Center with standard card styling.
+- Enable the 0.4.0 history-completion scan by default. It remains a manual, explicitly triggered action with the
+  disclosure shown in the scan section; the separate calibration consent gate no longer blocks it.
+- Render scan candidates as compact two-column rows: checkbox and Include label on the left, candidate text and
+  provenance on the right, instead of stacking a stretched checkbox above the text.
+- Keep a successful history-scan result and its selection in the per-Session draft, so switching away from the
+  Conversation view and back no longer discards the scan draft. Scan actions now sit in the card header, and
+  aggregated model candidates are split on sentence/semicolon/list boundaries into atomic review rows.
+- Make the whole history-scan check cell a label with an explicit 16px checkbox hit area, so hovering or clicking
+  the visible checkbox selects the candidate just like clicking Include.
+- After applying history-scan candidates, mark the scanned compaction summaries as covered by the delta watermark so
+  the automatic delta collector cannot immediately add a second compaction-summary batch after the manual apply.
+
 ## 0.3.5 — 2026-12-01 (published)
 
 - Fix structured draft apply: the Host publishes `items`; the client now reads the same field instead of the

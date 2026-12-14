@@ -16,6 +16,7 @@ import type {
   CharterCalibrationResult,
   CharterCalibrationStatusResult,
   CharterDraftLanguage,
+  CharterHistoryCandidate,
   CharterView,
 } from '../host/types.js'
 import type { CharterSessionSource } from './store.js'
@@ -185,6 +186,20 @@ export interface CharterDraftState {
   readonly maintenanceSaving: boolean
   /** Last maintenance failure shown in the Storage & recovery section. */
   readonly maintenanceProblem: MaintenanceProblem | null
+}
+
+/** A manual history-scan result retained across Conversation View switches. */
+export interface CharterHistoryScanDraft {
+  readonly scanRunId: string
+  readonly candidates: readonly CharterHistoryCandidate[]
+  readonly coverage: {
+    readonly scannedMessages: number
+    readonly scannedSummaries: number
+    readonly truncated: boolean
+    readonly deduped: number
+  }
+  readonly selected: readonly string[]
+  readonly expiresAt: number
 }
 
 export interface MaintenanceProblem {
@@ -358,6 +373,7 @@ export class CharterDraft {
   private readonly listeners = new Set<() => void>()
   private bootstrapGeneration = 0
   private asyncGeneration = 0
+  private historyScanDraft: CharterHistoryScanDraft | undefined
 
   constructor(
     private readonly sessionId: SessionId,
@@ -378,6 +394,7 @@ export class CharterDraft {
     // mutation credentials are the only way to replay idempotently. Bind the
     // fingerprint but keep the payload/attempt visible (reconcile marks stale).
     if (this.state.attempt !== null) {
+      this.historyScanDraft = undefined
       // Invalidate the in-flight outcome of the old lifecycle while keeping the
       // exact attempt/payload: a late success must not be accepted, and the
       // request stays replayable/abandonable in the new lifecycle.
@@ -418,11 +435,25 @@ export class CharterDraft {
     }
     this.bootstrapGeneration += 1
     this.asyncGeneration += 1
+    this.historyScanDraft = undefined
     this.state = { ...initialState(this.sessionId), lifecycle, section: this.state.section }
     for (const listener of [...this.listeners]) listener()
   }
 
   readonly getSnapshot = (): CharterDraftState => this.state
+
+  /** Read a retained scan result; an expired run is discarded. */
+  getHistoryScanDraft(): CharterHistoryScanDraft | undefined {
+    if (this.historyScanDraft !== undefined && this.historyScanDraft.expiresAt <= Date.now()) {
+      this.historyScanDraft = undefined
+      return undefined
+    }
+    return this.historyScanDraft
+  }
+
+  setHistoryScanDraft(value: CharterHistoryScanDraft | undefined): void {
+    this.historyScanDraft = value
+  }
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
@@ -445,6 +476,7 @@ export class CharterDraft {
       && this.state.bootstrap === null
       && this.state.bootstrapItems.length === 0
       && this.state.bootstrapObjective.trim().length === 0
+      && this.historyScanDraft === undefined
   }
 
   /**
@@ -1666,11 +1698,18 @@ export class CharterDraft {
     if (view.status !== 'ready') return
     if (this.state.bootstrapPhase !== 'draft') return
     const baseRevision = this.state.bootstrapBaseRevision
-    const stale = baseRevision === null
-      || view.revision !== baseRevision
-      || view.objective !== null
-      || view.items.length > 0
-    if (!stale) return
+    // Delta collection can add review-only pending proposals (and advance the
+    // record revision) while a historical draft is under review. Those pending
+    // rows do not change the standing contract, so keep the reviewed draft and
+    // rebase it; only an accepted contract change invalidates it.
+    const standingChanged = view.objective !== null
+      || view.items.some(item => item.review === 'accepted')
+    if (!standingChanged) {
+      if (baseRevision !== null && view.revision !== baseRevision) {
+        this.update({ bootstrapBaseRevision: view.revision })
+      }
+      return
+    }
     if (this.state.bootstrapSaving || this.state.attempt !== null) {
       if (!this.state.bootstrapNeedsStale) this.update({ bootstrapNeedsStale: true })
       return
@@ -1986,6 +2025,7 @@ export class CharterDraft {
   dispose(): void {
     this.bootstrapGeneration += 1
     this.asyncGeneration += 1
+    this.historyScanDraft = undefined
     this.listeners.clear()
   }
 }

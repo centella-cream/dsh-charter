@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { mountSessionStore } from '../helpers/session-store.js'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
@@ -26,23 +27,13 @@ async function mount(root: string, config: Record<string, unknown> = {}): Promis
   contexts.push(ctx)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(Storage)
   await ctx.plugin(StorageJson, { root: join(root, 'storage') })
   await ctx.plugin(StorageDomain, { backend: 'json' })
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(CharterService, config as never)
-  const originalCreate = ctx.sessions.create.bind(ctx.sessions)
-  ctx.sessions.create = ((id: never, options: never) => {
-    const session = originalCreate(id, options)
-    ctx.emit('agent/created', {
-      agent: { id: session.id, session } as never,
-      source: 'startup',
-      signal: new AbortController().signal,
-    } as never)
-    return session
-  }) as never
   return ctx
 }
 
@@ -181,6 +172,7 @@ describe('0.4.0 E1/E3 host surfaces', () => {
       ok: true,
       readinessEnabled: false,
       readyQueueIds: expect.anything(),
+      historyScan: { enabled: true },
     })
   })
 })

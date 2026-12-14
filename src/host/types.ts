@@ -419,6 +419,10 @@ export type CharterExecutionDiagnosticsResult =
       readonly readyQueueIds: readonly string[]
       readonly unprojectedDecisions: number
       readonly readinessEnabled: boolean
+      readonly historyScan: {
+        readonly enabled: boolean
+        readonly modelAvailable: boolean
+      }
     }
   | { readonly ok: false; readonly code: string; readonly message: string }
 
@@ -459,6 +463,10 @@ export interface CharterDeltaStatus {
   readonly latestSummarySeq: number
   readonly watermarkSeq: number
   readonly pending: boolean
+  /** A compaction summary exists at or after the current watermark. */
+  readonly hasSummary: boolean
+  /** The record is v3, initialized, and non-empty; manual collection can deposit. */
+  readonly collectable: boolean
   readonly degraded?: string
 }
 

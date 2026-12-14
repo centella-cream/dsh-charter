@@ -4,11 +4,11 @@ English | [中文](compatibility.zh.md)
 
 > **Status:** Active — compatibility claims for the declared DSH versions.
 > **Version scope:** all declared DSH versions.
-> **Baseline:** 2026-11-23
+> **Baseline:** 2026-12-13
 > **Authority:** [version roadmap](version-roadmap.md) for release scope; the matrix below for compatibility.
 > **Supersedes / Superseded by:** none / none
 
-Research/verification baseline: 2026-11-23.
+Research/verification baseline: 2026-12-13.
 
 This document answers three questions:
 
@@ -31,44 +31,48 @@ This document answers three questions:
 | `0.2.2-rc.1` | Supported (previous baseline) | same + real Web profile install/startup, boot graph, bundle HTTP |
 | `0.2.2-rc.2` | Supported | typecheck, build, Vitest suite, remote/client smoke |
 | `0.2.2-rc.3` | Supported | typecheck, build, Vitest suite, remote/client smoke, source matrix |
-| `0.2.2-rc.4` | Supported | typecheck, build, Vitest suite, remote/client smoke, thirteen-version source matrix |
-| `0.2.2-rc.5` | Supported (primary development baseline) | typecheck, build, Vitest suite, remote/client smoke, thirteen-version source matrix |
+| `0.2.2-rc.4` | Supported | typecheck, build, Vitest suite, remote/client smoke, fourteen-version source matrix |
+| `0.2.2-rc.5` | Supported (previous baseline) | typecheck, build, Vitest suite, remote/client smoke, fourteen-version source matrix |
+| `0.3.0-rc.1` | Supported (primary baseline) | typecheck, build, Vitest suite, remote/client smoke, fourteen-version source matrix; DSH 0.3 store/data split, React 19, Cordis 4.2 |
 | `0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.5-rc.3` | Not supported | contract differences too large; see section 4 |
 | `0.1.6-alpha.x` | Not supported | same generation as 0.1.5; not individually verified |
-| `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | Not supported | strict-peer install fails because these alpha lines require incompatible Cordis alpha graphs (0.2.3-alpha.3 requires `cordis ~4.2.0-alpha.2`); the supported line pins Cordis 4.1.0. No tests run. |
-- Untracked `0.2.3-alpha.4` (2026-12-09 probe): installation requires Cordis `~4.2.0-alpha.3` while dsh-charter pins Cordis 4.1.0 — **unsupported** until the upstream peer graph stabilizes.
-| `0.3.x` | Not declared | major upgrade requires re-verification |
+| `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | Not supported | strict-peer install fails because these alpha lines require incompatible Cordis alpha graphs; the supported line pins Cordis 4.2.0. No tests run. |
+| `0.2.3-alpha.4` / `0.3.0-alpha.1` | Not supported | strict-peer install fails: these lines require Cordis `~4.2.0-alpha.3`/`~4.2.0-alpha.4`; the rc line pins Cordis 4.2.0. No tests run. |
+| future `0.3.x` | Not declared | only `0.3.0-rc.1` is matrix-verified; each new 0.3 release requires a new probe and declaration |
 
-Upgrade-guide review for `0.2.2-rc.3`/`0.2.2-rc.4` → `0.2.2-rc.5`: the only documented changes are the
-DeepSeek content-refusal error code and default web-search provider. The plugin consumes neither surface, so no
-migration is required. The local source matrix directly exercises the latest graph.
+Upgrade-guide review for `0.2.2-rc.5` → `0.3.0-rc.1`: the plugin adapted the DSH 0.3 React 19 client runtime,
+DSH 0.3 slot standard props and client package entry points, and the 0.3 session-store/session-data split in its
+test harness. The plugin uses no removed rewind, exec-host, or agent-creation surfaces. The local fourteen-version
+source matrix directly exercises the new graph; see [verification](../verification.md).
 
-The DSH peer ranges and `engines.dsh` in `package.json` cover exactly the thirteen verified versions:
+The DSH peer ranges and `engines.dsh` in `package.json` cover exactly the fourteen verified versions:
 
 ```text
-engines.dsh:
-  0.1.7-rc.2 || >=0.2.0-rc.1 <0.3.0-0
-
-verified peer ranges / dsh.compatibility.dshReleases:
-  0.1.7-rc.2 || 0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5
+verified engines.dsh / peer ranges / dsh.compatibility.dshReleases:
+  0.1.7-rc.2 || 0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.3.0-rc.1
 ```
 
-Token compatibility (0.3.0): the Pane consumes 41 static host design tokens plus one runtime
+Token compatibility (0.4.0): the Pane consumes 41 static host design tokens plus one runtime
 `--dsh-content-font-size` variable. The audit in `scripts/verify/token-coverage.mjs` checks that every static
-token is defined by `@deepseek-ai/dsh-client-ui-theme` for every version above (2026-11-13: all present); the
-runtime variable has a CSS fallback. No per-version fallback block is needed today; adding a host token requires
+token is defined by `@deepseek-ai/dsh-client-ui-theme` for every version above (2026-12-13: all present, including
+`0.3.0-rc.1`); the runtime variable has a CSS fallback. No per-version fallback block is needed today; adding a host token requires
 updating `scripts/verify/token-coverage.inventory.json` and passing the gate in `npm run check`.
 
-`engines.dsh` intentionally uses a bounded 0.2-line range: DSH's compatibility gate evaluates it with
-`includePrerelease`, and when `engines.dsh` is present, peer ranges are ignored for admission. This means a new
-0.2.x prerelease (for example the `0.2.2-rc.1 → 0.2.2-rc.2` Desktop update) installs without a plugin rebuild.
-The exact `dsh.compatibility.dshReleases` and peer list remain the **matrix-verified support set**; new versions
-are still probed with `compat-matrix --discover` and added to that list after passing. A range pass is not a
-substitute for matrix evidence: if a later 0.2.x release actually changes a surface the plugin uses, fix forward
-or narrow the range in a new plugin release. `0.3.x` is deliberately excluded by the `<0.3.0-0` upper bound.
-`0.1.7-rc.1` is excluded; the minimum is `0.1.7-rc.2`.
+`engines.dsh` lists exactly the matrix-verified releases; DSH's compatibility gate evaluates it with
+`includePrerelease`, so prereleases must be listed explicitly. Every new DSH release, including a future 0.3.x,
+requires matrix evidence and an explicit declaration. A range pass is not a substitute for matrix evidence: if a
+later release changes a surface the plugin uses, fix forward or narrow the range in a new plugin release.
+`0.1.7-rc.1` is excluded; the minimum is `0.1.7-rc.2`. DSH 0.3.0-rc.1 requires Node 24.22.3+ and React 19; the
+plugin keeps the older 0.2-line tests passing through its compatibility test harness.
 
 ## 2. Version differences
+
+### 2.0 `0.3.0-rc.1`
+
+DSH 0.3 moves the Web/Desktop client to React 19, splits `@deepseek-ai/dsh-session` into the session-store and
+session-data layers, adds required slot standard props, and requires Node 24.22.3+ in the DSH runtime. The Pane
+keeps the same document UI; the test harness mounts the 0.3 store/data providers and normalizes the old
+synchronous `sessions.create` call for tests. See the compatibility rows above and [verification](../verification.md).
 
 ### 2.1 `0.1.7-rc.2` / `0.2.0` vs `0.2.1-rc.1+`
 

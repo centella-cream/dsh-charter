@@ -5,7 +5,7 @@
 > 发布门禁 E1–E5）并经两轮评审收敛口径后定稿，见附录变更记录。
 > **详细设计：** [charter-execution-e0-v1.zh.md](charter-execution-e0-v1.zh.md)（实现随其落地，
 > 状态 `Implemented —— 待发布验收`）。E1–E5 的代码与测试已落地并通过源码门禁（typecheck / Vitest /
-> `npm run check` 含 build 与 smoke）；**发布门禁未执行**——A/B 预注册执行、13+ 真实 Gateway
+> `npm run check` 含 build 与 smoke）；**发布门禁未执行**——A/B 预注册执行、14+ 真实 Gateway
 > 矩阵、浏览器/AT 证据、README 截图、verification/CHANGELOG/SHA256SUMS 原子批次与人工验收
 > 全部未做，**不推送、不合并候选、不 tag/publish、不宣称 0.4.0 可用**。已知推迟项（0.4.x，
 > 2026-12-08 范围变更）：草案期候选边、关系维护诊断细化（边失效提示/覆盖度信号）、E1
@@ -340,7 +340,7 @@ deliverable、无环、canonical 顺序、接受时同一 Change Set 校验整�
 
 发布门禁：**E1–E5 全部完成并通过各自退出条件（完整 0.4.0，不拆版；用户决策 2026-12-08
 由 E1–E4 扩为 E1–E5）**、v2→v3 迁移语料 + downgrade 围栏 round-trip（0.3.x 读 v3 只读
-隔离、字节不变）、当前全部已声明版本兼容矩阵（现为 13 个）+ 当前未跟踪 DSH 版本探针
+隔离、字节不变）、当前全部已声明版本兼容矩阵（现为 14 个，含 DSH `0.3.0-rc.1`）+ 当前未跟踪 DSH 版本探针
 （npm `latest`/`next`，通过后再入声明）、exact artifact 全套、prompt 确定性/fork 等价/字节预算
 fixture、执行类 A/B 预注册执行记录、增量草案隐私/预算/失败矩阵门禁（§1.5）。
 

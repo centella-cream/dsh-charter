@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { mountSessionStore } from '../helpers/session-store.js'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
@@ -26,23 +27,13 @@ async function mount(root: string, config: Record<string, unknown> = {}): Promis
   contexts.push(ctx)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx)
   await ctx.plugin(Storage)
   await ctx.plugin(StorageJson, { root: join(root, 'storage') })
   await ctx.plugin(StorageDomain, { backend: 'json' })
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
   await ctx.plugin(CharterService, config as never)
-  const originalCreate = ctx.sessions.create.bind(ctx.sessions)
-  ctx.sessions.create = ((id: never, options: never) => {
-    const session = originalCreate(id, options)
-    ctx.emit('agent/created', {
-      agent: { id: session.id, session } as never,
-      source: 'startup',
-      signal: new AbortController().signal,
-    } as never)
-    return session
-  }) as never
   return ctx
 }
 
@@ -58,6 +49,31 @@ async function waitForReady(
 }
 
 describe('0.4.0 compaction-delta collection (E4)', () => {
+  it('reports no collectable summary for an empty or summary-less session', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-delta-status-'))
+    roots.push(root)
+    const ctx = await mount(root)
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('delta-status-empty'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_090 },
+    })
+    await waitForReady(service, session)
+    expect(service.deltaStatusById(session.id)).toMatchObject({
+      ok: true,
+      delta: { hasSummary: false, collectable: false },
+    })
+    const append = session as unknown as { append(type: string, data: unknown): unknown }
+    append.append('compaction/summary', {
+      summary: [{ type: 'text', text: '## Critical Context\n- Must keep the empty charter empty\n' }],
+      shadowedTokenCount: 1,
+    })
+    // A summary on an empty charter belongs to bootstrap, not delta collection.
+    expect(service.deltaStatusById(session.id)).toMatchObject({
+      ok: true,
+      delta: { hasSummary: true, collectable: false },
+    })
+  })
+
   it('deposits new constraints as pending proposals with provenance and evidence', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-delta-'))
     roots.push(root)
@@ -85,7 +101,10 @@ describe('0.4.0 compaction-delta collection (E4)', () => {
     })
 
     const status = service.deltaStatusById(session.id)
-    expect(status).toMatchObject({ ok: true, delta: { latestSummarySeq: 0, watermarkSeq: 0, pending: false } })
+    expect(status).toMatchObject({
+      ok: true,
+      delta: { latestSummarySeq: 0, watermarkSeq: 0, pending: false, hasSummary: true, collectable: true },
+    })
 
     const collected = await service.collectDelta(session.id)
     // The duplicate bullet folds inside the draft (0.3.3 folding), so the

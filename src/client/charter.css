@@ -2074,6 +2074,44 @@
 
 .charter-proposal-list { display: grid; gap: 8px; margin: 0; padding: 0px; list-style: none; }
 .charter-proposal { display: grid; gap: 6px; padding: 8px 12px; border: 1px solid var(--charter-border-soft); border-radius: var(--dsw-radius-sm); }
+
+.charter-proposal--history {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+.charter-historyscan__tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.charter-proposal__check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 4px;
+  min-width: 68px;
+  position: relative;
+  z-index: 1;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: var(--dsw-font-xxxs-11-font-size);
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.charter-proposal__check input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  margin: 1px 0 0;
+  padding: 0;
+  pointer-events: auto;
+  accent-color: var(--charter-brand);
+}
+.charter-proposal__body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
 .charter-proposal__text { margin: 0; overflow-wrap: anywhere; }
 .charter-proposal__meta { color: var(--dsw-alias-label-tertiary); font-size: var(--dsw-font-xxxs-11-font-size); }
 .charter-proposal__reason, .charter-proposal__actions { grid-column: 1 / -1; }

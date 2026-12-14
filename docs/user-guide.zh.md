@@ -33,7 +33,7 @@ dsh --profile web --dump-config | grep -n "charter" || true
 - DSH：只支持[兼容矩阵](design/compatibility.zh.md)中列出的版本（`0.1.7-rc.2`、`0.2.0-rc.1`/`rc.2`、
   `0.2.1-rc.1`/`rc.2`/`rc.3`/`rc.4`/`0.2.0`、`0.2.2-rc.1`/`0.2.2-rc.2`）。在扩展矩阵前不声明支持更新的 stable/release 版本；完整 per-Peer Remote
   资源授权要求 `0.2.1+`。
-- Node.js **`^22.19.0 || >=24.0.0`**。
+- Node.js **`^22.19.0 || ^24.22.3 || >=26.13.1`**。
 - Web 或 Desktop profile。
 
 ### 2.2 离线 / 本地 tarball 回退
@@ -116,9 +116,9 @@ npm run build
 检查/编辑草案后点击**应用草案**即可生效。草案本身不会进入 prompt。抽取是确定性的本地计算；当语言跟随开启（默认开启）且草案语言与界面语言不一致时，宿主会通过你配置的模型做一次有界后台翻译——设 `languageFollow: false` 可关闭该调用。没有压缩摘要的 Session
 保持普通空状态。
 
-**契约非空之后（0.4.0）：** 每份新的压缩摘要会被自动采集为 Review Center 中的待审草案候选（在待审列表与批次区以 compaction-summary 来源标记），默认不勾选、永不自动生效；采集暂停、落后或降级时会出现「立即采集」提示——降级后重试会临时清除退避与失败上限。`deltaCollection.enabled: false` 可关闭自动采集；跨语言后台翻译仍由 `languageFollow` 开关治理。
+**契约非空之后（0.4.0）：** 每份新的压缩摘要会被自动采集为 Review Center 中的待审草案候选（在待审列表与批次区以 compaction-summary 来源标记），默认不勾选、永不自动生效；采集暂停、落后或降级时会出现「立即采集」提示——降级后重试会临时清除退避与失败上限。应用历史扫描候选后，已由该次手动扫描覆盖的摘要会标记为 delta 已覆盖，自动采集不会立刻为同一段历史再弹出一批；`deltaCollection.enabled: false` 可关闭自动采集；跨语言后台翻译仍由 `languageFollow` 开关治理。
 
-**历史补全扫描**（Review Center 手动入口，`historyScan.enabled` 默认关）：有界深扫本会话消息与摘要，每次扫描都是手动动作并把有界摘录发送给你配置的模型。扫描要求先在 profile 级确认校准披露——未确认时会看到 `CALIBRATION_CONSENT_REQUIRED`。
+**历史补全扫描**（Review Center 手动入口，`historyScan.enabled` 默认开）：有界深扫本会话消息与摘要，每次扫描都是手动动作并把有界摘录发送给你配置的模型；卡片会显示该披露，只有显式点击扫描才会执行，不会后台运行。设置 `historyScan.enabled: false` 可关闭入口。
 
 **执行事实（0.4.0）：** Workspace 的「执行事实」卡片创建 decision/environment 条目——记录已定的决策或值得随契约保留的环境事实（例如「我们选择了 PostgreSQL」「运行时是 Node 22」）。它们不参与依赖图，可在同一卡片内编辑或归档。
 
@@ -276,7 +276,7 @@ Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交�
 | `deltaCollection.maxAttempts` | 3 | 增量采集降级前的连续失败次数 |
 | `readiness.enabled` | false | 将就绪队列投影进模型可见 prompt（A/B 通过前保持关闭） |
 | `stall.revisionThreshold` | 8 | 停滞信号触发的无进展 revision 阈值 |
-| `historyScan.enabled` | false | 手动历史补全扫描（opt-in；每次扫描一次模型调用） |
+| `historyScan.enabled` | true | 手动历史补全扫描（每次扫描一次模型调用） |
 | `historyScan.maxMessages` | 200 | 单次扫描的历史条目上限 |
 | `historyScan.maxTotalBytes` | 262144 | 单次扫描的来源字节上限 |
 | `calibration.consentVersion` | 0 | 已确认的披露版本；阅读 v2 校准披露后设为 `2` |

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { GraphLayout, PlacedEdge, PlacedNode, RelationGraphModel } from './relation-graph.js'
 import { graphNavigationTarget, GRAPH } from './relation-graph.js'
 
@@ -111,7 +111,7 @@ function nodeFoot(node: PlacedNode, model: RelationGraphModel, t: DependencyGrap
 export function DependencyGraph({
   layout, model, focusId, activeKey, showSupersedes, editable,
   onFocus, onActiveKey, onShowSupersedes, onStageRequires, onLocateList, onProposal, t,
-}: DependencyGraphProps): JSX.Element {
+}: DependencyGraphProps): ReactNode {
   const groupRef = useRef<HTMLDivElement | null>(null)
   const key = activeKey ?? focusId ?? layout.traversal[0]
   const [inspector, setInspector] = useState<string | undefined>(undefined)

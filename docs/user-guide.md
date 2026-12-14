@@ -36,7 +36,7 @@ For a Web or Desktop profile the plugin registers:
   (`0.1.7-rc.2`, `0.2.0-rc.1`/`rc.2`, `0.2.1-rc.1`/`rc.2`/`rc.3`/`rc.4`/`0.2.0`, `0.2.2-rc.1`/`0.2.2-rc.2`); newer stable/release versions are not
   claimed until the matrix is extended. `0.2.1+` is required for per-Peer Remote resource authorization.
 
-- Node.js **`^22.19.0 || >=24.0.0`**.
+- Node.js **`^22.19.0 || ^24.22.3 || >=26.13.1`**.
 - A Web or Desktop profile.
 
 ### 2.2 Offline / local tarball fallback
@@ -133,13 +133,15 @@ disable that call. Sessions without a compaction summary keep the normal empty s
 pending draft candidates in the Review Center (tagged with their compaction-summary provenance in the
 proposal list and batches section), never selected by default and never self-applying. A notice offers
 "Collect now" when collection is paused, behind, or degraded — retrying after a degradation temporarily
-clears the backoff and the failure cap. Set `deltaCollection.enabled: false` to turn collection
+clears the backoff and the failure cap. Applying reviewed history-scan candidates marks the summaries already
+covered by that manual scan, so the automatic collector does not immediately add a second compaction batch for the
+same history. Set `deltaCollection.enabled: false` to turn collection
 off; the same `languageFollow` switch governs cross-language background translation of those drafts.
 
 The **History completion scan** section offers a bounded deep scan of this session's messages and summaries
-(`historyScan.enabled`, off by default; each scan is a manual action and sends the bounded excerpts to your
-configured model). Scanning requires the calibration disclosure acknowledgment at the profile level — you
-will see `CALIBRATION_CONSENT_REQUIRED` until it is acknowledged.
+(`historyScan.enabled`, on by default; each scan is a manual action and sends the bounded excerpts to your
+configured model). The scan section states this disclosure and only runs when you explicitly press the scan
+button; it does not run in the background. Set `historyScan.enabled: false` to hide the action.
 
 **Execution facts (0.4.0):** the Workspace "Execution facts" card creates decision/environment items —
 facts already settled or worth keeping beside the charter (e.g. "We chose PostgreSQL", "Node 22 is the
@@ -315,7 +317,7 @@ Defaults live in `cordis.patch.yml`. Override the same keys in the profile's `co
 | `deltaCollection.maxAttempts` | 3 | consecutive failures before delta collection degrades |
 | `readiness.enabled` | false | project the ready queue into the model-visible prompt (keep off until the A/B passes) |
 | `stall.revisionThreshold` | 8 | revisions without execution progress before the stall signal fires |
-| `historyScan.enabled` | false | manual history-completion scan (opt-in; model call per scan) |
+| `historyScan.enabled` | true | manual history-completion scan (model call per scan) |
 | `historyScan.maxMessages` | 200 | scanned history entries per scan |
 | `historyScan.maxTotalBytes` | 262144 | scanned source bytes per scan |
 | `calibration.consentVersion` | 0 | accepted disclosure version; set to `2` after reading the v2 calibration disclosure |

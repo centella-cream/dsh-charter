@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import { mountSessionStore } from '../helpers/session-store.js'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
@@ -35,6 +36,16 @@ function installToolExecutor(ctx: Context): void {
   }))
 }
 
+async function mountNativeToolRegistry(ctx: Context): Promise<void> {
+  try {
+    const specifier = '@deepseek-ai/dsh-tool-registry-native'
+    const native = await import(specifier)
+    await (ctx.plugin as unknown as (plugin: unknown) => Promise<unknown>)(native)
+  } catch {
+    // DSH 0.2 has no root tool registry; its ToolRuntime test executor is enough.
+  }
+}
+
 async function mount(
   root: string,
   config: Record<string, unknown> = {},
@@ -44,29 +55,17 @@ async function mount(
   contexts.push(ctx)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(AgentRegistry)
-  await ctx.plugin(SessionStore)
+  await mountSessionStore(ctx, { emitAgent: options.autoStartup !== false })
   await ctx.plugin(Storage)
   await ctx.plugin(StorageJson, { root: join(root, 'storage') })
   await ctx.plugin(StorageDomain, { backend: 'json' })
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await mountNativeToolRegistry(ctx)
   installToolExecutor(ctx)
   await ctx.plugin(CharterService, config as never)
-  // Test harness convenience: `sessions.create` stands for the DSH lifecycle
-  // that authoritatively reports a new Agent. Real Host code never infers a
-  // startup source from a read; the audit regression probes create raw
-  // sessions through `mount(..., { autoStartup: false })` instead.
-  if (options.autoStartup === false) return ctx
-  const originalCreate = ctx.sessions.create.bind(ctx.sessions)
-  ctx.sessions.create = ((id: never, options: never) => {
-    const session = originalCreate(id, options)
-    ctx.emit('agent/created', {
-      agent: { id: session.id, session } as never,
-      source: 'startup',
-      signal: new AbortController().signal,
-    } as never)
-    return session
-  }) as never
+  // `mountSessionStore` normalizes the DSH 0.2/0.3 Session store and emits
+  // the startup Agent event unless `autoStartup` is false.
   return ctx
 }
 
@@ -129,7 +128,12 @@ describe('dsh-charter host composition', () => {
     await waitForReady(service, session)
 
     expect(ctx.tools.get('charter_read')?.name).toBe('charter_read')
-    expect(ctx.tools.schemas().some(tool => tool.name === 'charter_read')).toBe(true)
+    const allTools = (ctx.tools as unknown as {
+      getAll?: () => readonly { readonly name: string }[]
+      schemas?: () => readonly { readonly name: string }[]
+    })
+    const tools = allTools.getAll?.() ?? allTools.schemas?.() ?? []
+    expect(tools.some(tool => tool.name === 'charter_read')).toBe(true)
 
     const first = await service.edit(addInvariant(session.id, 0, 'mutation-1', 'Run the test suite'))
     expect(first).toMatchObject({ ok: true, committedRevision: 1 })
