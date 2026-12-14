@@ -5,7 +5,7 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
-## 0.4.2 — 2026-12-14 (release candidate)
+## 0.4.2 — 2026-12-14 (published)
 
 - Restore the bounded DSH compatibility-range policy: `engines.dsh` and DSH peer ranges admit future 0.3.x
   (and future 0.2.2 RCs) without a plugin rebuild, while excluding known-incompatible alpha lines and 0.4.0+;

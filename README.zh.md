@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-15%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.2 release candidate](https://img.shields.io/badge/status-0.4.2%20release%20candidate-yellow)](#状态)
+[![Status: 0.4.2 published](https://img.shields.io/badge/status-0.4.2%20published-brightgreen)](#状态)
 
 [English](README.md) | 中文
 
@@ -18,12 +18,12 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.2
 
 ## 状态
 
-- **当前发布候选：**`0.4.2` — 恢复有界兼容范围策略：未来 `0.3.x` 无需逐个小版本重建；`dsh.compatibility.dshReleases` 保留 15 个矩阵已验证版本。
-- **最新已发布：**`0.4.1` — DSH `0.3.0-rc.2` 精确声明补丁；2026-12-14 发布。
-- **上一版本：**`0.3.4` — opt-in、consent 门禁的草案校准：语义聚合、可读改写、原文/校准稿审阅、`c-*` apply provenance、真实模型校准状态与诊断。**2026-11-25 已发布**（SHA-256 `954efd67…`）。
+- **当前已发布：**`0.4.2` — 恢复有界兼容范围策略：`engines.dsh` 放行未来 `0.3.x`，无需逐个小版本重建；peer 范围与 `dsh.compatibility.dshReleases` 保留 15 个精确矩阵证据版本；2026-12-14 发布。
+- **上一发布：**`0.4.1` — DSH `0.3.0-rc.2` 精确声明补丁；2026-12-14 发布。
+- **更早版本：**`0.4.0` — 完整契约功能升级；2026-12-14 发布。更早为 `0.3.5`、`0.3.4`（opt-in、consent 门禁的草案校准）、`0.3.3`–`0.3.0`。
 - **更早版本：**`0.3.3` — 结构化草案抽取与自动语言跟随；`0.3.2`、`0.3.1`、`0.3.0` 是更早基线。
 - **主要 DSH 基线：**`0.3.0-rc.2`；十五个声明版本通过源码矩阵验证。0.4.2 支持 DSH 0.3 / React 19 / Node 24。
-- `0.4.1` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
+- `0.4.2` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
 
 ## 核心能力
 
@@ -39,20 +39,20 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.2
 
 ## 安装
 
-当前发布候选是 `0.4.2`；promotion 前最新已发布版本仍为 `0.4.1`：
+最新已发布版本是 `0.4.2`：
 
 ```bash
-# npm promotion 前：使用精确候选 artifact
-dsh plugin --profile web add ./dsh-charter-0.4.2.tgz
-# promotion 完成后：
 dsh plugin --profile web add dsh-charter@0.4.2
+# 离线 / 精确 artifact：
+npm pack dsh-charter@0.4.2
+dsh plugin --profile web add ./dsh-charter-0.4.2.tgz
 ```
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。
 
 ### 更新与回滚
 
-使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（`0.4.0`；更早为 `0.3.5`）；`0.3.2`–`0.4.0` 写入的 record 无需迁移仍可读取。
+使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（`0.4.1`；更早为 `0.4.0`）；`0.3.2`–`0.4.1` 写入的 record 无需迁移仍可读取。
 
 ### 要求
 

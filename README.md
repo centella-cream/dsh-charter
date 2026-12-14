@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-15%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.2 release candidate](https://img.shields.io/badge/status-0.4.2%20release%20candidate-yellow)](#status)
+[![Status: 0.4.2 published](https://img.shields.io/badge/status-0.4.2%20published-brightgreen)](#status)
 
 English | [中文](README.zh.md)
 
@@ -18,12 +18,12 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Status
 
-- **Current release candidate:** `0.4.2` — restores bounded compatibility ranges so future `0.3.x` releases need no per-version rebuild; `dsh.compatibility.dshReleases` keeps the 15 matrix-verified versions.
-- **Latest published release:** `0.4.1` — DSH `0.3.0-rc.2` exact-declaration patch; published 2026-12-14.
-- **Previous release:** `0.3.4` — opt-in, consent-gated draft calibration: semantic aggregation, readable rewriting, original-vs-calibrated review, `c-*` apply provenance, and real-model calibration status/diagnostics. **Published 2026-11-25** (SHA-256 `954efd67…`).
+- **Current published release:** `0.4.2` — restores bounded compatibility ranges: `engines.dsh` admits future `0.3.x` releases without a per-version rebuild; peer ranges and `dsh.compatibility.dshReleases` keep the exact 15 matrix-verified versions; published 2026-12-14.
+- **Previous release:** `0.4.1` — DSH `0.3.0-rc.2` exact-declaration patch; published 2026-12-14.
+- **Earlier release:** `0.4.0` — full contract-capability upgrade; published 2026-12-14. `0.3.5`, `0.3.4` (opt-in, consent-gated draft calibration), `0.3.3`–`0.3.0` precede it.
 - **Earlier release:** `0.3.3` — structured draft extraction and automatic language following; `0.3.2`, `0.3.1`, `0.3.0` are earlier baselines.
 - **Primary DSH baseline:** `0.3.0-rc.2`; 15 declared DSH versions are source-matrix verified. 0.4.2 supports DSH 0.3, React 19, and Node 24.
-- `0.4.1` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
+- `0.4.2` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
 
 ## Core capabilities
 
@@ -39,20 +39,20 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Install
 
-The current release candidate is `0.4.2`; the latest published release remains `0.4.1` until promotion:
+The latest published release is `0.4.2`:
 
 ```bash
-# exact candidate artifact before npm promotion:
-dsh plugin --profile web add ./dsh-charter-0.4.2.tgz
-# after promotion:
 dsh plugin --profile web add dsh-charter@0.4.2
+# offline / exact artifact:
+npm pack dsh-charter@0.4.2
+dsh plugin --profile web add ./dsh-charter-0.4.2.tgz
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.
 
 ### Update and rollback
 
-Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.4.0`; before that `0.3.5`); records written by `0.3.2`–`0.4.0` remain readable without migration.
+Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.4.1`; before that `0.4.0`); records written by `0.3.2`–`0.4.1` remain readable without migration.
 
 ### Requirements
 
