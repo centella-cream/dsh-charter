@@ -23,7 +23,7 @@ tag、不删除已发布 Release、不在打 tag 后重建字节。
 ## 1. 准备源码
 
 1. 确认范围符合[版本路线](design/version-roadmap.zh.md)和当前稳定化计划；候选版本不夹带计划外功能。
-2. 在同一次修改中更新全部元数据：`package.json` version、`engines.dsh`、peer ranges、
+2. 在同一次修改中更新全部元数据：`package.json` version、有界 `engines.dsh`、精确 peer ranges、
    `dsh.compatibility.dshReleases`、`package-lock.json`、README/README.zh、兼容文档、验证记录、
    CHANGELOG、release notes 和根 `SHA256SUMS`。构建候选字节前，必须把 README/README.zh 更新到当前最新能力，
    并用已验收构建重新生成 Pane 截图；README 文案或截图过期会阻断发布。截图必须遵循
@@ -39,6 +39,25 @@ tag、不删除已发布 Release、不在打 tag 后重建字节。
    核对 profile/日志并记录证据；候选未安装时门禁是 blocked，不是 pass。验收确认后，再线性合入本地
    `main` 并推送 `main`。不要推送开发分支；远程只保留 `main`。工作树不得包含 secrets、用户记录、
    测试 Session 或 `.tmp` 产物。
+
+### 兼容声明护栏（强制）
+
+`0.4.0`/`0.4.1` 的策略回退与 `0.4.2` 修复已记录为 [Agents.md](../Agents.md#9-dsh-compatibility-stays-range-based--never-re-tighten-it-to-an-exact-list)
+中的第 9 条教训。每次发布都必须保持以下声明：
+
+- `engines.dsh` 是 DSH 兼容门禁，单独决定插件准入（DSH 以 `includePrerelease` 求值）。保持有界代际范围：
+  `0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0`。
+  适配 DSH 版本时不得把它替换为精确矩阵列表；未来 `0.3.x` 必须无需插件重建即可准入，新 DSH 代际应新增有界
+  范围，而不是精确列表。
+- `@deepseek-ai/dsh-*` peer ranges 与 `dsh.compatibility.dshReleases` 保持精确的矩阵已验证集合。不要把 peer
+  range 放宽到与 `engines.dsh` 一致：npm strict peer 解析不启用 `includePrerelease`，`0.4.2` 的第一个 candidate
+  就因此在对 `0.2.1-rc.3` 的 Gateway 安装阶段失败。精确 peer 保证已验证 prerelease 的可安装性，也让矩阵证据
+  可审计。
+- 新增已验证 DSH 版本时：先探测，再加入 lockfile、`dsh.compatibility.dshReleases`/peer 证据并更新矩阵与文档；
+  这不是收窄或序列化 `engines.dsh` 的理由。如果范围已放行的版本确实矩阵失败，应修复适配或在新的插件版本中
+  有意收窄范围；不得静默退回精确列表。
+- `tests/verify/package-smoke.spec.ts` 固定该声明形态，`scripts/verify/compat-matrix.mjs` 会拒绝 peer 与
+  dshReleases 不一致，或 `engines.dsh` 未放行已声明矩阵的情况；构建 candidate 前两者必须保持绿色。
 
 ## 2. 只构建一次候选字节
 
@@ -94,6 +113,8 @@ workflow 校验 candidate 与 main-push CI，使用临时非 channel tag 发布�
 - 用实际发布产物验证 README 安装命令。
 - 核对 npm `version`、`dist-tags` 和 tarball digest 与 candidate 一致。
 - 只有新 DSH 版本通过完整回归后才更新兼容矩阵。
+- 矩阵新增已验证 DSH 版本时，补充精确 peer/`dshReleases`/lockfile 证据与文档；不得把 `engines.dsh` 收窄成该精确
+  列表（第 9 条教训）。
 - 保留 outer-JSON 风险披露：完全不可读的外层 JSON 会被 JSON backend 当作不存在，插件无法区分；必须停止
   Host 并从备份恢复。这与内部 schema/consistency invalid 记录不同，后者会被隔离并保留。
 - `docs/archive/` 保持 untracked；它只保存本地历史材料，且不在 npm `files` 白名单内。

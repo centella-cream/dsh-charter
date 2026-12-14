@@ -180,6 +180,25 @@ commit is pushed and public CI is green on that commit. Publish the verified tar
 `latest` to the newest RC is deliberate project policy until a stable release exists — do not describe it as an
 npm requirement. Never rebuild after tagging.
 
+### 9. DSH compatibility stays range-based — never re-tighten it to an exact list
+
+`0.3.0` (commit `82a0166`) deliberately set `engines.dsh` to a bounded 0.2-line range so future DSH `0.2.x`
+prereleases would load without a plugin rebuild. `0.4.0` (commit `2bab0c6`) replaced it with an exact version
+list while adapting DSH 0.3, and `0.4.1` kept that exact list. When DSH `0.3.0-rc.2` appeared, the compatibility
+gate rejected the plugin; `0.4.1` was needed only because of that regression. `0.4.2` restored bounded ranges.
+This was a policy regression, not a DSH API requirement.
+
+**Rule:** `engines.dsh` is the DSH admission gate and must remain a bounded per-generation range (currently
+`0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0`). Adapting a new DSH
+line adds a bounded range; never replace it with the exact matrix list. Future `0.3.x` releases must be admitted
+without a plugin rebuild. `@deepseek-ai/dsh-*` peer ranges and `dsh.compatibility.dshReleases` remain the exact
+matrix-verified set: npm strict peer resolution does not apply `includePrerelease`, so widening peer ranges
+breaks verified prereleases (the first `0.4.2` candidate failed Gateway installation on `0.2.1-rc.3` for exactly
+this reason). DSH's compatibility gate evaluates `engines.dsh` alone, so the bounded range controls admission
+while exact peers keep npm installs and the evidence matrix sound. If a range-admitted DSH release actually fails
+the matrix, fix the adapter or deliberately narrow the range in a new plugin version; never silently revert to an
+exact list.
+
 ## Compatibility regression is a push/release gate
 
 Every version push or release must run a compatibility regression across **all declared DSH versions and every new DSH
@@ -228,6 +247,8 @@ version that is not yet tracked**. This is a release requirement, not optional e
 - [ ] Fresh profile: Web start, Charter tab, zh/en switch; update/rollback and old-record behavior checked.
 - [ ] Every metadata site in the Lesson 4 list is consistent (package version, engines, peers, `dshReleases`,
       lockfile, README, compatibility, verification, CHANGELOG, release notes, `SHA256SUMS`).
+- [ ] `engines.dsh` is a bounded per-generation range, not an exact matrix list; peer ranges and
+      `dsh.compatibility.dshReleases` remain the exact matrix-verified set (Lesson 9).
 - [ ] README/README.zh describe the latest capabilities and current Pane style, with screenshots produced from the
       accepted build; stale copy or stale screenshots block the release. Screenshots follow
       [CONTRIBUTING.md §README screenshot refresh](CONTRIBUTING.md#readme-screenshot-refresh): right-hand

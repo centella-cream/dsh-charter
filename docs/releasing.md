@@ -30,8 +30,8 @@ tagging.
 
 1. Confirm the scope matches [the version roadmap](design/version-roadmap.md) and the active stabilization
    plan. No unplanned feature should enter a release candidate.
-2. Update every metadata site in one change: `package.json` version, `engines.dsh`, peer ranges,
-   `dsh.compatibility.dshReleases`, `package-lock.json`, README/README.zh, compatibility docs,
+2. Update every metadata site in one change: `package.json` version, the bounded `engines.dsh`, exact peer
+   ranges, `dsh.compatibility.dshReleases`, `package-lock.json`, README/README.zh, compatibility docs,
    verification, CHANGELOGs, release notes, and root `SHA256SUMS`. Before the candidate is built, refresh
    README/README.zh with the latest capabilities and the current Pane screenshots from the accepted build; stale
    README copy or screenshots block the release. Screenshot work must follow
@@ -49,6 +49,30 @@ tagging.
    acceptance, merge into local `main` linearly, then push `main`. Do not push development branches; the
    remote keeps only `main`. Keep the worktree free of secrets, user records, test Sessions, and `.tmp`
    artifacts.
+
+### Compatibility declaration guardrails (mandatory)
+
+The `0.4.0`/`0.4.1` regression and `0.4.2` correction are recorded as Lesson 9 in
+[Agents.md](../Agents.md#9-dsh-compatibility-stays-range-based--never-re-tighten-it-to-an-exact-list). Every
+release must preserve these declarations:
+
+- `engines.dsh` is the DSH compatibility gate and alone controls plugin admission (DSH evaluates it with
+  `includePrerelease`). Keep it a bounded per-generation range:
+  `0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0`.
+  Never replace it with the exact matrix list while adapting a DSH release. Future `0.3.x` releases must be
+  admitted without a plugin rebuild; a new DSH generation gets a new bounded range, not an exact list.
+- `@deepseek-ai/dsh-*` peer ranges and `dsh.compatibility.dshReleases` remain the exact matrix-verified set.
+  Do not widen peer ranges to match `engines.dsh`: npm strict peer resolution does not apply
+  `includePrerelease`, and the first `0.4.2` candidate failed Gateway installation on `0.2.1-rc.3` for exactly
+  that reason. Exact peers preserve installability of verified prereleases and keep the matrix evidence
+  auditable.
+- Adding a verified DSH release means probing it, adding its lockfile and `dsh.compatibility.dshReleases`/peer
+  evidence, and updating the matrix/docs; it does not mean narrowing or serializing `engines.dsh`. If a
+  range-admitted release actually fails the matrix, fix the adapter or deliberately narrow the range in a new
+  plugin version. Never silently revert to an exact list.
+- `tests/verify/package-smoke.spec.ts` pins this declaration shape and `scripts/verify/compat-matrix.mjs`
+  rejects a peer/dshReleases mismatch or an `engines.dsh` range that does not admit the declared matrix. Both
+  must stay green before the candidate is built.
 
 ## 2. Build the candidate bytes once
 
@@ -106,6 +130,8 @@ Do not run manual `npm publish`, `npm dist-tag`, or `gh release` commands for a 
 - Verify the README install commands against the artifact actually published.
 - Confirm npm `version`, `dist-tags`, and tarball digest match the candidate.
 - Update the compatibility matrix only after a new DSH version passes the full regression.
+- When the matrix gains a newly verified DSH version, add the exact peer/`dshReleases`/lockfile evidence and
+  docs; never narrow `engines.dsh` to that exact list (Lesson 9).
 - Keep the residual outer-JSON risk disclosed: a completely unreadable outer JSON record is treated as absent
   by the JSON backend and cannot be distinguished by the plugin; stop the Host and restore from backup. This is
   different from an inner schema/consistency-invalid record, which is isolated and preserved.
