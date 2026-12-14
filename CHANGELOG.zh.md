@@ -4,6 +4,12 @@
 
 记录 `dsh-charter` 的重要变更。DSH 插件 ABI 仍在演进，项目保持 pre-1.0 版本线。
 
+## 0.4.1 — 2026-12-14（发布候选）
+
+- DSH `0.3.0-rc.2` 兼容补丁：加入 `engines.dsh`、全部 DSH peer 范围与 `dsh.compatibility.dshReleases`；
+  更新开发/兼容依赖图与 tracked lockfile；刷新 README 截图。`0.3.0-rc.1` → `0.3.0-rc.2` 指南仅退场可选
+  Computer use bundle，插件不使用它；无 feature、record、prompt、Remote wire 或迁移变化。
+
 ## 0.4.0 — 2026-12-14（已发布）
 
 - 增加 readiness/ready queue 投影与停滞诊断，包括待审积压 overdue 与未投影决策计数。

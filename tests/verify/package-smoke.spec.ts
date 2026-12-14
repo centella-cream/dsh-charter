@@ -43,6 +43,7 @@ describe('published DSH compatibility metadata', () => {
     '0.2.2-rc.4',
     '0.2.2-rc.5',
     '0.3.0-rc.1',
+    '0.3.0-rc.2',
   ].join(' || ')
   // DSH's compatibility gate evaluates `engines.dsh` with includePrerelease and,
   // when present, ignores peer ranges for admission. Every verified release is
@@ -58,6 +59,7 @@ describe('published DSH compatibility metadata', () => {
     expect(pkg.engines.dsh).toBe(engines)
     expect(engines).toContain('0.2.2-rc.5')
     expect(engines).toContain('0.3.0-rc.1')
+    expect(engines).toContain('0.3.0-rc.2')
     const peers = Object.entries(pkg.peerDependencies).filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
     expect(peers.length).toBeGreaterThan(0)
     for (const [name, range] of peers) expect(range, name).toBe(verified)

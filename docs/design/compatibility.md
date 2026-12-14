@@ -31,49 +31,55 @@ This document answers three questions:
 | `0.2.2-rc.1` | Supported (previous baseline) | same + real Web profile install/startup, boot graph, bundle HTTP |
 | `0.2.2-rc.2` | Supported | typecheck, build, Vitest suite, remote/client smoke |
 | `0.2.2-rc.3` | Supported | typecheck, build, Vitest suite, remote/client smoke, source matrix |
-| `0.2.2-rc.4` | Supported | typecheck, build, Vitest suite, remote/client smoke, fourteen-version source matrix |
-| `0.2.2-rc.5` | Supported (previous baseline) | typecheck, build, Vitest suite, remote/client smoke, fourteen-version source matrix |
-| `0.3.0-rc.1` | Supported (primary baseline) | typecheck, build, Vitest suite, remote/client smoke, fourteen-version source matrix; DSH 0.3 store/data split, React 19, Cordis 4.2 |
+| `0.2.2-rc.4` | Supported | typecheck, build, Vitest suite, remote/client smoke, fifteen-version source matrix |
+| `0.2.2-rc.5` | Supported (previous baseline) | typecheck, build, Vitest suite, remote/client smoke, fifteen-version source matrix |
+| `0.3.0-rc.1` | Supported (previous baseline) | typecheck, build, Vitest suite, remote/client smoke, fifteen-version source matrix; DSH 0.3 store/data split, React 19, Cordis 4.2 |
+| `0.3.0-rc.2` | Supported (primary baseline) | typecheck, build, Vitest suite, remote/client smoke, fifteen-version source matrix; rc.2 CUA-bundle retirement does not touch plugin surfaces |
 | `0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.5-rc.3` | Not supported | contract differences too large; see section 4 |
 | `0.1.6-alpha.x` | Not supported | same generation as 0.1.5; not individually verified |
 | `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | Not supported | strict-peer install fails because these alpha lines require incompatible Cordis alpha graphs; the supported line pins Cordis 4.2.0. No tests run. |
 | `0.2.3-alpha.4` | Not supported | strict-peer install fails: it requires Cordis `~4.2.0-alpha.3`; the rc line pins Cordis 4.2.0. No tests run. |
 | `0.3.0-alpha.1` | Not supported | install, typecheck, and build pass, but 120/633 tests fail against its alpha ABI graph; the alpha generation is explicitly unsupported until adopted. |
-| future `0.3.x` | Not declared | only `0.3.0-rc.1` is matrix-verified; each new 0.3 release requires a new probe and declaration |
+| future `0.3.x` | Not declared | only the listed 0.3 releases are matrix-verified; each new 0.3 release requires a new probe and declaration |
 
 Upgrade-guide review for `0.2.2-rc.5` → `0.3.0-rc.1`: the plugin adapted the DSH 0.3 React 19 client runtime,
 DSH 0.3 slot standard props and client package entry points, and the 0.3 session-store/session-data split in its
-test harness. The plugin uses no removed rewind, exec-host, or agent-creation surfaces. The local fourteen-version
-source matrix directly exercises the new graph; see [verification](../verification.md).
+test harness. The plugin uses no removed rewind, exec-host, or agent-creation surfaces.
 
-The DSH peer ranges and `engines.dsh` in `package.json` cover exactly the fourteen verified versions:
+Upgrade-guide review for `0.3.0-rc.1` → `0.3.0-rc.2`: the only guide item retires the optional
+`@deepseek-ai/dsh-cua-bundle` and moves Computer use to the built-in `ui-cua.enabled` profile setting. The plugin
+consumes no CUA package, service, or configuration row, so the adaptation is declaration-only. The local
+fifteen-version source matrix directly exercises both 0.3 graphs; see [verification](../verification.md).
+
+The DSH peer ranges and `engines.dsh` in `package.json` cover exactly the fifteen verified versions:
 
 ```text
 verified engines.dsh / peer ranges / dsh.compatibility.dshReleases:
-  0.1.7-rc.2 || 0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.3.0-rc.1
+  0.1.7-rc.2 || 0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2
 ```
 
 Token compatibility (0.4.0): the Pane consumes 41 static host design tokens plus one runtime
 `--dsh-content-font-size` variable. The audit in `scripts/verify/token-coverage.mjs` checks that every static
-token is defined by `@deepseek-ai/dsh-client-ui-theme` for every version above (2026-12-13: all present, including
-`0.3.0-rc.1`); the runtime variable has a CSS fallback. No per-version fallback block is needed today; adding a host token requires
+token is defined by `@deepseek-ai/dsh-client-ui-theme` for every version above (2026-12-14: all present, including
+`0.3.0-rc.2`); the runtime variable has a CSS fallback. No per-version fallback block is needed today; adding a host token requires
 updating `scripts/verify/token-coverage.inventory.json` and passing the gate in `npm run check`.
 
 `engines.dsh` lists exactly the matrix-verified releases; DSH's compatibility gate evaluates it with
 `includePrerelease`, so prereleases must be listed explicitly. Every new DSH release, including a future 0.3.x,
 requires matrix evidence and an explicit declaration. A range pass is not a substitute for matrix evidence: if a
 later release changes a surface the plugin uses, fix forward or narrow the range in a new plugin release.
-`0.1.7-rc.1` is excluded; the minimum is `0.1.7-rc.2`. DSH 0.3.0-rc.1 requires Node 24.22.3+ and React 19; the
+`0.1.7-rc.1` is excluded; the minimum is `0.1.7-rc.2`. DSH 0.3.0-rc.1/rc.2 require Node 24.22.3+ and React 19; the
 plugin keeps the older 0.2-line tests passing through its compatibility test harness.
 
 ## 2. Version differences
 
-### 2.0 `0.3.0-rc.1`
+### 2.0 `0.3.0-rc.1` / `0.3.0-rc.2`
 
 DSH 0.3 moves the Web/Desktop client to React 19, splits `@deepseek-ai/dsh-session` into the session-store and
 session-data layers, adds required slot standard props, and requires Node 24.22.3+ in the DSH runtime. The Pane
 keeps the same document UI; the test harness mounts the 0.3 store/data providers and normalizes the old
-synchronous `sessions.create` call for tests. See the compatibility rows above and [verification](../verification.md).
+synchronous `sessions.create` call for tests. `0.3.0-rc.2` adds no plugin-facing break; its guide only retires
+the optional Computer use bundle. See the compatibility rows above and [verification](../verification.md).
 
 ### 2.1 `0.1.7-rc.2` / `0.2.0` vs `0.2.1-rc.1+`
 

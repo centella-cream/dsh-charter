@@ -56,8 +56,9 @@ for (const version of DECLARED) {
     throw new Error(`engines.dsh ${engineRange} does not admit declared version ${version}`)
   }
 }
-if (!semver.satisfies('0.3.0-rc.1', engineRange, { includePrerelease: true })) {
-  throw new Error('engines.dsh must admit the verified 0.3.0-rc.1 release')
+const newestDeclared = [...DECLARED].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1)
+if (!semver.satisfies(newestDeclared, engineRange, { includePrerelease: true })) {
+  throw new Error(`engines.dsh must admit the newest declared DSH ${newestDeclared} release`)
 }
 const SENTINELS = {
   minimum: DECLARED[0],

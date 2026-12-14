@@ -2,9 +2,9 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
-[![DSH](https://img.shields.io/badge/DSH-14%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
+[![DSH](https://img.shields.io/badge/DSH-15%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.0 published](https://img.shields.io/badge/status-0.4.0%20published-brightgreen)](#status)
+[![Status: 0.4.1 release candidate](https://img.shields.io/badge/status-0.4.1%20release%20candidate-yellow)](#status)
 
 English | [中文](README.zh.md)
 
@@ -12,18 +12,18 @@ English | [中文](README.zh.md)
 
 `dsh-charter` is a durable, user-owned session contract for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Goals, hard constraints, deliverables, evidence, and dependency relationships survive compaction and remain visible and editable.
 
-![Charter Pane](docs/assets/charter-pane-0.4.0.png)
+![Charter Pane](docs/assets/charter-pane-0.4.1.png)
 
-The Pane keeps the workspace, Review Center, and Diagnostics in one document column. This 0.4.0 screenshot crops the right-hand `.charter-root` from a synthetic English demo session at a 1440px Web viewport (device scale factor 2), follows the system light theme, and uses English UI and contract text. The dependency graph is unchanged in this release and is documented separately; the Pane remains the primary surface.
+The Pane keeps the workspace, Review Center, and Diagnostics in one document column. This 0.4.1 screenshot crops the right-hand `.charter-root` from a synthetic English demo session at a 1440px Web viewport (device scale factor 2), follows the system light theme, and uses English UI and contract text. The dependency graph is unchanged in this release and is documented separately; the Pane remains the primary surface.
 
 ## Status
 
-- **Current published release:** `0.4.0` — full contract-capability upgrade: execution contract, execution memory, relation upkeep, compaction-delta drafts, and history-completion scan; published 2026-12-14.
-- **Previous release:** `0.3.5` — published 2026-12-01; 0.4.0 passed the protected candidate/promotion gates and moved both npm `latest` and `next`.
-- **Published 2026-12-14:** npm `latest`/`next` and GitHub Release `v0.4.0`; exact tarball digest in root `SHA256SUMS`. 0.4.0 passed source gates, 14-version compatibility, protected candidate/promotion gates, and local Web/Desktop human acceptance.
+- **Current release candidate:** `0.4.1` — DSH `0.3.0-rc.2` compatibility patch: declarations and matrix expanded to fifteen versions, with no feature/record/prompt change; locally accepted and moving through the protected release workflow.
+- **Latest published release:** `0.4.0` — published 2026-12-14; full contract-capability upgrade (execution contract, execution memory, relation upkeep, compaction-delta drafts, history-completion scan).
+- **Pending publication:** `0.4.1` passed source gates and the 15-version compatibility matrix; it is a release candidate until promotion moves npm `latest`/`next` and GitHub Release `v0.4.1`.
 - **Previous release:** `0.3.4` — opt-in, consent-gated draft calibration: semantic aggregation, readable rewriting, original-vs-calibrated review, `c-*` apply provenance, and real-model calibration status/diagnostics. **Published 2026-11-25** (SHA-256 `954efd67…`).
 - **Earlier release:** `0.3.3` — structured draft extraction and automatic language following; `0.3.2`, `0.3.1`, `0.3.0` are earlier baselines.
-- **Primary DSH baseline:** `0.3.0-rc.1`; 14 declared DSH versions are source-matrix verified. 0.4.0 supports DSH 0.3, React 19, and Node 24.
+- **Primary DSH baseline:** `0.3.0-rc.2`; 15 declared DSH versions are source-matrix verified. 0.4.1 supports DSH 0.3, React 19, and Node 24.
 - `0.4.0` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
 
 ## Core capabilities
@@ -40,24 +40,24 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Install
 
-The latest published release is `0.4.0`:
+The current release candidate is `0.4.1`; the latest published release remains `0.4.0` until promotion:
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.4.0
-# offline / exact artifact:
-npm pack dsh-charter@0.4.0
-dsh plugin --profile web add ./dsh-charter-0.4.0.tgz
+# exact candidate artifact before npm promotion:
+dsh plugin --profile web add ./dsh-charter-0.4.1.tgz
+# after promotion:
+dsh plugin --profile web add dsh-charter@0.4.1
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.
 
 ### Update and rollback
 
-Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.3.5`; before that `0.3.4`); records written by `0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` remain readable without migration.
+Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.4.0`; before that `0.3.5`); records written by `0.3.2`–`0.4.0` remain readable without migration.
 
 ### Requirements
 
-- DSH versions listed in the [compatibility matrix](docs/design/compatibility.md); primary baseline `0.3.0-rc.1`.
+- DSH versions listed in the [compatibility matrix](docs/design/compatibility.md); primary baseline `0.3.0-rc.2`.
 - Node.js `^22.19.0 || ^24.22.3 || >=26.13.1`.
 - Web or Desktop profile. `0.2.1+` is required for per-Peer Remote authorization.
 
@@ -124,7 +124,8 @@ Calibration sends compaction draft text and current charter items to the configu
 | `0.2.0-rc.1` / `0.2.0-rc.2` | Supported |
 | `0.2.1-rc.1` … `0.2.1-rc.5` | Supported |
 | `0.2.2-rc.1` … `0.2.2-rc.5` | Supported |
-| `0.3.0-rc.1` | Supported (primary baseline) |
+| `0.3.0-rc.1` | Supported (previous baseline) |
+| `0.3.0-rc.2` | Supported (primary baseline) |
 | `0.3.0-alpha.1` | Not supported |
 
 The exact `dshReleases`/peer list is the matrix-verified support set; DSH 0.3 requires React 19 and Node 24.22.3+ in the client runtime. See [compatibility](docs/design/compatibility.md).
