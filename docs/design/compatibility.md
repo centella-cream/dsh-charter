@@ -40,7 +40,7 @@ This document answers three questions:
 | `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | Not supported | strict-peer install fails because these alpha lines require incompatible Cordis alpha graphs; the supported line pins Cordis 4.2.0. No tests run. |
 | `0.2.3-alpha.4` | Not supported | strict-peer install fails: it requires Cordis `~4.2.0-alpha.3`; the rc line pins Cordis 4.2.0. No tests run. |
 | `0.3.0-alpha.1` | Not supported | install, typecheck, and build pass, but 120/633 tests fail against its alpha ABI graph; the alpha generation is explicitly unsupported until adopted. |
-| future `0.3.x` | Not declared | only the listed 0.3 releases are matrix-verified; each new 0.3 release requires a new probe and declaration |
+| future `0.3.x` | Range-admitted | `engines.dsh`/peer ranges admit future 0.3.x without a rebuild; they are not matrix-verified until `compat-matrix --discover` probes them |
 
 Upgrade-guide review for `0.2.2-rc.5` → `0.3.0-rc.1`: the plugin adapted the DSH 0.3 React 19 client runtime,
 DSH 0.3 slot standard props and client package entry points, and the 0.3 session-store/session-data split in its
@@ -51,11 +51,14 @@ Upgrade-guide review for `0.3.0-rc.1` → `0.3.0-rc.2`: the only guide item reti
 consumes no CUA package, service, or configuration row, so the adaptation is declaration-only. The local
 fifteen-version source matrix directly exercises both 0.3 graphs; see [verification](../verification.md).
 
-The DSH peer ranges and `engines.dsh` in `package.json` cover exactly the fifteen verified versions:
+`dsh.compatibility.dshReleases` lists the exact fifteen matrix-verified versions. `engines.dsh` and every DSH peer range use bounded generation ranges so future 0.3.x releases are admitted without a plugin rebuild:
 
 ```text
-verified engines.dsh / peer ranges / dsh.compatibility.dshReleases:
+verified dsh.compatibility.dshReleases (exact matrix evidence):
   0.1.7-rc.2 || 0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2
+
+bounded compatibility range for engines.dsh / peer ranges:
+  0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0
 ```
 
 Token compatibility (0.4.0): the Pane consumes 41 static host design tokens plus one runtime
@@ -64,10 +67,13 @@ token is defined by `@deepseek-ai/dsh-client-ui-theme` for every version above (
 `0.3.0-rc.2`); the runtime variable has a CSS fallback. No per-version fallback block is needed today; adding a host token requires
 updating `scripts/verify/token-coverage.inventory.json` and passing the gate in `npm run check`.
 
-`engines.dsh` lists exactly the matrix-verified releases; DSH's compatibility gate evaluates it with
-`includePrerelease`, so prereleases must be listed explicitly. Every new DSH release, including a future 0.3.x,
-requires matrix evidence and an explicit declaration. A range pass is not a substitute for matrix evidence: if a
-later release changes a surface the plugin uses, fix forward or narrow the range in a new plugin release.
+`engines.dsh` uses the bounded ranges above; DSH's compatibility gate evaluates it with `includePrerelease`.
+Future 0.3.x releases (including `0.3.0` stable and later 0.3.x RCs) are admitted without a plugin rebuild; known
+incompatible alpha lines and `0.4.0+` remain excluded. `dsh.compatibility.dshReleases` and the matrix remain the
+exact evidence set; new versions are still probed with `compat-matrix --discover`. A range pass is not a
+substitute for matrix evidence: if a later release changes a surface the plugin uses, fix forward or narrow the
+range in a new plugin release. This bounded-range policy was introduced in 0.3.0, accidentally narrowed to an
+exact list in 0.4.0/0.4.1, and restored in 0.4.2.
 `0.1.7-rc.1` is excluded; the minimum is `0.1.7-rc.2`. DSH 0.3.0-rc.1/rc.2 require Node 24.22.3+ and React 19; the
 plugin keeps the older 0.2-line tests passing through its compatibility test harness.
 

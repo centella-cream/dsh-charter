@@ -4,6 +4,12 @@
 
 记录 `dsh-charter` 的重要变更。DSH 插件 ABI 仍在演进，项目保持 pre-1.0 版本线。
 
+## 0.4.2 — 2026-12-14（发布候选）
+
+- 恢复有界 DSH 兼容范围策略：`engines.dsh` 与 DSH peer 范围放行未来 0.3.x（及未来 0.2.2 RC），无需逐个小版本
+  重建；同时排除已知不兼容的 alpha 线与 0.4.0+；`dsh.compatibility.dshReleases` 仍记录精确的 15 版本矩阵证据。
+  修复 0.4.0/0.4.1 引入的精确列表回退。
+
 ## 0.4.1 — 2026-12-14（已发布）
 
 - DSH `0.3.0-rc.2` 兼容补丁：加入 `engines.dsh`、全部 DSH peer 范围与 `dsh.compatibility.dshReleases`；

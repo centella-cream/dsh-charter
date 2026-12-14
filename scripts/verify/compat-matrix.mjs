@@ -23,12 +23,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PACKAGE = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 const DECLARED = Object.keys(PACKAGE.dsh?.compatibility?.dshReleases ?? {})
 if (DECLARED.length < 2) throw new Error('package.json has no dsh.compatibility.dshReleases declaration')
-const declaredRange = DECLARED.join(' || ')
 const peers = Object.entries(PACKAGE.peerDependencies ?? {})
   .filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
-if (peers.some(([, range]) => range !== declaredRange)) {
-  throw new Error('DSH peer ranges disagree with dsh.compatibility.dshReleases')
-}
+const peerRanges = [...new Set(peers.map(([, range]) => range))]
+if (peerRanges.length !== 1) throw new Error('DSH peer ranges are not uniform')
+const peerRange = peerRanges[0]
 const EXPECTED_DSH_PEERS = [
   '@deepseek-ai/dsh-agent',
   '@deepseek-ai/dsh-api-gateway',
@@ -51,6 +50,9 @@ const engineRange = PACKAGE.engines?.dsh
 if (typeof engineRange !== 'string' || engineRange.trim() === '') {
   throw new Error('engines.dsh is missing')
 }
+if (peerRange !== engineRange) {
+  throw new Error('DSH peer ranges must use the same bounded compatibility range as engines.dsh')
+}
 for (const version of DECLARED) {
   if (!semver.satisfies(version, engineRange, { includePrerelease: true })) {
     throw new Error(`engines.dsh ${engineRange} does not admit declared version ${version}`)
@@ -59,6 +61,9 @@ for (const version of DECLARED) {
 const newestDeclared = [...DECLARED].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).at(-1)
 if (!semver.satisfies(newestDeclared, engineRange, { includePrerelease: true })) {
   throw new Error(`engines.dsh must admit the newest declared DSH ${newestDeclared} release`)
+}
+if (!semver.satisfies('0.3.0-rc.99', engineRange, { includePrerelease: true })) {
+  throw new Error('engines.dsh must admit future 0.3.x prereleases without a plugin rebuild')
 }
 const SENTINELS = {
   minimum: DECLARED[0],

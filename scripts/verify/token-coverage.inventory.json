@@ -20,7 +20,7 @@
       "0.3.0-rc.2"
     ],
     "method": "npm pack each version; extract CSS custom-property definitions from package/lib/**/*.js and *.css",
-    "note": "Declared DSH versions from package.json engines.dsh. All static host tokens used by charter.css are defined in every version; 0.3.0-rc.2 audited 2026-12-14."
+    "note": "Matrix-verified DSH versions from package.json dsh.compatibility.dshReleases. All static host tokens used by charter.css are defined in every version; 0.3.0-rc.2 audited 2026-12-14. engines.dsh/peers use bounded generation ranges so future 0.3.x releases are admitted without a rebuild."
   },
   "css": "src/client/charter.css",
   "staticVars": [

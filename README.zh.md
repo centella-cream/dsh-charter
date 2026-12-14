@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-15%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.1 published](https://img.shields.io/badge/status-0.4.1%20published-brightgreen)](#状态)
+[![Status: 0.4.2 release candidate](https://img.shields.io/badge/status-0.4.2%20release%20candidate-yellow)](#状态)
 
 [English](README.md) | 中文
 
@@ -12,18 +12,18 @@
 
 `dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的会话契约插件。目标、硬约束、交付物、证据和依赖关系在上下文压缩后仍然保留，并且始终可查看、可编辑。
 
-![会话契约 Pane](docs/assets/charter-pane-0.4.1.zh.png)
+![会话契约 Pane](docs/assets/charter-pane-0.4.2.zh.png)
 
-Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.1 截图从合成的中文演示会话中裁剪右侧 `.charter-root`，使用 1440px Web viewport（device scale factor 2）、跟随系统浅色主题，UI 和契约文本均为中文。依赖关系图在本次发布中未变，另行文档说明；Pane 仍是主要界面。
+Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.2 截图从合成的中文演示会话中裁剪右侧 `.charter-root`，使用 1440px Web viewport（device scale factor 2）、跟随系统主题（采集时为深色），UI 和契约文本均为中文。依赖关系图在本次发布中未变，另行文档说明；Pane 仍是主要界面。
 
 ## 状态
 
-- **当前已发布：**`0.4.1` — DSH `0.3.0-rc.2` 兼容补丁：声明与兼容矩阵扩到十五个版本，无 feature/record/prompt 变更；2026-12-14 发布。
-- **上一发布：**`0.4.0` — 2026-12-14 发布；完整契约功能升级（执行契约、执行记忆、关系持续建设、压缩增量草案与历史补全扫描）。
+- **当前发布候选：**`0.4.2` — 恢复有界兼容范围策略：未来 `0.3.x` 无需逐个小版本重建；`dsh.compatibility.dshReleases` 保留 15 个矩阵已验证版本。
+- **最新已发布：**`0.4.1` — DSH `0.3.0-rc.2` 精确声明补丁；2026-12-14 发布。
 - **上一版本：**`0.3.4` — opt-in、consent 门禁的草案校准：语义聚合、可读改写、原文/校准稿审阅、`c-*` apply provenance、真实模型校准状态与诊断。**2026-11-25 已发布**（SHA-256 `954efd67…`）。
 - **更早版本：**`0.3.3` — 结构化草案抽取与自动语言跟随；`0.3.2`、`0.3.1`、`0.3.0` 是更早基线。
-- **主要 DSH 基线：**`0.3.0-rc.2`；十五个声明版本通过源码矩阵验证。0.4.1 支持 DSH 0.3 / React 19 / Node 24。
-- `0.4.0` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
+- **主要 DSH 基线：**`0.3.0-rc.2`；十五个声明版本通过源码矩阵验证。0.4.2 支持 DSH 0.3 / React 19 / Node 24。
+- `0.4.1` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
 
 ## 核心能力
 
@@ -39,13 +39,13 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.1
 
 ## 安装
 
-最新已发布版本是 `0.4.1`：
+当前发布候选是 `0.4.2`；promotion 前最新已发布版本仍为 `0.4.1`：
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.4.1
-# 离线 / 精确 artifact：
-npm pack dsh-charter@0.4.1
-dsh plugin --profile web add ./dsh-charter-0.4.1.tgz
+# npm promotion 前：使用精确候选 artifact
+dsh plugin --profile web add ./dsh-charter-0.4.2.tgz
+# promotion 完成后：
+dsh plugin --profile web add dsh-charter@0.4.2
 ```
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。

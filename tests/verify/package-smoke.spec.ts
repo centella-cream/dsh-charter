@@ -28,7 +28,7 @@ afterAll(() => {
 
 
 describe('published DSH compatibility metadata', () => {
-  const verified = [
+  const verifiedList = [
     '0.1.7-rc.2',
     '0.2.0-rc.1',
     '0.2.0-rc.2',
@@ -44,27 +44,25 @@ describe('published DSH compatibility metadata', () => {
     '0.2.2-rc.5',
     '0.3.0-rc.1',
     '0.3.0-rc.2',
-  ].join(' || ')
+  ]
+  const compatibilityRange = '0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0'
   // DSH's compatibility gate evaluates `engines.dsh` with includePrerelease and,
-  // when present, ignores peer ranges for admission. Every verified release is
-  // listed explicitly; a future DSH line requires a new declaration and matrix run.
-  const engines = verified
-
-  it('keeps the declared DSH releases and every DSH peer range in sync with the verified matrix', () => {
+  // when present, ignores peer ranges for admission. The bounded 0.3 range admits
+  // future 0.3.x releases without a plugin rebuild; dshReleases remains the exact
+  // matrix-verified evidence set.
+  it('keeps the matrix-verified releases and bounded compatibility ranges in sync', () => {
     const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
       engines: Record<string, string>
       peerDependencies: Record<string, string>
       dsh?: { compatibility?: { dshReleases?: Record<string, string> } }
     }
-    expect(pkg.engines.dsh).toBe(engines)
-    expect(engines).toContain('0.2.2-rc.5')
-    expect(engines).toContain('0.3.0-rc.1')
-    expect(engines).toContain('0.3.0-rc.2')
+    expect(pkg.engines.dsh).toBe(compatibilityRange)
+    expect(compatibilityRange).toContain('>=0.3.0-rc.1 <0.4.0-0')
     const peers = Object.entries(pkg.peerDependencies).filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
     expect(peers.length).toBeGreaterThan(0)
-    for (const [name, range] of peers) expect(range, name).toBe(verified)
+    for (const [name, range] of peers) expect(range, name).toBe(compatibilityRange)
     const releases = pkg.dsh?.compatibility?.dshReleases ?? {}
-    expect(Object.keys(releases).sort()).toEqual(verified.split(' || ').sort())
+    expect(Object.keys(releases).sort()).toEqual([...verifiedList].sort())
     for (const [version, status] of Object.entries(releases)) expect(status, version).toBe('compatible')
   })
 })

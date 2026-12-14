@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-15%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.1 published](https://img.shields.io/badge/status-0.4.1%20published-brightgreen)](#status)
+[![Status: 0.4.2 release candidate](https://img.shields.io/badge/status-0.4.2%20release%20candidate-yellow)](#status)
 
 English | [中文](README.zh.md)
 
@@ -12,18 +12,18 @@ English | [中文](README.zh.md)
 
 `dsh-charter` is a durable, user-owned session contract for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Goals, hard constraints, deliverables, evidence, and dependency relationships survive compaction and remain visible and editable.
 
-![Charter Pane](docs/assets/charter-pane-0.4.1.png)
+![Charter Pane](docs/assets/charter-pane-0.4.2.png)
 
-The Pane keeps the workspace, Review Center, and Diagnostics in one document column. This 0.4.1 screenshot crops the right-hand `.charter-root` from a synthetic English demo session at a 1440px Web viewport (device scale factor 2), follows the system light theme, and uses English UI and contract text. The dependency graph is unchanged in this release and is documented separately; the Pane remains the primary surface.
+The Pane keeps the workspace, Review Center, and Diagnostics in one document column. This 0.4.2 screenshot crops the right-hand `.charter-root` from a synthetic English demo session at a 1440px Web viewport (device scale factor 2), follows the system theme (dark at capture time), and uses English UI and contract text. The dependency graph is unchanged in this release and is documented separately; the Pane remains the primary surface.
 
 ## Status
 
-- **Current published release:** `0.4.1` — DSH `0.3.0-rc.2` compatibility patch: declarations and matrix expanded to fifteen versions, with no feature/record/prompt change; published 2026-12-14.
-- **Previous release:** `0.4.0` — published 2026-12-14; full contract-capability upgrade (execution contract, execution memory, relation upkeep, compaction-delta drafts, history-completion scan).
+- **Current release candidate:** `0.4.2` — restores bounded compatibility ranges so future `0.3.x` releases need no per-version rebuild; `dsh.compatibility.dshReleases` keeps the 15 matrix-verified versions.
+- **Latest published release:** `0.4.1` — DSH `0.3.0-rc.2` exact-declaration patch; published 2026-12-14.
 - **Previous release:** `0.3.4` — opt-in, consent-gated draft calibration: semantic aggregation, readable rewriting, original-vs-calibrated review, `c-*` apply provenance, and real-model calibration status/diagnostics. **Published 2026-11-25** (SHA-256 `954efd67…`).
 - **Earlier release:** `0.3.3` — structured draft extraction and automatic language following; `0.3.2`, `0.3.1`, `0.3.0` are earlier baselines.
-- **Primary DSH baseline:** `0.3.0-rc.2`; 15 declared DSH versions are source-matrix verified. 0.4.1 supports DSH 0.3, React 19, and Node 24.
-- `0.4.0` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
+- **Primary DSH baseline:** `0.3.0-rc.2`; 15 declared DSH versions are source-matrix verified. 0.4.2 supports DSH 0.3, React 19, and Node 24.
+- `0.4.1` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
 
 ## Core capabilities
 
@@ -39,13 +39,13 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Install
 
-The latest published release is `0.4.1`:
+The current release candidate is `0.4.2`; the latest published release remains `0.4.1` until promotion:
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.4.1
-# offline / exact artifact:
-npm pack dsh-charter@0.4.1
-dsh plugin --profile web add ./dsh-charter-0.4.1.tgz
+# exact candidate artifact before npm promotion:
+dsh plugin --profile web add ./dsh-charter-0.4.2.tgz
+# after promotion:
+dsh plugin --profile web add dsh-charter@0.4.2
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.

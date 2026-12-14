@@ -12,6 +12,7 @@ tagging.
 
 ## Current state (2026-12-14)
 
+- **Release candidate:** `0.4.2` — restores the bounded DSH compatibility-range policy (future 0.3.x admitted without a rebuild; exact `dshReleases` matrix evidence retained).
 - **Released:** `0.4.1` — DSH `0.3.0-rc.2` compatibility patch; candidate run `49282335676`, promotion run `49284751253`, SHA-256 `8f7872c7…`; tag `v0.4.1` targets `a48b452`; npm `latest`/`next` and GitHub Release `v0.4.1` are public.
 - **Previous release:** `0.4.0` — full contract-capability upgrade; candidate run `49225615419`, promotion run `49227037948`, SHA-256 `5f91344c…`; tag `v0.4.0` targets `2d02f9d`; npm `latest`/`next` and GitHub Release `v0.4.0` are public.
 - **Previous release:** `0.3.5` — draft apply contract/state/target-edit fixes; published 2026-12-01 via protected Release candidate run `46689042788` and Promotion run `46692366346`. Exact tarball SHA-256 `b13f7c68…` (root `SHA256SUMS`); tag `v0.3.5` targets `1046e49`; npm `latest`/`next` and GitHub Release `v0.3.5` are public.

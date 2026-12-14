@@ -16,7 +16,7 @@ silently truncated; the browser bundle stays a single self-contained factory; th
 ## Version line — read these before assuming a version or scope
 
 - `docs/design/version-roadmap.md` (Chinese `version-roadmap.zh.md` is normative when details differ) owns the
-  version line and scope boundaries. Latest published release: `0.3.5` (2026-12-01); next development line: `0.4.0` (planned). The 0.1
+  version line and scope boundaries. Latest published release: `0.4.1` (2026-12-14); current release candidate: `0.4.2` (bounded compatibility-range correction). The 0.1
   release history remains immutable.
 - **Versioning from `0.2.0` onward:** never use an `rc` suffix. Use plain increments such as `0.2.0`, `0.2.1`,
   `0.2.2`; no `0.2.0-rc.1`, no `0.2.1-rc.1`. Internal design-stage labels may use alpha/beta only if they are
@@ -121,10 +121,11 @@ unrelated Sessions. A test run is not complete until those Sessions have been re
 ranges moved to seven versions while `dsh.compatibility.dshReleases` and the docs lagged. Artifact digests were
 re-recorded across many separate commits because the tree changed after evidence was written.
 
-**Rule:** update every declaration in the same change: `package.json` `version`, `engines.dsh`, every
-`@deepseek-ai/dsh-*` peer range, `dsh.compatibility.dshReleases`, `package-lock.json`, `README.md`/`README.zh.md`
-(requirements, matrix, install/update snippets), `docs/design/compatibility.md`, `docs/verification.md`,
-`CHANGELOG.md`/`CHANGELOG.zh.md`, `docs/release-notes/<version>.md`, and the tracked root `SHA256SUMS`. Only then
+**Rule:** update every declaration in the same change: `package.json` `version`, the bounded `engines.dsh` /
+`@deepseek-ai/dsh-*` peer range, the exact `dsh.compatibility.dshReleases` matrix-evidence set, `package-lock.json`,
+`README.md`/`README.zh.md` (requirements, matrix, install/update snippets), `docs/design/compatibility.md`,
+`docs/verification.md`, `CHANGELOG.md`/`CHANGELOG.zh.md`, `docs/release-notes/<version>.md`, and the tracked root
+`SHA256SUMS`. Only then
 build the artifact, and only after that tag, release, and publish. The tag, GitHub assets, and npm version are
 immutable once public.
 
@@ -184,9 +185,10 @@ npm requirement. Never rebuild after tagging.
 Every version push or release must run a compatibility regression across **all declared DSH versions and every new DSH
 version that is not yet tracked**. This is a release requirement, not optional evidence.
 
-- Declared versions are the exact set repeated in `package.json` `engines.dsh`, every
-  `@deepseek-ai/dsh-*` peer range, and `dsh.compatibility.dshReleases`. Run typecheck, build, and the full test suite
-  against each one in an isolated dependency graph.
+- `engines.dsh` and every `@deepseek-ai/dsh-*` peer range use bounded generation ranges (for example
+  `>=0.3.0-rc.1 <0.4.0-0`) so future 0.3.x releases do not require a plugin rebuild. `dsh.compatibility.dshReleases`
+  records the exact matrix-verified evidence set; run typecheck, build, and the full test suite against every
+  verified version in an isolated dependency graph.
 - Before the run, discover the current untracked DSH surface: npm `dist-tags` (`latest`, `next`), the newest published
   versions, and any new release that appeared since the last matrix. Probe those versions with typecheck/build/tests
   even when they are not declared yet.
@@ -194,8 +196,9 @@ version that is not yet tracked**. This is a release requirement, not optional e
   pushes. Record the exact Node/npm versions and every resolved `@deepseek-ai/dsh-*` version in the evidence.
 - Any missing package, peer drift, silent drop, or version auto-resolution is a failure. Do not hide it with
   `--legacy-peer-deps`, `--force`, by deleting dependencies, or by declaring a matrix PASS from stale `.tmp/` data.
-- If a new DSH version passes, add it to all declaration sites and docs in one change. If it fails, either fix the
-  adapter or keep it explicitly unsupported in the release notes; never silently claim compatibility.
+- If a new DSH version passes, add it to the matrix evidence sites (`dsh.compatibility.dshReleases`, lockfile,
+  docs) in one change; the bounded range already admits it. If a range-admitted version fails, fix the adapter or
+  narrow the range in a new release; never silently claim compatibility.
 - The compatibility result is a pre-push/pre-release gate: a failing minimum or current version blocks the branch push
   for a release candidate, main push, tag, and npm publish.
 - Gateway and browser acceptance remain separate gates; a green source matrix does not replace exact-artifact,
