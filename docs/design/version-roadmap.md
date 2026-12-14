@@ -5,8 +5,8 @@ English | [中文](version-roadmap.zh.md)
 > This English file is a non-normative summary. The Chinese roadmap is normative when details differ.
 >
 > **Status:** Active — version and scope authority.
-> **Version scope:** 0.1 history, the published 0.2 line, published 0.3.0 through 0.3.5, published 0.4.0, and the 0.4.1 release candidate.
-> **Baseline:** 2026-12-14; `0.4.1` is the DSH `0.3.0-rc.2` compatibility patch; `0.4.0` was published on 2026-12-14 (candidate `49225615419` / promotion `49227037948`, SHA-256 `5f91344c…`). `0.2.2` and `0.3.0`–`0.3.5` are published (`0.3.3` on 2026-11-24, `0.3.4` on 2026-11-25, `0.3.5` on 2026-12-01); `0.3.4` was the draft-calibration patch line (authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)); `0.4.0` is the decided full contract-capability upgrade (authority: [charter-execution-v1.zh.md](charter-execution-v1.zh.md); scope revised 2026-12-08: compaction-delta drafts became the primary capability, relation upkeep was added, release gates are E1–E5).
+> **Version scope:** 0.1 history, the published 0.2 line, published 0.3.0 through 0.3.5, and published 0.4.0/0.4.1.
+> **Baseline:** 2026-12-14; `0.4.1` is the published DSH `0.3.0-rc.2` compatibility patch; `0.4.0` was published on 2026-12-14 (candidate `49225615419` / promotion `49227037948`, SHA-256 `5f91344c…`). `0.2.2` and `0.3.0`–`0.3.5` are published (`0.3.3` on 2026-11-24, `0.3.4` on 2026-11-25, `0.3.5` on 2026-12-01); `0.3.4` was the draft-calibration patch line (authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)); `0.4.0` is the decided full contract-capability upgrade (authority: [charter-execution-v1.zh.md](charter-execution-v1.zh.md); scope revised 2026-12-08: compaction-delta drafts became the primary capability, relation upkeep was added, release gates are E1–E5).
 > **Authority:** Chinese [version-roadmap.zh.md](version-roadmap.zh.md) is normative for scope.
 > **Supersedes / Superseded by:** none / none
 

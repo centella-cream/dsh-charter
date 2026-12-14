@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-15%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.1 release candidate](https://img.shields.io/badge/status-0.4.1%20release%20candidate-yellow)](#状态)
+[![Status: 0.4.1 published](https://img.shields.io/badge/status-0.4.1%20published-brightgreen)](#状态)
 
 [English](README.md) | 中文
 
@@ -18,9 +18,8 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.1
 
 ## 状态
 
-- **当前发布候选：**`0.4.1` — DSH `0.3.0-rc.2` 兼容补丁：声明与兼容矩阵扩到十五个版本，无 feature/record/prompt 变更；已通过本地源码/兼容/人工验收，正在走受保护的发布流程。
-- **最新已发布：**`0.4.0` — 2026-12-14 发布；完整契约功能升级（执行契约、执行记忆、关系持续建设、压缩增量草案与历史补全扫描）。
-- **待发布：**`0.4.1` 通过源码门禁与 15 版本兼容矩阵，当前为 release candidate；promotion 完成后移动 npm `latest`/`next` 与 GitHub Release `v0.4.1`。
+- **当前已发布：**`0.4.1` — DSH `0.3.0-rc.2` 兼容补丁：声明与兼容矩阵扩到十五个版本，无 feature/record/prompt 变更；2026-12-14 发布。
+- **上一发布：**`0.4.0` — 2026-12-14 发布；完整契约功能升级（执行契约、执行记忆、关系持续建设、压缩增量草案与历史补全扫描）。
 - **上一版本：**`0.3.4` — opt-in、consent 门禁的草案校准：语义聚合、可读改写、原文/校准稿审阅、`c-*` apply provenance、真实模型校准状态与诊断。**2026-11-25 已发布**（SHA-256 `954efd67…`）。
 - **更早版本：**`0.3.3` — 结构化草案抽取与自动语言跟随；`0.3.2`、`0.3.1`、`0.3.0` 是更早基线。
 - **主要 DSH 基线：**`0.3.0-rc.2`；十五个声明版本通过源码矩阵验证。0.4.1 支持 DSH 0.3 / React 19 / Node 24。
@@ -40,13 +39,13 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.1
 
 ## 安装
 
-当前发布候选是 `0.4.1`；promotion 前最新已发布版本仍为 `0.4.0`：
+最新已发布版本是 `0.4.1`：
 
 ```bash
-# npm promotion 前：使用精确候选 artifact
-dsh plugin --profile web add ./dsh-charter-0.4.1.tgz
-# promotion 完成后：
 dsh plugin --profile web add dsh-charter@0.4.1
+# 离线 / 精确 artifact：
+npm pack dsh-charter@0.4.1
+dsh plugin --profile web add ./dsh-charter-0.4.1.tgz
 ```
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。

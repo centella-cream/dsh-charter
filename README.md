@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-15%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.1 release candidate](https://img.shields.io/badge/status-0.4.1%20release%20candidate-yellow)](#status)
+[![Status: 0.4.1 published](https://img.shields.io/badge/status-0.4.1%20published-brightgreen)](#status)
 
 English | [中文](README.zh.md)
 
@@ -18,9 +18,8 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Status
 
-- **Current release candidate:** `0.4.1` — DSH `0.3.0-rc.2` compatibility patch: declarations and matrix expanded to fifteen versions, with no feature/record/prompt change; locally accepted and moving through the protected release workflow.
-- **Latest published release:** `0.4.0` — published 2026-12-14; full contract-capability upgrade (execution contract, execution memory, relation upkeep, compaction-delta drafts, history-completion scan).
-- **Pending publication:** `0.4.1` passed source gates and the 15-version compatibility matrix; it is a release candidate until promotion moves npm `latest`/`next` and GitHub Release `v0.4.1`.
+- **Current published release:** `0.4.1` — DSH `0.3.0-rc.2` compatibility patch: declarations and matrix expanded to fifteen versions, with no feature/record/prompt change; published 2026-12-14.
+- **Previous release:** `0.4.0` — published 2026-12-14; full contract-capability upgrade (execution contract, execution memory, relation upkeep, compaction-delta drafts, history-completion scan).
 - **Previous release:** `0.3.4` — opt-in, consent-gated draft calibration: semantic aggregation, readable rewriting, original-vs-calibrated review, `c-*` apply provenance, and real-model calibration status/diagnostics. **Published 2026-11-25** (SHA-256 `954efd67…`).
 - **Earlier release:** `0.3.3` — structured draft extraction and automatic language following; `0.3.2`, `0.3.1`, `0.3.0` are earlier baselines.
 - **Primary DSH baseline:** `0.3.0-rc.2`; 15 declared DSH versions are source-matrix verified. 0.4.1 supports DSH 0.3, React 19, and Node 24.
@@ -40,13 +39,13 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Install
 
-The current release candidate is `0.4.1`; the latest published release remains `0.4.0` until promotion:
+The latest published release is `0.4.1`:
 
 ```bash
-# exact candidate artifact before npm promotion:
-dsh plugin --profile web add ./dsh-charter-0.4.1.tgz
-# after promotion:
 dsh plugin --profile web add dsh-charter@0.4.1
+# offline / exact artifact:
+npm pack dsh-charter@0.4.1
+dsh plugin --profile web add ./dsh-charter-0.4.1.tgz
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.

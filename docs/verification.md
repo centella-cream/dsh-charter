@@ -3,10 +3,10 @@
 English | [中文](verification.zh.md)
 
 > **Status:** Active — current operating record.
-> **Version scope:** published `0.3.5` (2026-12-01); current development line `0.4.0` (2026-12-13); previous published `0.3.4` (2026-11-25), `0.3.3` (2026-11-24), `0.3.2`.
-> **Baseline:** 2026-12-13
+> **Version scope:** published `0.4.1` (2026-12-14); previous published `0.4.0` (2026-12-14), `0.3.5` (2026-12-01), `0.3.4` (2026-11-25), `0.3.3` (2026-11-24), `0.3.2`.
+> **Baseline:** 2026-12-14
 
-Verification date: 2026-12-13. Latest published release: `0.3.5`; previous published release: `0.3.4` (previous `0.3.3`, `0.3.2`). This is the current evidence record; historical per-commit narratives live in Git
+Verification date: 2026-12-14. Latest published release: `0.4.1`; previous published release: `0.4.0` (previous `0.3.5`, `0.3.4`, `0.3.3`, `0.3.2`). This is the current evidence record; historical per-commit narratives live in Git
 history and the Changelog. Temporary directories, profiles, tarballs, and fetched HTML live under `.tmp/` and are
 excluded from the published package.
 
@@ -16,13 +16,14 @@ Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH deve
 
 ## 1. Current status (2026-12-14)
 
-- Latest published release: `0.4.0` (npm `latest`/`next`, GitHub Release `v0.4.0`; exact SHA-256 `5f91344c…`).
-- Release evidence: tag `v0.4.0` targets checksum commit `2d02f9d`; candidate run `49225615419` on `745784f`; promotion run `49227037948`. Exact candidate/published tarball: `dsh-charter-0.4.0.tgz`, SHA-256 `5f91344c5c47c3e7e3fcc1e5f3acaea9c90a99cdfb143ae809a655f7f74e81ec`.
+- Latest published release: `0.4.1` (npm `latest`/`next`, GitHub Release `v0.4.1`; exact SHA-256 `8f7872c7…`).
+- Release evidence: tag `v0.4.1` targets checksum commit `a48b452`; candidate run `49282335676` on `36543f3`; promotion run `49284751253`. Exact candidate/published tarball: `dsh-charter-0.4.1.tgz`, SHA-256 `8f7872c7429f89c2283d1d2c352c04b7bd5fdc3de40ac26b3f8ef12e2c609ee0`.
+- Previous published release: `0.4.0` (SHA-256 `5f91344c…`; candidate `49225615419`, promotion `49227037948`, tag `v0.4.0` → `2d02f9d`).
 - Previous published release: `0.3.5` (SHA-256 `b13f7c68…`); earlier `0.3.4` (`954efd67…`), `0.3.3` (`707043d3…`), `0.3.2`, `0.3.1`, `0.3.0`, `0.2.2`.
-- Current source line: **0.4.1 release candidate** (DSH `0.3.0-rc.2` compatibility patch; record schema 3 unchanged). Latest published release remains `0.4.0`.
-- Source gates on the candidate tree: `npm run check` (52 files / 633 tests), token coverage 41 static + 1 dynamic over 15 declared DSH versions, and `verify:ui-metrics --gate=final`.
+- Current source line: released **0.4.1** (DSH `0.3.0-rc.2` compatibility patch; record schema 3 unchanged).
+- Source gates on the released tree: `npm run check` (52 files / 633 tests), token coverage 41 static + 1 dynamic over 15 declared DSH versions, and `verify:ui-metrics --gate=final`.
 - Compatibility: fifteen declared DSH versions PASS (`compat-matrix --versions all`, 2026-12-14, incl. `0.3.0-rc.1` and `0.3.0-rc.2`); untracked `0.2.3-alpha.3`/`0.2.3-alpha.4` fail strict-peer install, and `0.3.0-alpha.1` installs/typechecks/builds but fails 120/633 tests on its alpha ABI graph — all explicitly unsupported.
-- **0.4.1 candidate evidence:** source gates 52 files / 633 tests; 15/15 matrix including `0.3.0-rc.2`; `0.3.0-rc.1` → `0.3.0-rc.2` guide reviewed (only CUA bundle retirement; plugin uses no CUA surface); tracked `0.3.0-rc.2` lockfile; token audit includes `0.3.0-rc.2`; README Pane screenshots refreshed at `v0.4.1`. Candidate/promotion evidence is appended after the protected workflows.
+- **0.4.1 release evidence:** candidate run `49282335676` PASS (source gates 52 files / 633 tests; 15/15 matrix including `0.3.0-rc.2`; producer pack; exact-artifact package smoke; packed recovery smoke; Gateway acceptance; fresh Web profile install/serve); published bytes `8f7872c7…` matched across candidate artifact, GitHub Release asset, and npm `dsh-charter@0.4.1`; promotion run `49284751253`; tag `v0.4.1` → `a48b452`. The `0.3.0-rc.1` → `0.3.0-rc.2` guide only retires the optional CUA bundle, which the plugin does not use; tracked `0.3.0-rc.2` lockfile and token audit are included; README Pane screenshots refreshed at `v0.4.1`.
 - **0.4.0 release evidence (exact candidate bytes):**
   - Candidate run `49225615419` PASS: source gates, compatibility 14/14, producer-pack, exact-artifact package smoke, packed recovery smoke, Gateway acceptance, fresh Web profile install/serve, and promotion workflow inputs.
   - Published bytes `5f91344c…` matched across the candidate artifact, GitHub Release asset, and npm `dsh-charter@0.4.0` tarball.
