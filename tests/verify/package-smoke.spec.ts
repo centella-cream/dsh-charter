@@ -47,9 +47,10 @@ describe('published DSH compatibility metadata', () => {
   ]
   const compatibilityRange = '0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0'
   // DSH's compatibility gate evaluates `engines.dsh` with includePrerelease and,
-  // when present, ignores peer ranges for admission. The bounded 0.3 range admits
-  // future 0.3.x releases without a plugin rebuild; dshReleases remains the exact
-  // matrix-verified evidence set.
+  // when present, ignores peer ranges for admission. The bounded 0.3 range in
+  // engines.dsh admits future 0.3.x releases without a plugin rebuild; peer
+  // ranges and dshReleases remain the exact matrix-verified evidence set (npm
+  // strict peer resolution does not apply includePrerelease to range bounds).
   it('keeps the matrix-verified releases and bounded compatibility ranges in sync', () => {
     const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
       engines: Record<string, string>
@@ -60,7 +61,7 @@ describe('published DSH compatibility metadata', () => {
     expect(compatibilityRange).toContain('>=0.3.0-rc.1 <0.4.0-0')
     const peers = Object.entries(pkg.peerDependencies).filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
     expect(peers.length).toBeGreaterThan(0)
-    for (const [name, range] of peers) expect(range, name).toBe(compatibilityRange)
+    for (const [name, range] of peers) expect(range, name).toBe(verifiedList.join(' || '))
     const releases = pkg.dsh?.compatibility?.dshReleases ?? {}
     expect(Object.keys(releases).sort()).toEqual([...verifiedList].sort())
     for (const [version, status] of Object.entries(releases)) expect(status, version).toBe('compatible')

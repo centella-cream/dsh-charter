@@ -121,8 +121,8 @@ unrelated Sessions. A test run is not complete until those Sessions have been re
 ranges moved to seven versions while `dsh.compatibility.dshReleases` and the docs lagged. Artifact digests were
 re-recorded across many separate commits because the tree changed after evidence was written.
 
-**Rule:** update every declaration in the same change: `package.json` `version`, the bounded `engines.dsh` /
-`@deepseek-ai/dsh-*` peer range, the exact `dsh.compatibility.dshReleases` matrix-evidence set, `package-lock.json`,
+**Rule:** update every declaration in the same change: `package.json` `version`, the bounded `engines.dsh`,
+the exact `@deepseek-ai/dsh-*` peer ranges and `dsh.compatibility.dshReleases` matrix-evidence set, `package-lock.json`,
 `README.md`/`README.zh.md` (requirements, matrix, install/update snippets), `docs/design/compatibility.md`,
 `docs/verification.md`, `CHANGELOG.md`/`CHANGELOG.zh.md`, `docs/release-notes/<version>.md`, and the tracked root
 `SHA256SUMS`. Only then
@@ -185,10 +185,11 @@ npm requirement. Never rebuild after tagging.
 Every version push or release must run a compatibility regression across **all declared DSH versions and every new DSH
 version that is not yet tracked**. This is a release requirement, not optional evidence.
 
-- `engines.dsh` and every `@deepseek-ai/dsh-*` peer range use bounded generation ranges (for example
-  `>=0.3.0-rc.1 <0.4.0-0`) so future 0.3.x releases do not require a plugin rebuild. `dsh.compatibility.dshReleases`
-  records the exact matrix-verified evidence set; run typecheck, build, and the full test suite against every
-  verified version in an isolated dependency graph.
+- `engines.dsh` uses bounded generation ranges (for example `>=0.3.0-rc.1 <0.4.0-0`) so future 0.3.x releases do
+  not require a plugin rebuild. `@deepseek-ai/dsh-*` peer ranges and `dsh.compatibility.dshReleases` stay on the
+  exact matrix-verified set: npm strict peer resolution does not apply `includePrerelease`, so widening peers breaks
+  verified prereleases. Run typecheck, build, and the full test suite against every verified version in an isolated
+  dependency graph.
 - Before the run, discover the current untracked DSH surface: npm `dist-tags` (`latest`, `next`), the newest published
   versions, and any new release that appeared since the last matrix. Probe those versions with typecheck/build/tests
   even when they are not declared yet.

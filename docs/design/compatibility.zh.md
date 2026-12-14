@@ -40,7 +40,7 @@
 | `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | 不支持 | strict-peer 安装失败：这些 alpha 版本要求不兼容的 Cordis alpha 图；支持线固定 Cordis 4.2.0，不进入测试 |
 | `0.2.3-alpha.4` | 不支持 | strict-peer 安装失败：要求 Cordis `~4.2.0-alpha.3`，rc 线固定 Cordis 4.2.0，不进入测试 |
 | `0.3.0-alpha.1` | 不支持 | 安装、typecheck 与 build 通过，但 alpha ABI 图上 120/633 个测试失败；在正式采用该 alpha 代之前明确不支持 |
-| 未来 `0.3.x` | 范围放行 | `engines.dsh`/peer 范围放行未来 0.3.x，无需重建；在被 `compat-matrix --discover` 探测前不算矩阵已验证 |
+| 未来 `0.3.x` | 范围放行 | `engines.dsh` 放行未来 0.3.x，无需重建；peer 范围保持精确以适配 npm prerelease 解析；在被 `compat-matrix --discover` 探测前不算矩阵已验证 |
 
 对 `0.2.2-rc.5` → `0.3.0-rc.1` 的升级指南已核对：插件已适配 DSH 0.3 的 React 19 客户端运行时、slot 标准
 props 与 client 包入口，以及测试 harness 的 session-store/session-data 拆分；插件不消费 rewind、exec-host、
@@ -50,13 +50,13 @@ agent-creation 等已移除 surface。
 `@deepseek-ai/dsh-cua-bundle`，把 Computer use 移入内置的 `ui-cua.enabled` profile 设置；插件不消费任何 CUA
 包、服务或配置行，因此适配仅为声明变更。本地十五版本源码矩阵直接覆盖两个 0.3 依赖图，详见[验证记录](../verification.zh.md)。
 
-`dsh.compatibility.dshReleases` 记录精确的十五个矩阵已验证版本；`engines.dsh` 与所有 DSH peer 范围使用有界代际范围，使未来 0.3.x 无需插件重建即可安装：
+`dsh.compatibility.dshReleases` 与所有 DSH peer 范围记录精确的十五个矩阵已验证版本；仅 `engines.dsh` 使用有界代际范围，使未来 0.3.x 无需插件重建即可安装：
 
 ```text
 已验证的 dsh.compatibility.dshReleases（精确矩阵证据）：
   0.1.7-rc.2 || 0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2
 
-engines.dsh / peer 范围使用的有界兼容范围：
+engines.dsh 使用的有界兼容范围：
   0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0
 ```
 
@@ -66,8 +66,9 @@ Token 兼容（0.4.0）：Pane 使用 41 个静态宿主设计 token 和 1 个�
 按版本兼容块；新增宿主 token 必须更新 `scripts/verify/token-coverage.inventory.json` 并通过
 `npm run check` 中的 gate。
 
-`engines.dsh` 使用上述有界范围；DSH 兼容 gate 以 `includePrerelease` 求值。未来 0.3.x（包括 `0.3.0` 正式版与后续 0.3.x RC）
-无需插件重建即可安装；已知不兼容的 alpha 线与 `0.4.0+` 仍被排除。`dsh.compatibility.dshReleases` 与矩阵仍是精确证据集；
+`engines.dsh` 使用上述有界范围；DSH 兼容 gate 仅以 `includePrerelease` 对 `engines.dsh` 求值。未来 0.3.x（包括 `0.3.0` 正式版与后续 0.3.x RC）
+无需插件重建即可安装；已知不兼容的 alpha 线与 `0.4.0+` 仍被排除。peer 范围保持精确，因为 npm strict peer 解析不启用 `includePrerelease`；
+放宽 peer 会破坏 `0.2.1-rc.3` 等已验证 prerelease 的安装。`dsh.compatibility.dshReleases` 与矩阵仍是精确证据集；
 新版本仍由 `compat-matrix --discover` 探测。范围通过不等于矩阵证据：若后续版本确实改动了插件使用的 surface，需在新插件
 版本中修复或收窄范围。该有界范围策略由 0.3.0 引入，0.4.0/0.4.1 误收窄为精确列表，0.4.2 恢复。`0.1.7-rc.1` 不在范围内；最低支持版本是 `0.1.7-rc.2`。
 DSH 0.3.0-rc.1/rc.2 要求 Node 24.22.3+ 与 React 19；插件通过兼容测试 harness 保持旧 0.2 线测试通过。
@@ -152,9 +153,11 @@ boot graph 与客户端 bundle HTTP。结果和复现命令见[验证记录](../
 
 ## 6. 升级策略
 
-- 新的 `0.2.x` stable 版本：**尚未覆盖**——先把精确版本加入 peer ranges 与 `engines.dsh`，跑完整版本矩阵、
-  Vitest 套件和 profile smoke，再更新本矩阵；验证前不要宣称兼容。
-- 新的 `0.2.x` prerelease：先补 peer range，再跑版本矩阵；不要未经验证就宣称兼容。
+- 新的 `0.3.x` 版本（prerelease 或 stable）：`engines.dsh` 已自动放行；跑版本矩阵与 profile smoke，通过后把精确版本
+  加入 `dsh.compatibility.dshReleases`、peer ranges、lockfile 与本矩阵。
+- 新的 `0.2.x` 版本：同样由 `engines.dsh` 放行；验证通过后再加入精确证据集。
+- 新 DSH 代际（例如 `0.4.x`）：重新核验 surface，再为该线加入有界 `engines.dsh` 范围，并针对已验证版本加入精确
+  peer/dshReleases 条目；验证前不要宣称兼容。
 - `0.2.1` 引入了资源授权，是安全边界上的最小推荐版本。
 - `0.3.0` 及以上：重新核验 Remote、storage domain、prompt context、conversation view slot 和 client module loader 五组契约。
 - `0.1.7` 系列后续版本（如有）：同一套兼容层，补跑 typecheck/build/tests 和 profile smoke 即可。
