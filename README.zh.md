@@ -12,11 +12,9 @@
 
 `dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的会话契约插件。目标、硬约束、交付物、证据和依赖关系在上下文压缩后仍然保留，并且始终可查看、可编辑。
 
-![会话契约 Pane（0.3.5 基线）](docs/assets/charter-pane-0.3.5.zh.png)
+![会话契约 Pane](docs/assets/charter-pane-0.4.0.zh.png)
 
-![依赖关系图（0.3.5 基线）](docs/assets/charter-graph-0.3.5.zh.png)
-
-Pane 把工作区、审阅中心和诊断放在同一文档列中。当前图片仍是 0.3.5 基线截图；0.4.0 的新分区、压缩增量草案与历史补全扫描尚未刷新 README 截图。发布负责人已在人工验收中接受该已知限制；后续补图不改变已发布字节。
+Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.0 截图从合成的中文演示会话中裁剪右侧 `.charter-root`，使用 1440px Web viewport（device scale factor 2）、跟随系统浅色主题，UI 和契约文本均为中文。依赖关系图在本次发布中未变，另行文档说明；Pane 仍是主要界面。
 
 ## 状态
 
@@ -45,10 +43,10 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。当前图片
 最新已发布版本是 `0.4.0`：
 
 ```bash
-# npm promotion 前：使用精确候选 artifact
-dsh plugin --profile web add ./dsh-charter-0.4.0.tgz
-# promotion 完成后：
 dsh plugin --profile web add dsh-charter@0.4.0
+# 离线 / 精确 artifact：
+npm pack dsh-charter@0.4.0
+dsh plugin --profile web add ./dsh-charter-0.4.0.tgz
 ```
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。

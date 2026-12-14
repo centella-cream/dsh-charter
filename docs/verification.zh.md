@@ -23,7 +23,8 @@ tarball 和抓取内容位于 `.tmp/`，不进入发布包。
   - Candidate run `49225615419` PASS：源码门禁、14/14 兼容矩阵、producer-pack、exact-artifact package smoke、packed recovery smoke、Gateway 验收、fresh Web profile 安装/启动及 promotion 输入校验。
   - 已发布字节 `5f91344c…` 在 candidate artifact、GitHub Release asset 与 npm `dsh-charter@0.4.0` tarball 三处一致。
   - `verify:ui-metrics --gate=final` PASS。
-  - 发布负责人已对安装后的 candidate 做本地人工验收；README 截图仍为 0.3.5 基线，作为已披露的已知限制。
+  - 发布负责人已对安装后的 candidate 做本地人工验收；README Pane 截图已从真实 Web UI 刷新到 0.4.0；未变的依赖图图片不再列入 README。
+  - README Pane 截图于 2026-12-14 从真实 Web UI（`0.3.0-rc.1` + 已发布 0.4.0 artifact）采集：英文合成会话 `session-49e51c7b-2a56-4918-bbdf-b9c409b3f657`、中文合成会话 `session-36178af9-a88a-4f9d-bc03-7bbcf897a179`；1440×1000 CSS viewport、device scale factor 2、系统浅色主题、`.charter-root` 裁剪 1153×924 CSS（2306×1848 px），版本芯片 `v0.4.0`；未变的依赖图图片不列入 README。
   - **未宣称：** execution-metric A/B 证据与刷新后的 0.4.0 README 截图。
 - 更早 0.3.x 证据保留在下方。
 

@@ -26,7 +26,8 @@ Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH deve
   - Candidate run `49225615419` PASS: source gates, compatibility 14/14, producer-pack, exact-artifact package smoke, packed recovery smoke, Gateway acceptance, fresh Web profile install/serve, and promotion workflow inputs.
   - Published bytes `5f91344c…` matched across the candidate artifact, GitHub Release asset, and npm `dsh-charter@0.4.0` tarball.
   - `verify:ui-metrics --gate=final` PASS.
-  - Local human acceptance was performed by the release owner against the installed candidate; README screenshots remain the 0.3.5 baseline as a documented known limitation.
+  - Local human acceptance was performed by the release owner against the installed candidate; README Pane screenshots were refreshed from the real Web UI for 0.4.0; the unchanged graph image is omitted.
+  - README Pane screenshots were captured 2026-12-14 from the real Web UI (`0.3.0-rc.1`) with the published 0.4.0 artifact: synthetic English session `session-49e51c7b-2a56-4918-bbdf-b9c409b3f657` and synthetic Chinese session `session-36178af9-a88a-4f9d-bc03-7bbcf897a179`; 1440×1000 CSS viewport at device scale factor 2, system light theme, `.charter-root` crop 1153×924 CSS (2306×1848 px), version chip `v0.4.0`. The unchanged dependency-graph image is intentionally not included.
   - **Not claimed:** execution-metric A/B evidence and refreshed 0.4.0 README screenshots.
 - Historical 0.3.x evidence follows below.
 

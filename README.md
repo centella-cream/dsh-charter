@@ -12,11 +12,9 @@ English | [中文](README.zh.md)
 
 `dsh-charter` is a durable, user-owned session contract for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Goals, hard constraints, deliverables, evidence, and dependency relationships survive compaction and remain visible and editable.
 
-![Charter Pane (0.3.5 baseline)](docs/assets/charter-pane-0.3.5.png)
+![Charter Pane](docs/assets/charter-pane-0.4.0.png)
 
-![Dependency graph (0.3.5 baseline)](docs/assets/charter-graph-0.3.5.png)
-
-The Pane keeps the workspace, Review Center, and Diagnostics in one document column. These images are still the 0.3.5 baseline; refreshed 0.4.0 Pane and graph screenshots are pending. The release owner accepted this known limitation in the manual acceptance.
+The Pane keeps the workspace, Review Center, and Diagnostics in one document column. This 0.4.0 screenshot crops the right-hand `.charter-root` from a synthetic English demo session at a 1440px Web viewport (device scale factor 2), follows the system light theme, and uses English UI and contract text. The dependency graph is unchanged in this release and is documented separately; the Pane remains the primary surface.
 
 ## Status
 
@@ -45,10 +43,10 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 The latest published release is `0.4.0`:
 
 ```bash
-# exact candidate artifact before npm promotion:
-dsh plugin --profile web add ./dsh-charter-0.4.0.tgz
-# after promotion:
 dsh plugin --profile web add dsh-charter@0.4.0
+# offline / exact artifact:
+npm pack dsh-charter@0.4.0
+dsh plugin --profile web add ./dsh-charter-0.4.0.tgz
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.
