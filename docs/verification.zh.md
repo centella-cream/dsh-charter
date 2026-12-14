@@ -11,19 +11,22 @@ tarball 和抓取内容位于 `.tmp/`，不进入发布包。
 
 环境：macOS，Node `v22.23.1`，npm `12.0.2`，pnpm `12.3.4`。本地 DSH 开发基线：`0.3.0-rc.1`（npm `next` 与运行中的 Desktop；npm `latest` 仍为 `0.2.2-rc.5`；DSH 0.3 客户端运行时要求 Node 24.22.3+/React 19；源码门禁在 Node 22.23.1 与 0.3 矩阵 harness 上运行）。
 
-## 1. 当前状态（2026-12-13）
+## 1. 当前状态（2026-12-14）
 
-- 最新已发布版本：`0.3.5`（npm `latest`/`next`，GitHub Release `v0.3.5`；精确 SHA-256 `b13f7c68…`）。
-- 发布证据：tag `v0.3.5` 指向 checksum commit `1046e49`；candidate run `46689042788`；Promotion run `46692366346`。
-- 已发布版本：`0.3.5`（SHA-256 `b13f7c68…`；修复草案 apply/状态/目标编辑，record schema 2；发布时门禁为 46 文件 / 576 测试）；更早 `0.3.4`（SHA-256 `954efd67…`）、`0.3.3`（SHA-256 `707043d3…`）、`0.3.2`、`0.3.1`、`0.3.0`、`0.2.2`——已发布 tag 与字节不可变。
-- **当前源码线：0.4.0 实现分支（未发布；record schema 3，delta/history/execution 面已落地）。已发布版本仍为 `0.3.5`（record schema 2）。**
-- 当前源码门禁（2026-12-13）：`npm run check` PASS——52 个文件 / **633 个测试**（typecheck + build + Vitest + client/remote smoke + token 覆盖 41 static + 1 dynamic，14 个声明 DSH 版本），以及 `verify:ui-metrics --gate=final`。
-- **0.4.0 实现分支证据（2026-12-13，当前树，未发布）：**
-  - `compat-matrix --versions all` PASS——**14/14 个声明 DSH 版本**，含 `0.3.0-rc.1`（逐版本 typecheck/build/test；日志 `.tmp/rel-evidence/compat-matrix-0.4.0-dsh03.log`）；0.3 线使用 React 19、session-store/session-data 拆分与 native tool registry 测试 harness，旧 0.2 线保持通过。
-  - `smoke:package` PASS——新打包产物（174 个文件）在空消费者中安装，导出/bundle 有效。
-  - `recovery-smoke` PASS——对最终实现树打包产物执行 export/restore/two-restart/digest/健康拒绝/故障检查；实测产物摘要记录于仓库根 `SHA256SUMS-0.4.0-implementation`（该文件不进包，避免自引用摘要；摘要覆盖当前提交树，candidate 摘要由发布冻结流程复现）。
-  - 未跟踪 DSH `0.2.3-alpha.3`、`0.2.3-alpha.4` 探针安装失败（不兼容的 Cordis peer 图）；`0.3.0-alpha.1` 安装/typecheck/build 通过，但 alpha ABI 图上 120/633 个测试失败——均记录为不支持；npm `next` 与运行中的 Desktop 为 `0.3.0-rc.1`；npm `latest` 仍为 `0.2.2-rc.5`。
-  - **尚未执行（发布门禁）**：A/B 预注册执行、真实 Gateway/浏览器/AT 证据、README 截图、人工验收、candidate/promotion 流程、tag/publish。
+- 最新已发布版本：`0.4.0`（npm `latest`/`next`、GitHub Release `v0.4.0`；精确 SHA-256 `5f91344c…`）。
+- 发布证据：tag `v0.4.0` 指向 checksum commit `2d02f9d`；candidate run `49225615419`（`745784f`）；promotion run `49227037948`。精确 candidate/已发布 tarball：`dsh-charter-0.4.0.tgz`，SHA-256 `5f91344c5c47c3e7e3fcc1e5f3acaea9c90a99cdfb143ae809a655f7f74e81ec`。
+- 上一已发布版本：`0.3.5`（SHA-256 `b13f7c68…`）；更早 `0.3.4`（`954efd67…`）、`0.3.3`（`707043d3…`）、`0.3.2`、`0.3.1`、`0.3.0`、`0.2.2`。
+- 当前源码线：已发布 **0.4.0**（record schema **3**；execution/delta/history/relation 面已落地）。
+- 当前源码门禁：`npm run check` PASS——52 个文件 / **633 个测试**（typecheck + build + Vitest + client/remote smoke + token 覆盖 41 static + 1 dynamic，14 个声明 DSH 版本），以及 `verify:ui-metrics --gate=final`。
+- 兼容性：十四个声明 DSH 版本 PASS（`compat-matrix --versions all`，2026-12-14，含 `0.3.0-rc.1`）；未跟踪 `0.2.3-alpha.3`/`0.2.3-alpha.4` strict-peer 安装失败，`0.3.0-alpha.1` 安装/typecheck/build 通过但 alpha ABI 图上 120/633 测试失败——均明确不支持。
+- **0.4.0 发布证据（精确 candidate 字节）：**
+  - Candidate run `49225615419` PASS：源码门禁、14/14 兼容矩阵、producer-pack、exact-artifact package smoke、packed recovery smoke、Gateway 验收、fresh Web profile 安装/启动及 promotion 输入校验。
+  - 已发布字节 `5f91344c…` 在 candidate artifact、GitHub Release asset 与 npm `dsh-charter@0.4.0` tarball 三处一致。
+  - `verify:ui-metrics --gate=final` PASS。
+  - 发布负责人已对安装后的 candidate 做本地人工验收；README 截图仍为 0.3.5 基线，作为已披露的已知限制。
+  - **未宣称：** execution-metric A/B 证据与刷新后的 0.4.0 README 截图。
+- 更早 0.3.x 证据保留在下方。
+
 - 发布后在隔离 `DSH_HOME` 做 exact CLI 安装，npm 解析到 `dsh-charter@0.3.2`，client `6ef68d25…` 与已发布
   artifact 一致。
 - 已发布 artifact：`dsh-charter-0.3.2.tgz` SHA-256

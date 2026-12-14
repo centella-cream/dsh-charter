@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-14%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.0 release candidate](https://img.shields.io/badge/status-0.4.0%20release%20candidate-yellow)](#状态)
+[![Status: 0.4.0 published](https://img.shields.io/badge/status-0.4.0%20published-brightgreen)](#状态)
 
 [English](README.md) | 中文
 
@@ -16,17 +16,17 @@
 
 ![依赖关系图（0.3.5 基线）](docs/assets/charter-graph-0.3.5.zh.png)
 
-Pane 把工作区、审阅中心和诊断放在同一文档列中。当前图片仍是 0.3.5 基线截图；0.4.0 的新分区、压缩增量草案与历史补全扫描尚未刷新 README 截图。发布负责人已在人工验收中接受该限制，后续补图不改变已发布字节。
+Pane 把工作区、审阅中心和诊断放在同一文档列中。当前图片仍是 0.3.5 基线截图；0.4.0 的新分区、压缩增量草案与历史补全扫描尚未刷新 README 截图。发布负责人已在人工验收中接受该已知限制；后续补图不改变已发布字节。
 
 ## 状态
 
-- **当前发布候选：**`0.4.0` — 完整契约功能升级：执行契约、执行记忆、关系持续建设、压缩增量草案与历史补全扫描；已通过本地验收，正在走受保护的发布流程。
-- **最近发布：**`0.3.5` — 2026-12-01 发布；npm `latest`/`next` 与 GitHub Release `v0.3.5` 仍指向该版本，直到 0.4.0 promotion 完成。
-- **2026-12-01 已发布：**npm `latest`/`next` 与 GitHub Release `v0.3.5`；精确 tarball digest 记录在根 `SHA256SUMS`。候选通过源码门禁、13 版本兼容矩阵、受保护的 candidate/promotion 门禁，以及本地 Web/Desktop 人工验收。
+- **当前已发布：**`0.4.0` — 完整契约功能升级：执行契约、执行记忆、关系持续建设、压缩增量草案与历史补全扫描；2026-12-14 发布。
+- **上一发布：**`0.3.5` — 2026-12-01 发布；0.4.0 已通过受保护的 candidate/promotion 门禁并移动到 npm `latest`/`next`。
+- **2026-12-14 已发布：**npm `latest`/`next` 与 GitHub Release `v0.4.0`；精确 tarball digest 记录在根 `SHA256SUMS`。0.4.0 通过源码门禁、14 版本兼容矩阵、受保护的 candidate/promotion 门禁，以及本地 Web/Desktop 人工验收。
 - **上一版本：**`0.3.4` — opt-in、consent 门禁的草案校准：语义聚合、可读改写、原文/校准稿审阅、`c-*` apply provenance、真实模型校准状态与诊断。**2026-11-25 已发布**（SHA-256 `954efd67…`）。
 - **更早版本：**`0.3.3` — 结构化草案抽取与自动语言跟随；`0.3.2`、`0.3.1`、`0.3.0` 是更早基线。
 - **主要 DSH 基线：**`0.3.0-rc.1`；十四个声明版本通过源码矩阵验证。0.4.0 支持 DSH 0.3 / React 19 / Node 24。
-- `0.3.5` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
+- `0.4.0` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
 
 ## 核心能力
 
@@ -42,7 +42,7 @@ Pane 把工作区、审阅中心和诊断放在同一文档列中。当前图片
 
 ## 安装
 
-当前发布候选是 `0.4.0`；在 promotion 完成前，最新已发布版本仍是 `0.3.5`：
+最新已发布版本是 `0.4.0`：
 
 ```bash
 # npm promotion 前：使用精确候选 artifact
@@ -55,7 +55,7 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
 
 ### 更新与回滚
 
-使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（0.4.0 promotion 前为 `0.3.5`，更早为 `0.3.4`）；`0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` 写入的 record 无需迁移仍可读取。
+使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（`0.3.5`；更早为 `0.3.4`）；`0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` 写入的 record 无需迁移仍可读取。
 
 ### 要求
 

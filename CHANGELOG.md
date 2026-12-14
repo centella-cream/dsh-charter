@@ -5,7 +5,7 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
-## 0.4.0 — 2026-12-14 (release candidate)
+## 0.4.0 — 2026-12-14 (published)
 
 - Add readiness/ready-queue projection and stall diagnostics, including pending-backlog overdue and
   unprojected-decision counts.

@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-14%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.0 release candidate](https://img.shields.io/badge/status-0.4.0%20release%20candidate-yellow)](#status)
+[![Status: 0.4.0 published](https://img.shields.io/badge/status-0.4.0%20published-brightgreen)](#status)
 
 English | [中文](README.zh.md)
 
@@ -16,17 +16,17 @@ English | [中文](README.zh.md)
 
 ![Dependency graph (0.3.5 baseline)](docs/assets/charter-graph-0.3.5.png)
 
-The Pane keeps the workspace, Review Center, and Diagnostics in one document column. These images are still the 0.3.5 baseline; refreshed 0.4.0 Pane and graph screenshots are pending. The release owner accepted the manually tested Desktop build without refreshed README images in this candidate.
+The Pane keeps the workspace, Review Center, and Diagnostics in one document column. These images are still the 0.3.5 baseline; refreshed 0.4.0 Pane and graph screenshots are pending. The release owner accepted this known limitation in the manual acceptance.
 
 ## Status
 
-- **Current release candidate:** `0.4.0` — full contract-capability upgrade: execution contract, execution memory, relation upkeep, compaction-delta drafts, and history-completion scan; locally accepted and moving through the protected release workflow.
-- **Latest published release:** `0.3.5` — published 2026-12-01; npm `latest`/`next` and GitHub Release `v0.3.5` remain current until 0.4.0 promotion.
-- **Published 2026-12-01:** npm `latest`/`next` and GitHub Release `v0.3.5`; exact tarball digest in root `SHA256SUMS`. The candidate passed source gates, 13-version compatibility, protected candidate/promotion gates, and local Web/Desktop human acceptance.
+- **Current published release:** `0.4.0` — full contract-capability upgrade: execution contract, execution memory, relation upkeep, compaction-delta drafts, and history-completion scan; published 2026-12-14.
+- **Previous release:** `0.3.5` — published 2026-12-01; 0.4.0 passed the protected candidate/promotion gates and moved both npm `latest` and `next`.
+- **Published 2026-12-14:** npm `latest`/`next` and GitHub Release `v0.4.0`; exact tarball digest in root `SHA256SUMS`. 0.4.0 passed source gates, 14-version compatibility, protected candidate/promotion gates, and local Web/Desktop human acceptance.
 - **Previous release:** `0.3.4` — opt-in, consent-gated draft calibration: semantic aggregation, readable rewriting, original-vs-calibrated review, `c-*` apply provenance, and real-model calibration status/diagnostics. **Published 2026-11-25** (SHA-256 `954efd67…`).
 - **Earlier release:** `0.3.3` — structured draft extraction and automatic language following; `0.3.2`, `0.3.1`, `0.3.0` are earlier baselines.
 - **Primary DSH baseline:** `0.3.0-rc.1`; 14 declared DSH versions are source-matrix verified. 0.4.0 supports DSH 0.3, React 19, and Node 24.
-- `0.3.5` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
+- `0.4.0` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
 
 ## Core capabilities
 
@@ -42,7 +42,7 @@ The Pane keeps the workspace, Review Center, and Diagnostics in one document col
 
 ## Install
 
-The current release candidate is `0.4.0`; the latest published release remains `0.3.5` until promotion:
+The latest published release is `0.4.0`:
 
 ```bash
 # exact candidate artifact before npm promotion:
@@ -55,7 +55,7 @@ Desktop uses **Plugins → Install/Update** (local tarball if your build support
 
 ### Update and rollback
 
-Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.3.5` until 0.4.0 promotion; `0.3.4` before that); records written by `0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` remain readable without migration.
+Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.3.5`; before that `0.3.4`); records written by `0.3.2`/`0.3.3`/`0.3.4`/`0.3.5` remain readable without migration.
 
 ### Requirements
 

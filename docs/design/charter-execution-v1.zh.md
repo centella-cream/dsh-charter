@@ -1,13 +1,11 @@
 # `dsh-charter` 0.4.0 完整契约功能升级方案（执行契约 · 执行记忆 · 压缩增量草案 · 历史补全 · 关系持续建设）
 
-> **状态：** `Implemented —— 待发布验收`。范围已冻结（2026-12-08 评审定稿）：用户决策
+> **状态：** `Active —— 0.4.0 已于 2026-12-14 发布`。范围已冻结（2026-12-08 评审定稿）：用户决策
 > 2026-11-24，2026-12-08 修订（压缩增量草案升为首要能力域，relation 域扩展为关系持续建设，
 > 发布门禁 E1–E5）并经两轮评审收敛口径后定稿，见附录变更记录。
-> **详细设计：** [charter-execution-e0-v1.zh.md](charter-execution-e0-v1.zh.md)（实现随其落地，
-> 状态 `Implemented —— 待发布验收`）。E1–E5 的代码与测试已落地并通过源码门禁（typecheck / Vitest /
-> `npm run check` 含 build 与 smoke）；**发布门禁未执行**——A/B 预注册执行、14+ 真实 Gateway
-> 矩阵、浏览器/AT 证据、README 截图、verification/CHANGELOG/SHA256SUMS 原子批次与人工验收
-> 全部未做，**不推送、不合并候选、不 tag/publish、不宣称 0.4.0 可用**。已知推迟项（0.4.x，
+> **详细设计：** [charter-execution-e0-v1.zh.md](charter-execution-e0-v1.zh.md)（实现随其落地）。E1–E5 的代码与测试已落地并通过源码门禁（typecheck / Vitest /
+> `npm run check` 含 build 与 smoke），candidate run `49225615419` 与 promotion run `49227037948` 已完成；
+> 发布字节 SHA-256 `5f91344c…`，tag `v0.4.0` 指向 `2d02f9d`。已知推迟项（0.4.x，
 > 2026-12-08 范围变更）：草案期候选边、关系维护诊断细化（边失效提示/覆盖度信号）、E1
 > 信号④（正式折叠入信号②/收工清单诊断）、E2 facts evidence 的
 > 产品写入路径（schema/存储/fork/validity-stale 合同层已交付；候选携带 span 的生成合同

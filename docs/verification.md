@@ -14,22 +14,22 @@ excluded from the published package.
 Environment: macOS, Node `v22.23.1`, npm `12.0.2`, pnpm `12.3.4`. Local DSH development baseline:
 `0.3.0-rc.1` (npm `next` and the running Desktop; npm `latest` remains `0.2.2-rc.5`; Node 24.22.3+/React 19 for the DSH 0.3 client runtime; source gates run on Node 22.23.1 and the 0.3 matrix harness).
 
-## 1. Current status (2026-12-13)
+## 1. Current status (2026-12-14)
 
-- Latest published release: `0.3.5` (npm `latest`/`next`, GitHub Release `v0.3.5`; exact SHA-256 `b13f7c68…`).
-- Previous published release: `0.3.4` (SHA-256 `954efd67…`); earlier `0.3.3` (SHA-256 `707043d3…`), `0.3.2`.
-- Previous releases: `0.3.1`, `0.3.0`, `0.2.2`; published tags and bytes are immutable.
-- Current source line: **0.4.0 implementation branch** (unpublished; record schema **3**, delta/history/execution surfaces landed). The published release remains `0.3.5` (record schema 2).
-- Source gates on the current tree: `npm run check` (52 files / 633 tests), token coverage 41 static + 1 dynamic over 14 declared DSH versions, and `verify:ui-metrics --gate=final`.
-- Compatibility: fourteen declared DSH versions PASS on the 0.4.0 implementation branch (`compat-matrix --versions all` re-verified 2026-12-14 incl. `0.3.0-rc.1`; per-version typecheck/build/test in the local matrix); untracked `0.2.3-alpha.3` and `0.2.3-alpha.4` are explicitly unsupported due incompatible Cordis peer graphs, and `0.3.0-alpha.1` installs/typechecks/builds but fails 120/633 tests on its alpha ABI graph and is explicitly unsupported; npm `next` and the running Desktop are `0.3.0-rc.1`; npm `latest` remains `0.2.2-rc.5` (DSH 0.3 Node 24.22.3/React 19).
-- **0.4.0 implementation evidence (2026-12-13, current tree, unpublished):**
-  - `npm run check` PASS — 52 files / **633 tests** (typecheck + build + Vitest + client/remote smoke + token coverage).
-  - `compat-matrix --versions all` PASS — **14/14 declared DSH versions** including `0.3.0-rc.1` (per-version typecheck/build/test; log: `.tmp/rel-evidence/compat-matrix-0.4.0-dsh03.log`). The 0.3 run uses React 19, the session-store/session-data split, and the native tool registry test harness; the old 0.2 line remains green.
-  - `smoke:package` PASS — freshly packed artifact (174 files) installs in an empty consumer; exports/bundle valid.
-  - `recovery-smoke` PASS against a pack of the final implementation tree: export/restore/two-restart/digest/healthy-refusal/fault checks. The digest of the implementation artifact actually tested is recorded in the root `SHA256SUMS-0.4.0-implementation` (kept outside the package to avoid a self-referencing digest); it covers this tree as committed, and the candidate digest is reproduced by the release freeze workflow.
+- Latest published release: `0.4.0` (npm `latest`/`next`, GitHub Release `v0.4.0`; exact SHA-256 `5f91344c…`).
+- Release evidence: tag `v0.4.0` targets checksum commit `2d02f9d`; candidate run `49225615419` on `745784f`; promotion run `49227037948`. Exact candidate/published tarball: `dsh-charter-0.4.0.tgz`, SHA-256 `5f91344c5c47c3e7e3fcc1e5f3acaea9c90a99cdfb143ae809a655f7f74e81ec`.
+- Previous published release: `0.3.5` (SHA-256 `b13f7c68…`); earlier `0.3.4` (`954efd67…`), `0.3.3` (`707043d3…`), `0.3.2`, `0.3.1`, `0.3.0`, `0.2.2`.
+- Current source line: released **0.4.0** (record schema **3**; execution/delta/history/relation surfaces landed).
+- Source gates on the released tree: `npm run check` (52 files / 633 tests), token coverage 41 static + 1 dynamic over 14 declared DSH versions, and `verify:ui-metrics --gate=final`.
+- Compatibility: fourteen declared DSH versions PASS (`compat-matrix --versions all`, 2026-12-14, incl. `0.3.0-rc.1`); untracked `0.2.3-alpha.3`/`0.2.3-alpha.4` fail strict-peer install, and `0.3.0-alpha.1` installs/typechecks/builds but fails 120/633 tests on its alpha ABI graph — all explicitly unsupported.
+- **0.4.0 release evidence (exact candidate bytes):**
+  - Candidate run `49225615419` PASS: source gates, compatibility 14/14, producer-pack, exact-artifact package smoke, packed recovery smoke, Gateway acceptance, fresh Web profile install/serve, and promotion workflow inputs.
+  - Published bytes `5f91344c…` matched across the candidate artifact, GitHub Release asset, and npm `dsh-charter@0.4.0` tarball.
   - `verify:ui-metrics --gate=final` PASS.
-  - Untracked DSH `0.2.3-alpha.4` fails strict-peer install; `0.3.0-alpha.1` installs/typechecks/builds but fails 120/633 tests — both are recorded unsupported in [compatibility.md](design/compatibility.md).
-  - **Not yet executed (release gates):** A/B pre-registered run, real-Gateway/browser/AT evidence, README screenshots, human acceptance, candidate/promotion workflow, tag/publish.
+  - Local human acceptance was performed by the release owner against the installed candidate; README screenshots remain the 0.3.5 baseline as a documented known limitation.
+  - **Not claimed:** execution-metric A/B evidence and refreshed 0.4.0 README screenshots.
+- Historical 0.3.x evidence follows below.
+
 - Post-release fresh exact CLI install in an isolated `DSH_HOME` resolved `dsh-charter@0.3.2` from npm and
   loaded client `6ef68d25…`, matching the published artifact.
 - Published artifact: `dsh-charter-0.3.2.tgz` SHA-256

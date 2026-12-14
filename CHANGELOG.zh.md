@@ -4,7 +4,7 @@
 
 记录 `dsh-charter` 的重要变更。DSH 插件 ABI 仍在演进，项目保持 pre-1.0 版本线。
 
-## 0.4.0 — 2026-12-14（发布候选）
+## 0.4.0 — 2026-12-14（已发布）
 
 - 增加 readiness/ready queue 投影与停滞诊断，包括待审积压 overdue 与未投影决策计数。
 - 增加执行记忆：decision/environment facts 的编辑/归档/恢复、progress proposal，以及 record schema v3
