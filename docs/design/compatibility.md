@@ -37,7 +37,8 @@ This document answers three questions:
 | `0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.5-rc.3` | Not supported | contract differences too large; see section 4 |
 | `0.1.6-alpha.x` | Not supported | same generation as 0.1.5; not individually verified |
 | `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | Not supported | strict-peer install fails because these alpha lines require incompatible Cordis alpha graphs; the supported line pins Cordis 4.2.0. No tests run. |
-| `0.2.3-alpha.4` / `0.3.0-alpha.1` | Not supported | strict-peer install fails: these lines require Cordis `~4.2.0-alpha.3`/`~4.2.0-alpha.4`; the rc line pins Cordis 4.2.0. No tests run. |
+| `0.2.3-alpha.4` | Not supported | strict-peer install fails: it requires Cordis `~4.2.0-alpha.3`; the rc line pins Cordis 4.2.0. No tests run. |
+| `0.3.0-alpha.1` | Not supported | install, typecheck, and build pass, but 120/633 tests fail against its alpha ABI graph; the alpha generation is explicitly unsupported until adopted. |
 | future `0.3.x` | Not declared | only `0.3.0-rc.1` is matrix-verified; each new 0.3 release requires a new probe and declaration |
 
 Upgrade-guide review for `0.2.2-rc.5` → `0.3.0-rc.1`: the plugin adapted the DSH 0.3 React 19 client runtime,

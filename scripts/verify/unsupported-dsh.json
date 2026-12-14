@@ -29,8 +29,7 @@
     "reason": "DSH 0.2.3-alpha.4 requires Cordis ~4.2.0-alpha.3; the verified rc line pins Cordis 4.2.0 and strict-peer install rejects the alpha generation."
   },
   "0.3.0-alpha.1": {
-    "phase": "install",
-    "peer": "@deepseek-ai/cordis",
-    "reason": "DSH 0.3.0-alpha.1 requires Cordis ~4.2.0-alpha.4; the verified rc line pins Cordis 4.2.0 and strict-peer install rejects the alpha generation."
+    "phase": "test",
+    "reason": "DSH 0.3.0-alpha.1 installs and passes typecheck/build, but 120 of 633 tests fail against its alpha ABI graph; it is explicitly unsupported until the alpha generation is adopted."
   }
 }

@@ -22,7 +22,7 @@ tarball 和抓取内容位于 `.tmp/`，不进入发布包。
   - `compat-matrix --versions all` PASS——**14/14 个声明 DSH 版本**，含 `0.3.0-rc.1`（逐版本 typecheck/build/test；日志 `.tmp/rel-evidence/compat-matrix-0.4.0-dsh03.log`）；0.3 线使用 React 19、session-store/session-data 拆分与 native tool registry 测试 harness，旧 0.2 线保持通过。
   - `smoke:package` PASS——新打包产物（174 个文件）在空消费者中安装，导出/bundle 有效。
   - `recovery-smoke` PASS——对最终实现树打包产物执行 export/restore/two-restart/digest/健康拒绝/故障检查；实测产物摘要记录于仓库根 `SHA256SUMS-0.4.0-implementation`（该文件不进包，避免自引用摘要；摘要覆盖当前提交树，candidate 摘要由发布冻结流程复现）。
-  - 未跟踪 DSH `0.2.3-alpha.3`、`0.2.3-alpha.4` 与 `0.3.0-alpha.1` 探针安装失败（不兼容的 Cordis peer 图）——已记录为不支持；npm `next` 与运行中的 Desktop 为 `0.3.0-rc.1`；npm `latest` 仍为 `0.2.2-rc.5`。
+  - 未跟踪 DSH `0.2.3-alpha.3`、`0.2.3-alpha.4` 探针安装失败（不兼容的 Cordis peer 图）；`0.3.0-alpha.1` 安装/typecheck/build 通过，但 alpha ABI 图上 120/633 个测试失败——均记录为不支持；npm `next` 与运行中的 Desktop 为 `0.3.0-rc.1`；npm `latest` 仍为 `0.2.2-rc.5`。
   - **尚未执行（发布门禁）**：A/B 预注册执行、真实 Gateway/浏览器/AT 证据、README 截图、人工验收、candidate/promotion 流程、tag/publish。
 - 发布后在隔离 `DSH_HOME` 做 exact CLI 安装，npm 解析到 `dsh-charter@0.3.2`，client `6ef68d25…` 与已发布
   artifact 一致。
