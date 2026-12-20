@@ -34,7 +34,11 @@ The release path is:
   → 0.4.0 full contract-capability upgrade (readiness/ready queue, stall detection, execution memory + record schema v3,
     relation upkeep (pending relation + lifecycle cascade; draft-time candidate edges and maintenance diagnostics moved to 0.4.x),
     compaction-delta drafts (auto-collected on every compaction, reviewed, then merged into the existing charter — the primary capability),
-    history-completion drafts, optional assessor; scope decided 2026-11-24, revised 2026-12-08, detailed design E0 first)
+    history-completion drafts, optional assessor; scope decided 2026-11-24, revised 2026-12-08, detailed design E0 first; published 2026-12-14)
+  → 0.4.1: DSH 0.3.0-rc.2 compatibility patch (published 2026-12-14)
+  → 0.4.2: restore the bounded DSH compatibility-range policy (published 2026-12-14)
+  → 0.4.3: GUI tier-1 visual revision + memory proposal channel + relation diagnostics wrap-up (candidate, under acceptance)
+  → 0.5.0: in-session memory deepening (write-loop completion, consolidation, projection control, cross-session memory, candidate-edge landing, evidence batch; plan charter-memory-050.zh.md, Proposed)
 ```
 
 **`0.1.0-rc.6`** is published and formally accepted; its GitHub Release uses recovery tag `v0.1.0-rc.6-republished`. **`0.1.0-rc.5`** is the previous accepted release and its canonical GitHub tag/release is pending restoration. `0.1.1-rc.1` remains a post-stable patch spelling, not another rc.6.
@@ -63,9 +67,15 @@ rc.5 fixed the correctness defect inside the promised 0.1 workflow: previously e
 - `0.3.5` was published on 2026-12-01: fixes the structured-draft `items`/`draftItems` seam, serializes
   calibration and language following, accepts user-edited objectives, and surfaces apply errors. The release passed
   source gates, compatibility, candidate/promotion gates, and local human acceptance.
-- `0.4.0` is the next feature line (full contract-capability upgrade, scope decided 2026-11-24; revised
-  2026-12-08): readiness/ready queue, stall detection, execution memory (decision/environment/evidence/
-  progress proposal, record schema v3 + downgrade fence), relation upkeep (pending relation on existing
+- `0.4.0` was published on 2026-12-14 (exact SHA in verification.md); `0.4.1` (DSH 0.3.0-rc.2 compatibility)
+  and `0.4.2` (bounded compatibility-range policy restored) followed.
+- `0.4.3` (candidate, `feat/0.4.3`): GUI tier-1 visual revision + `charter_propose` fact proposal channel
+  + relation diagnostics wrap-up; plan: [charter-043-plan.zh.md](charter-043-plan.zh.md).
+- `0.5.0` is the next feature line (in-session memory deepening: write-loop completion, consolidation,
+  projection control, cross-session memory, candidate-edge landing, evidence batch; plan:
+  [charter-memory-050.zh.md](charter-memory-050.zh.md), `Proposed`).
+- Superseded planning bullet retained for history — `0.4.0` full contract-capability upgrade, scope decided
+  2026-11-24; revised 2026-12-08:
   deliverables; draft-time candidate edges and maintenance diagnostics moved to 0.4.x), **compaction-delta drafts (auto-collected
   after every compaction and merged into the existing charter after review; only collection and staging are
   automatic — nothing applies itself)**, history-completion drafts (bounded manual deep scan), conditional LLM
@@ -334,6 +344,10 @@ Alpha milestones may change the schema, but every change must ship fixture migra
 | `0.3.0` | All-section GUI refactor: design system, IA/routing, Change Set contract, Pane/store split, a11y/screenshot evidence | New record schema/domain, new Remote/model capability, compatibility declaration changes, pushing/merging/tagging/publishing or availability claims before human acceptance |
 | `0.3.5` | Draft apply contract/state fix: canonical Host `items`, serialized calibration/translation, editable objective, apply error details; published 2026-12-01 | Record schema/domain, prompt/tool changes, auto-applied calibration, execution claims, publishing before review/human acceptance |
 | `0.3.4` | Draft-calibration patch line: `calibrateBootstrap`/`calibrationStatus` additive Remotes, additive `applyBootstrap` extension, host adaptive batched calibration (per-batch one-shot, capped concurrency, split retry, local cross-batch merge; opt-in + consentVersion + pre-registered A/B), `evidence.excerpt` provenance with zero record-schema change, preserved 0.3.3 language-following fallback (translation + calibration may both call; documented cost) | Record schema/domain, prompt/tool-surface changes, auto-applied calibration, changed bootstrap/apply behavior, "improves model execution/completeness" claims, publishing before human acceptance |
+| `0.4.1` | DSH 0.3.0-rc.2 compatibility patch (peer ranges/matrix/lockfile/screenshots) | Feature, record, prompt, wire changes |
+| `0.4.2` | Restore the bounded DSH compatibility-range policy (future 0.3.x/0.2.2 RCs auto-admitted) | Feature, record, prompt, wire changes; the exact 15-version evidence set remains carried by dshReleases |
+| `0.4.3` | GUI tier-1 visual revision (type scale/spacing/nested-box softening/kicker demotion/mono/warning line/empty states), `charter_propose` fact proposal channel, relation diagnostics (affected hints + coverage) | Record schema changes, facts in the dependency graph or prompt, candidate edges (0.5.0), scan fact candidates (0.5.0) |
+| `0.5.0` | In-session memory deepening: scan fact candidates (with spans), `charter_propose` facts with spans, fact supersede-chain proposals, environment-fact probe staleness, budget-aware projection, cross-session template export/import, candidate edges (A/B-gated), Pane/browser evidence batch | Model-visible changes on by default without pre-registered A/B, automatic merge/supersede, background polling, facts in the dependency graph, a general memory store |
 | `0.4.0` | Full contract-capability upgrade: readiness/ready queue and stall detection (prompt projection change), execution memory (decision/environment/evidence/progress proposal, record schema v3 + migration + downgrade fence, carrying the delta watermark / `inferred` marker / pending relation shapes), relation upkeep (pending relation + lifecycle cascade; draft-time candidate edges and maintenance diagnostics moved to 0.4.x; deterministic extraction never guesses dependencies), compaction-delta drafts (auto collection + Change Set merge, never self-applying), history-completion drafts (manual deep scan), conditional assessor; execution-metric A/B | Implementation before E0 detailed design review, schema v3 without migration fixtures/downgrade fence, direct model writes, delta drafts self-applying / auto-applying / entering the prompt as pending, deterministic extraction guessing dependencies, enforced execution policy, model-visible changes on by default without pre-registered A/B, releasing before all of E1–E5 pass (complete 0.4.0, no split), publishing before human acceptance |
 
 ## 16. `0.3.x` GUI line, `0.3.3` extraction, `0.3.4` calibration, and `0.4.0` contract upgrade
