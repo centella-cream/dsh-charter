@@ -5,7 +5,7 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
-## 0.4.3 — 2026-12-20 (release candidate)
+## 0.4.3 — 2026-12-20 (published)
 
 - GUI tier-1 visual revision (W6 layer): rebuild the effective type scale (16px section headings, 14px area
   tabs with 600 active weight, 12px meta floor), widen framed utility panels and the dirty action bar

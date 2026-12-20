@@ -5,8 +5,8 @@ English | [中文](version-roadmap.zh.md)
 > This English file is a non-normative summary. The Chinese roadmap is normative when details differ.
 >
 > **Status:** Active — version and scope authority.
-> **Version scope:** 0.1 history, the published 0.2 line, published 0.3.0 through 0.3.5, published 0.4.0/0.4.1/0.4.2, and current release candidate 0.4.3.
-> **Baseline:** 2026-12-20; `0.4.3` is the current release candidate (locally accepted, pending release); `0.4.2` is the published bounded-compatibility-range correction; `0.4.1` is the DSH `0.3.0-rc.2` compatibility patch; `0.4.0` was published on 2026-12-14 (candidate `49225615419` / promotion `49227037948`, SHA-256 `5f91344c…`). `0.2.2` and `0.3.0`–`0.3.5` are published (`0.3.3` on 2026-11-24, `0.3.4` on 2026-11-25, `0.3.5` on 2026-12-01); `0.3.4` was the draft-calibration patch line (authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)); `0.4.0` is the decided full contract-capability upgrade (authority: [charter-execution-v1.zh.md](charter-execution-v1.zh.md); scope revised 2026-12-08: compaction-delta drafts became the primary capability, relation upkeep was added, release gates are E1–E5).
+> **Version scope:** 0.1 history, the published 0.2 line, published 0.3.0 through 0.3.5, and published 0.4.0–0.4.3.
+> **Baseline:** 2026-12-20; `0.4.3` was published on 2026-12-20 (candidate `50641362026` / promotion `50642983060`, SHA-256 `42ae0df7…`); `0.4.2` is the published bounded-compatibility-range correction; `0.4.1` is the DSH `0.3.0-rc.2` compatibility patch; `0.4.0` was published on 2026-12-14 (candidate `49225615419` / promotion `49227037948`, SHA-256 `5f91344c…`). `0.2.2` and `0.3.0`–`0.3.5` are published (`0.3.3` on 2026-11-24, `0.3.4` on 2026-11-25, `0.3.5` on 2026-12-01); `0.3.4` was the draft-calibration patch line (authority: [charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)); `0.4.0` is the decided full contract-capability upgrade (authority: [charter-execution-v1.zh.md](charter-execution-v1.zh.md); scope revised 2026-12-08: compaction-delta drafts became the primary capability, relation upkeep was added, release gates are E1–E5).
 > **Authority:** Chinese [version-roadmap.zh.md](version-roadmap.zh.md) is normative for scope.
 > **Supersedes / Superseded by:** none / none
 
@@ -37,7 +37,7 @@ The release path is:
     history-completion drafts, optional assessor; scope decided 2026-11-24, revised 2026-12-08, detailed design E0 first; published 2026-12-14)
   → 0.4.1: DSH 0.3.0-rc.2 compatibility patch (published 2026-12-14)
   → 0.4.2: restore the bounded DSH compatibility-range policy (published 2026-12-14)
-  → 0.4.3: W6 GUI tier-1 visual revision + memory proposal channel + relation diagnostics wrap-up (candidate, human acceptance passed, pending release)
+  → 0.4.3: W6 GUI tier-1 visual revision + memory proposal channel + relation diagnostics wrap-up (2026-12-20 published)
   → 0.5.0: in-session memory deepening + record schema v4 (M0 render-test infra up front, M1 span-bound write loop via shared batch runner + independent fact parser, M2 chained supersede & read-only file-probe binding, M3 deterministic pinned+order projection & Diagnostics grouping; plan charter-memory-050.zh.md, Proposed)
   → post-0.5.0 (independent follow-ups): cross-session template export/import & same-project session import (gated on 17-version DSH ABI probe); draft-time candidate edges (calibration prompt v3 + 0.3.4 A/B re-run); optional `memoryFocus` experiment once deterministic scoping exists
 ```
@@ -70,9 +70,9 @@ rc.5 fixed the correctness defect inside the promised 0.1 workflow: previously e
   source gates, compatibility, candidate/promotion gates, and local human acceptance.
 - `0.4.0` was published on 2026-12-14 (exact SHA in verification.md); `0.4.1` (DSH 0.3.0-rc.2 compatibility)
   and `0.4.2` (bounded compatibility-range policy restored) followed.
-- `0.4.3` (candidate, local human acceptance passed, pending release): W6 GUI tier-1 visual revision + `charter_propose` fact
-  proposal channel (wired to Review Center) + relation diagnostics wrap-up; plan:
-  [charter-043-plan.zh.md](charter-043-plan.zh.md) (`Implemented — pending release acceptance`).
+- `0.4.3` was published on 2026-12-20 (exact SHA in verification.md): W6 GUI tier-1 visual revision +
+  `charter_propose` fact proposal channel (wired to Review Center) + relation diagnostics wrap-up; plan:
+  [2026-12-20-charter-043-plan.zh.md](../history/2026-12-20-charter-043-plan.zh.md) (`Historical`).
 - `0.5.0` is the next feature line (in-session memory deepening with `recordSchemaVersion: 4` + lazy migration
   & 0.4.x downgrade fence: M0 render-test infra up front, M1 scan fact candidates & Host-verified `sourceQuote`
   spans, M2 chained supersede proposals & read-only file-probe bindings, M3 deterministic `pinned > order`

@@ -12,8 +12,8 @@ tagging.
 
 ## Current state (2026-12-20)
 
-- **Release candidate:** `0.4.3` — W6 GUI tier-1 visual revision + `charter_propose` fact proposals + E3 relation diagnostics; 17-version DSH matrix including `0.3.0-rc.4`; local human acceptance passed; candidate/promotion pending.
-- **Released:** `0.4.2` — restores the bounded `engines.dsh` compatibility-range policy (future 0.3.x admitted without a rebuild; exact peer ranges and `dshReleases` matrix evidence retained); candidate run `49305969893`, promotion run `49308845004`, SHA-256 `9ac50a7b…`; tag `v0.4.2` targets `3ff0400`; npm `latest`/`next` and GitHub Release `v0.4.2` are public.
+- **Released:** `0.4.3` — W6 GUI tier-1 visual revision + `charter_propose` fact proposals + E3 relation diagnostics; 17-version DSH matrix including `0.3.0-rc.4`; candidate run `50641362026`, promotion run `50642983060`, SHA-256 `42ae0df7…`; tag `v0.4.3` targets `f864425`; npm `latest`/`next` and GitHub Release `v0.4.3` are public.
+- **Previous release:** `0.4.2` — restores the bounded `engines.dsh` compatibility-range policy (future 0.3.x admitted without a rebuild; exact peer ranges and `dshReleases` matrix evidence retained); candidate run `49305969893`, promotion run `49308845004`, SHA-256 `9ac50a7b…`; tag `v0.4.2` targets `3ff0400`; npm `latest`/`next` and GitHub Release `v0.4.2` are public.
 - **Previous release:** `0.4.1` — DSH `0.3.0-rc.2` compatibility patch; candidate run `49282335676`, promotion run `49284751253`, SHA-256 `8f7872c7…`; tag `v0.4.1` targets `a48b452`; npm `latest`/`next` and GitHub Release `v0.4.1` are public.
 - **Previous release:** `0.4.0` — full contract-capability upgrade; candidate run `49225615419`, promotion run `49227037948`, SHA-256 `5f91344c…`; tag `v0.4.0` targets `2d02f9d`; npm `latest`/`next` and GitHub Release `v0.4.0` are public.
 - **Previous release:** `0.3.5` — draft apply contract/state/target-edit fixes; published 2026-12-01 via protected Release candidate run `46689042788` and Promotion run `46692366346`. Exact tarball SHA-256 `b13f7c68…` (root `SHA256SUMS`); tag `v0.3.5` targets `1046e49`; npm `latest`/`next` and GitHub Release `v0.3.5` are public.

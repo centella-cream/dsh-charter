@@ -3,8 +3,8 @@
 [English](version-roadmap.md) | 中文
 
 > **状态：** Active — 版本与范围权威。
-> **版本范围：** 0.1 历史、已发布的 0.2 线、已发布的 0.3.0–0.3.5，已发布的 0.4.0/0.4.1/0.4.2，以及当前发布候选 0.4.3。
-> **基准：** 2026-12-20；`0.4.3` 为当前发布候选（本地验收通过，待发布），`0.4.1` 为 DSH `0.3.0-rc.2` 兼容补丁（已发布），`0.4.0` 已于 2026-12-14 发布（candidate `49225615419` / promotion `49227037948`，SHA-256 `5f91344c…`）。`0.2.2` 与 `0.3.0`–`0.3.5` 已发布（`0.3.3` 于 2026-11-24、`0.3.4` 于 2026-11-25、`0.3.5` 于 2026-12-01）；`0.3.4` 是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)；2026-12-08 修订范围：压缩增量草案升为首要能力域，关系持续建设纳入，发布门禁 E1–E5）。
+> **版本范围：** 0.1 历史、已发布的 0.2 线、已发布的 0.3.0–0.3.5，已发布的 0.4.0–0.4.3。
+> **基准：** 2026-12-20；`0.4.3` 已于 2026-12-20 发布（candidate `50641362026` / promotion `50642983060`，SHA-256 `42ae0df7…`），`0.4.1` 为 DSH `0.3.0-rc.2` 兼容补丁（已发布），`0.4.0` 已于 2026-12-14 发布（candidate `49225615419` / promotion `49227037948`，SHA-256 `5f91344c…`）。`0.2.2` 与 `0.3.0`–`0.3.5` 已发布（`0.3.3` 于 2026-11-24、`0.3.4` 于 2026-11-25、`0.3.5` 于 2026-12-01）；`0.3.4` 是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)；2026-12-08 修订范围：压缩增量草案升为首要能力域，关系持续建设纳入，发布门禁 E1–E5）。
 > **权威：** 中文版本为 scope 的 normative。
 > **替代/被替代：** 无 / 无
 
@@ -35,7 +35,7 @@
     范围已决策（2026-11-24；2026-12-08 修订），详细设计 E0 先行；2026-12-14 已发布）
   → 0.4.1：DSH 0.3.0-rc.2 兼容补丁（2026-12-14 已发布）
   → 0.4.2：恢复有界 DSH 兼容范围策略（2026-12-14 已发布）
-  → 0.4.3：W6 GUI tier-1 视觉修订 + 记忆提案通道（Review Center 接通）+ 关系诊断收口（candidate，人工验收已通过，待发布）
+  → 0.4.3：W6 GUI tier-1 视觉修订 + 记忆提案通道（Review Center 接通）+ 关系诊断收口（2026-12-20 已发布）
   → 0.5.0：会话内记忆闭环深化 + record schema v4（M0 渲染测试基建前置、M1 共享批执行底座+独立 fact 扫描与 Host 引文反查 span、M2 链式 supersede 提案与只读文件探针绑定、M3 `pinned > order` 确定性投影与 Diagnostics 分组；方案 charter-memory-050.zh.md，Proposed）
   → 0.5.0 之后（独立后继线）：跨会话模板导出/导入与同项目旧会话导入（旧会话发现须先过 17 版本 DSH ABI 探针）；草案期候选边落地（校准 prompt v3 + 0.3.4 A/B 重跑）；`memoryFocus` 实验（待确定性关联模型成熟）
 ```
@@ -73,7 +73,7 @@ rc.5 修复了与产品承诺冲突的审阅正确性问题：此前历史草案
 - `0.3.5` 于 2026-12-01 发布：修复结构化草案 apply 的 `items`/`draftItems` seam、校准/翻译状态串行化、目标文本可编辑和 apply 错误透出；已通过源码门禁、兼容矩阵、candidate/promotion 门禁与本地人工验收。
   定位约束：只修复草案质量与审阅/apply 合同，不声称提升模型长程任务完成率。
 - `0.4.0` 已于 2026-12-14 发布（candidate/promotion/精确 SHA 见 verification.md）；`0.4.1`（DSH 0.3.0-rc.2 兼容）与 `0.4.2`（恢复有界 DSH 兼容范围策略）已先后发布。
-- `0.4.3`（candidate，本地人工验收已通过，待发布）：W6 GUI tier-1 视觉修订 + `charter_propose` 事实提案通道（Review Center 接通）+ 关系诊断收口；方案见 [charter-043-plan.zh.md](charter-043-plan.zh.md)（`Implemented — pending release acceptance`）。
+- `0.4.3` 已于 2026-12-20 发布（精确 SHA 见 verification.md）：W6 GUI tier-1 视觉修订 + `charter_propose` 事实提案通道（Review Center 接通）+ 关系诊断收口；方案见 [2026-12-20-charter-043-plan.zh.md](../history/2026-12-20-charter-043-plan.zh.md)（`Historical`）。
 - `0.5.0` 为下一功能线（会话内记忆闭环深化 + `recordSchemaVersion: 4` 与惰性迁移/0.4.x 降级围栏：M0 渲染测试基建前置、M1 扫描 fact 候选与 Host 引文反查 span、M2 链式 supersede 提案与只读文件探针绑定、M3 `pinned > order` 确定性投影与 Diagnostics 分组；跨会话记忆与草案期候选边拆出至 0.5.0 之后；方案：[charter-memory-050.zh.md](charter-memory-050.zh.md)，`Proposed`，E0 详细设计先行）。
 - `0.4.0` 范围决策（2026-11-24；2026-12-08 修订）：
   readiness/ready queue、停滞检测、执行记忆（decision/environment/evidence/progress
