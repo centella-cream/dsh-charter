@@ -681,6 +681,11 @@ export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok'
     }).strict(),
     readyQueueIds: z.array(z.string()),
     unprojectedDecisions: z.number().int().nonnegative(),
+    relationCoverage: z.object({
+      connected: z.number().int().nonnegative(),
+      isolated: z.number().int().nonnegative(),
+      ratio: z.number(),
+    }).strict(),
     readinessEnabled: z.boolean(),
     historyScan: z.object({
       enabled: z.boolean(),

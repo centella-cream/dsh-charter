@@ -547,6 +547,12 @@ function ExecutionDiagnosticsCard({ scope }: { readonly scope: PaneScope }): Rea
             : t('diagnostics.backlog', { count: String(diagnostics.stall.pendingBacklog.count) })}
         </span>
       )}
+      <span className="charter-hint" role="status">
+        {t('diagnostics.relationCoverage', {
+          connected: String(diagnostics.relationCoverage.connected),
+          total: String(diagnostics.relationCoverage.connected + diagnostics.relationCoverage.isolated),
+        })}
+      </span>
       {diagnostics.unprojectedDecisions > 0 && (
         <span className="charter-hint" role="status">
           {t('diagnostics.unprojectedDecisions', { count: String(diagnostics.unprojectedDecisions) })}

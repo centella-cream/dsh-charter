@@ -429,6 +429,7 @@ describe('0.2 workspace and dependency plan', () => {
       stall: { revision: 1, lastProgressRevision: 0, signals: [], pendingBacklog: { count: 0, oldestCreatedRevision: null, overdue: false } },
       readyQueueIds: [],
       unprojectedDecisions: 0,
+      relationCoverage: { connected: 0, isolated: 0, ratio: 1 },
       readinessEnabled: false,
       historyScan: { enabled: false, modelAvailable: false },
     })

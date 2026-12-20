@@ -42,7 +42,7 @@ import { changeSetPreviewDigest, planChangeSet, type PlannedChangeSet } from '..
 import { sha256Json, sha256Text } from '../core/digest.js'
 import { renderCharterPrompt } from '../core/render.js'
 import { dependencyProjection } from '../core/dependencies.js'
-import { readyQueue, executionDisplay, unprojectedDecisionCount } from '../core/dependencies.js'
+import { readyQueue, executionDisplay, relationCoverage, unprojectedDecisionCount } from '../core/dependencies.js'
 import { stallReport, pendingBacklogOverdue } from '../core/stall.js'
 import { buildStandingEnvelope, STANDING_TOOL_MAX_ITEMS, STANDING_TOOL_MAX_BYTES } from '../core/standing-envelope.js'
 import { sourceIntegrity } from '../core/source-integrity.js'
@@ -2940,6 +2940,7 @@ export class CharterService extends Service {
       stall,
       readyQueueIds: readyQueue(record.current.items).map(item => item.id),
       readinessEnabled: this.config.readiness?.enabled === true,
+      relationCoverage: relationCoverage(record.current.items),
       unprojectedDecisions: unprojectedDecisionCount(record.current.items),
       historyScan: {
         enabled: this.config.historyScan.enabled === true,
@@ -3763,7 +3764,7 @@ export class CharterService extends Service {
   async proposeFromAgent(
     session: Session,
     items: readonly {
-      readonly kind: 'invariant' | 'deliverable'
+      readonly kind: 'invariant' | 'deliverable' | 'decision' | 'environment'
       readonly text: string
       readonly requires?: readonly string[]
     }[],
@@ -3802,26 +3803,40 @@ export class CharterService extends Service {
     if (unknownRequires.length > 0) {
       return { ok: false, message: `charter_propose requires must reference current active deliverables: ${[...new Set(unknownRequires)].join(', ')}` }
     }
-    const ops: import('../core/schemas.js').CharterOp[] = items.map((input, index) => ({
-      type: 'item.propose',
-      item: input.kind === 'invariant'
-        ? {
+    const ops: import('../core/schemas.js').CharterOp[] = items.map((input, index) => {
+      // Execution-memory facts (decision/environment) never carry relation fields.
+      if (input.kind === 'decision' || input.kind === 'environment') {
+        return {
+          type: 'item.propose' as const,
+          item: {
             clientRef: `proposal-${index}`,
-            kind: 'invariant',
+            kind: input.kind,
             text: input.text,
             order: nextOrder + index,
-          }
-        : {
-            clientRef: `proposal-${index}`,
-            kind: 'deliverable',
-            text: input.text,
-            order: nextOrder + index,
-            progress: 'not-started',
-            ...(input.requires === undefined ? {} : {
-              proposedRequires: [...new Set(input.requires)].sort(),
-            }),
           },
-    }))
+        }
+      }
+      return {
+        type: 'item.propose' as const,
+        item: input.kind === 'invariant'
+          ? {
+              clientRef: `proposal-${index}`,
+              kind: 'invariant',
+              text: input.text,
+              order: nextOrder + index,
+            }
+          : {
+              clientRef: `proposal-${index}`,
+              kind: 'deliverable',
+              text: input.text,
+              order: nextOrder + index,
+              progress: 'not-started',
+              ...(input.requires === undefined ? {} : {
+                proposedRequires: [...new Set(input.requires)].sort(),
+              }),
+            },
+      }
+    })
     // 0.4.0 Q3/E3: progress and relation proposals ride the same pending-only
     // agent-tool Change Set (never effective content).
     let entryIndex = ops.length

@@ -21,6 +21,7 @@ import { assertEditAuthorized } from '../../src/core/authorization.js'
 import { readyQueue } from '../../src/core/dependencies.js'
 import { forkRecord } from '../../src/core/fork.js'
 import { normalizeEditRequest } from '../../src/core/normalize.js'
+import { relationCoverage, affectedRelations } from '../../src/core/dependencies.js'
 
 const LIMITS: CharterLimits = DEFAULT_CHARTER_LIMITS
 
@@ -662,3 +663,57 @@ describe('facts validity lifecycle (E2)', () => {
     expect(() => assertRecordConsistency(record, LIMITS)).not.toThrow()
   })
 })
+
+describe('relation maintenance diagnostics (E3 wrap-up)', () => {
+  it('computes coverage: connected vs isolated deliverables', () => {
+    let record = seedRecord()
+    const addSecond = normalizeEditRequest({
+      sessionId: 's', mutationId: 'cov-1', baseRevision: record.current.revision,
+      ops: [{ type: 'item.add', item: { clientRef: 'd2', kind: 'deliverable', text: 'Second step', order: 2, progress: 'not-started', requires: [] } }],
+    })
+    record = commitRecord({ record, request: addSecond, requestDigest: requestDigestOf(addSecond, record.identity, { kind: 'owner' }), ids: { 'd2': 'item-d2' }, actor: { kind: 'owner' }, at: 2, limits: LIMITS })
+    const edge = normalizeEditRequest({
+      sessionId: 's', mutationId: 'cov-2', baseRevision: record.current.revision,
+      ops: [{ type: 'deliverable.requires', itemId: 'item-d2', requires: ['item-del-1'] }],
+    })
+    record = commitRecord({ record, request: edge, requestDigest: requestDigestOf(edge, record.identity, { kind: 'owner' }), ids: {}, actor: { kind: 'owner' }, at: 3, limits: LIMITS })
+    const cov = relationCoverage(record.current.items)
+    expect(cov.connected).toBe(2)
+    expect(cov.isolated).toBe(0)
+    expect(cov.ratio).toBe(1)
+  })
+
+  it('reports isolated deliverables as informational, never a gate', () => {
+    const record = seedRecord()
+    const cov = relationCoverage(record.current.items)
+    expect(cov.isolated).toBe(1)
+    expect(() => assertRecordConsistency(record, LIMITS)).not.toThrow()
+  })
+
+  it('lists dependents and proposed references for a lifecycle target, and cascade strips them on archive', () => {
+    let record = seedRecord()
+    const addDep = normalizeEditRequest({
+      sessionId: 's', mutationId: 'aff-1', baseRevision: record.current.revision,
+      ops: [{ type: 'item.add', item: { clientRef: 'dd', kind: 'deliverable', text: 'Dependent', order: 2, progress: 'not-started' } }],
+    })
+    record = commitRecord({ record, request: addDep, requestDigest: requestDigestOf(addDep, record.identity, { kind: 'owner' }), ids: { 'dd': 'item-dd' }, actor: { kind: 'owner' }, at: 2, limits: LIMITS })
+    const propose = normalizeEditRequest({
+      sessionId: 's', mutationId: 'aff-2', baseRevision: record.current.revision,
+      ops: [{ type: 'deliverable.proposeRequires', itemId: 'item-dd', requires: ['item-del-1'] }],
+    })
+    record = commitRecord({ record, request: propose, requestDigest: requestDigestOf(propose, record.identity, { kind: 'owner' }), ids: {}, actor: { kind: 'owner' }, at: 3, limits: LIMITS })
+    // The proposed edge is pending: listed in proposedReferences, not dependents.
+    const before = affectedRelations(record.current.items, 'item-del-1')
+    expect(before.dependents).toEqual([])
+    expect(before.proposedReferences).toEqual(['item-dd'])
+    const archive = normalizeEditRequest({
+      sessionId: 's', mutationId: 'aff-3', baseRevision: record.current.revision,
+      ops: [{ type: 'item.archive', itemId: 'item-del-1' }],
+    })
+    record = commitRecord({ record, request: archive, requestDigest: requestDigestOf(archive, record.identity, { kind: 'owner' }), ids: {}, actor: { kind: 'owner' }, at: 4, limits: LIMITS })
+    const after = affectedRelations(record.current.items, 'item-del-1')
+    expect(after.proposedReferences).toEqual([])
+    expect(() => assertRecordConsistency(record, LIMITS)).not.toThrow()
+  })
+})
+

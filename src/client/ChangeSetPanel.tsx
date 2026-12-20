@@ -1,6 +1,7 @@
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReactNode } from 'react'
 import type { CharterOp } from '../core/schemas.js'
+import { affectedRelations } from '../core/dependencies.js'
 import {
   groupChangeSetOps,
   opCanBeUnstaged,
@@ -16,6 +17,8 @@ type Translate = TranslateNS<typeof CHARTER_LOCALE_NS>
 export interface ChangeSetPanelProps {
   readonly t: Translate
   readonly headingId: string
+  /** E3: current items for the affected-relations hint on lifecycle ops. */
+  readonly relationItems?: readonly import('../core/schemas.js').CharterItem[]
   /** Ops are rendered in draft order; each row can be unstaged independently. */
   readonly ops: readonly CharterOp[]
   readonly stagedOps: number
@@ -34,6 +37,7 @@ export interface ChangeSetPanelProps {
 export function ChangeSetPanel({
   t,
   headingId,
+  relationItems,
   ops,
   stagedOps,
   promptBefore,
@@ -47,6 +51,22 @@ export function ChangeSetPanel({
   hint,
   onUnstage,
 }: ChangeSetPanelProps): ReactNode {
+  // E3: for lifecycle ops, list live items whose accepted or proposed edges
+  // point at the target — the user sees the blast radius before Apply.
+  const lifecycleTargets = ops
+    .filter((op): op is Extract<CharterOp, { type: 'item.supersede' | 'item.archive' | 'item.reject' | 'item.purge' }> =>
+      op.type === 'item.supersede' || op.type === 'item.archive'
+      || op.type === 'item.reject' || op.type === 'item.purge')
+    .map(op => op.itemId)
+  const affectedHints = relationItems === undefined ? [] : lifecycleTargets
+    .filter(target => relationItems.some(item => item.id === target))
+    .flatMap(target => {
+      const affected = affectedRelations(relationItems, target)
+      return [
+        ...affected.dependents.map(id => ({ target, kind: 'dependent' as const, id })),
+        ...affected.proposedReferences.map(id => ({ target, kind: 'proposed' as const, id })),
+      ]
+    })
   return (
     <div className="charter-changeset">
       <div className="charter-cardhead">
@@ -123,6 +143,23 @@ export function ChangeSetPanel({
                     before: conflict.before,
                     after: conflict.after,
                   })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {affectedHints.length > 0 && (
+        <div className="charter-notice" role="status">
+          <strong>{t('changeset.affected', { count: affectedHints.length })}</strong>
+          <ul className="charter-changeset__conflicts">
+            {affectedHints.map(row => (
+              <li key={`${row.kind}:${row.target}:${row.id}`}>
+                <span className="charter-dependency__key">{row.target}</span>
+                <span className="charter-changeset__conflicttext">
+                  {row.kind === 'proposed'
+                    ? t('changeset.affectedProposed', { id: row.id })
+                    : t('changeset.affectedDependent', { id: row.id })}
                 </span>
               </li>
             ))}

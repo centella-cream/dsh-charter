@@ -158,7 +158,63 @@ export function readyQueue(items: readonly CharterItem[]): readonly DeliverableI
     .slice(0, READY_QUEUE_CAP)
 }
 
+export interface RelationCoverage {
+  /** active deliverables with at least one in or out edge. */
+  readonly connected: number
+  /** active deliverables with no edges at all. */
+  readonly isolated: number
+  /** connected / total; 1 when no deliverables exist. */
+  readonly ratio: number
+}
+
+/**
+ * E3 relation-maintenance diagnostic: informational coverage over the active
+ * dependency graph — how much of the deliverable set participates in ordering.
+ * Never a gate; sparse graphs are legitimate.
+ */
+export function relationCoverage(items: readonly CharterItem[]): RelationCoverage {
+  const active = standingDeliverables(items)
+  if (active.length === 0) return { connected: 0, isolated: 0, ratio: 1 }
+  const byId = new Map(active.map(item => [item.id, item]))
+  let connected = 0
+  for (const item of active) {
+    const out = (item.requires ?? []).some(id => byId.has(id))
+    const inc = active.some(other => other.id !== item.id && (other.requires ?? []).includes(item.id))
+    if (out || inc) connected += 1
+  }
+  const isolated = active.length - connected
+  return { connected, isolated, ratio: connected / active.length }
+}
+
+export interface AffectedRelations {
+  /** standing deliverables whose `requires` include the target. */
+  readonly dependents: readonly string[]
+  /** any item whose `proposedRequires` include the target (pending proposals). */
+  readonly proposedReferences: readonly string[]
+}
+
+/**
+ * E3 relation-maintenance hint: everything that currently points at `targetId`
+ * via accepted or proposed edges. The Change Set panel shows this before a
+ * supersede/archive/reject/purge lands; the planner cascade (P1-6) strips
+ * proposed references automatically at apply time.
+ */
+export function affectedRelations(
+  items: readonly CharterItem[],
+  targetId: string,
+): AffectedRelations {
+  const dependents: string[] = []
+  const proposedReferences: string[] = []
+  for (const item of items) {
+    if (item.id === targetId || item.kind !== 'deliverable') continue
+    if (isStandingItem(item) && (item.requires ?? []).includes(targetId)) dependents.push(item.id)
+    if ((item.proposedRequires ?? []).includes(targetId)) proposedReferences.push(item.id)
+  }
+  return { dependents, proposedReferences }
+}
+
 /** Number of standing decisions omitted from the prompt projection (Q1 cap). */
+
 export function unprojectedDecisionCount(items: readonly CharterItem[]): number {
   const decisions = items.filter(item =>
     item.kind === 'decision' && isStandingItem(item))

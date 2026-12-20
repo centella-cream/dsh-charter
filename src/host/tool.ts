@@ -76,13 +76,15 @@ export function defineCharterProposeTool(charter: CharterService): ToolDefinitio
     name: 'charter_propose',
     description:
       'Create pending proposals for the current Session charter. This tool is not a write path: the user must '
-      + 'review and accept proposals in the Review Center. Only invariants and deliverables are allowed; objectives, '
-      + 'acceptance, archival, and purge are not. At most 16 entries in total. A deliverable may carry requires: ids '
-      + 'of current active deliverables that must finish first, exactly as returned by charter_read. Display keys '
-      + 'such as "D1" are labels, not valid references, and items within one call cannot reference each other. '
-      + 'requires is stored as pending proposed prerequisites and resolved on acceptance. Additionally you may '
-      + 'propose progress for an existing deliverable (progressProposals) or a prerequisite change on an existing '
-      + 'deliverable (requireProposals); both land in the Review Center as pending and never apply themselves.',
+      + 'review and accept proposals in the Review Center. At most 16 entries in total. A deliverable may carry '
+      + 'requires: ids of current active deliverables that must finish first, exactly as returned by charter_read. '
+      + 'Display keys such as "D1" are labels, not valid references, and items within one call cannot reference '
+      + 'each other. requires is stored as pending proposed prerequisites and resolved on acceptance. You may also '
+      + 'propose execution-memory facts: decision items (choices already made, with the reason) and environment '
+      + 'items (runtime facts such as versions or paths) via kind decision|environment; propose progress for an '
+      + 'existing deliverable (progressProposals) or a prerequisite change on an existing deliverable '
+      + '(requireProposals). Facts, progress, and prerequisite changes land in the Review Center as pending and '
+      + 'never apply themselves. Facts never join the dependency graph.',
     parameters: {
       items: {
         type: 'array',
@@ -91,7 +93,7 @@ export function defineCharterProposeTool(charter: CharterService): ToolDefinitio
           type: 'object',
           additionalProperties: false,
           properties: {
-            kind: { type: 'string', enum: ['invariant', 'deliverable'], required: true },
+            kind: { type: 'string', enum: ['invariant', 'deliverable', 'decision', 'environment'], required: true },
             text: { type: 'string', required: true },
             requires: {
               type: 'array',
