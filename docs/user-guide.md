@@ -159,16 +159,22 @@ behind a written completion standard), stall signals, the pending-review backlog
 the count of decisions beyond the 16-item prompt cap. `readiness.enabled` additionally projects the ready
 queue into the model-visible prompt (off by default; keep it off until the pre-registered A/B passes).
 
+**Visual polish (0.4.3):** the Pane keeps the gui-v1 document-feel layout and keyboard/a11y contracts while
+stepping up section headings (16px), active area tabs (14px / bold), 12px metadata floor, softer utility
+panels and inline editors, flat hairline Review/Diagnostics rows, monospace identifiers (`D<n>`, `#seq`,
+revisions, scan citations), and unified warning/status lines.
+
 **Fact proposals from the agent (0.4.3):** the agent can propose decision/environment facts (via
-`charter_propose`), which land in the Review Center as pending entries labeled Decision / Environment
-fact. Accepting a fact adds it to the execution-memory list; facts never join the dependency graph and
-never enter the prompt until accepted. In 0.4.3 agent facts carry agent-tool provenance (no message
-spans yet — span-bound fact candidates are planned for 0.5.0).
+`charter_propose`), which land in the Review Center pending list (and tab badge count) labeled Decision /
+Environment fact. Accepting a fact adds it to the execution-memory list; facts never join the dependency
+graph (attaching `requires` to a fact is rejected) and never enter the prompt until accepted. In 0.4.3
+agent facts carry agent-tool provenance (no message spans yet — span-bound fact candidates are planned for
+0.5.0).
 
 **Dependency diagnostics (0.4.3):** staging a supersede/archive/reject/purge now lists the relations
-that reference the removed item (accepted edges must be cleared in the same Change Set; pending
-proposals are stripped automatically at apply). The Diagnostics tab also reports dependency coverage —
-how many deliverables participate in ordering.
+referencing the removed item using display keys (`D<n>`) and summaries (accepted edges must be cleared or
+retargeted in the same Change Set and clear from the warning once fixed; pending proposals are stripped
+automatically at apply). The Diagnostics tab also reports dependency coverage whenever deliverables exist.
 
 1. Open a started Session. The header shows Chat, Trajectory, then Charter. If Charter is missing, confirm the
    profile boot graph contains `dsh-charter/client.js` and that the Session is not blank (a blank Session hides

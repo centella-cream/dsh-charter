@@ -4,14 +4,15 @@ English | [中文](releasing.zh.md)
 
 > **Status:** Active — current operating record.
 > **Version scope:** current development line.
-> **Baseline:** 2026-12-14
+> **Baseline:** 2026-12-20
 
 This is the current release checklist. It replaces the older per-rc staging notes. Published tags, GitHub
 Releases, and npm versions are immutable: never move a tag, delete a published release, or rebuild bytes after
 tagging.
 
-## Current state (2026-12-14)
+## Current state (2026-12-20)
 
+- **Release candidate:** `0.4.3` — W6 GUI tier-1 visual revision + `charter_propose` fact proposals + E3 relation diagnostics; 17-version DSH matrix including `0.3.0-rc.4`; local human acceptance passed; candidate/promotion pending.
 - **Released:** `0.4.2` — restores the bounded `engines.dsh` compatibility-range policy (future 0.3.x admitted without a rebuild; exact peer ranges and `dshReleases` matrix evidence retained); candidate run `49305969893`, promotion run `49308845004`, SHA-256 `9ac50a7b…`; tag `v0.4.2` targets `3ff0400`; npm `latest`/`next` and GitHub Release `v0.4.2` are public.
 - **Previous release:** `0.4.1` — DSH `0.3.0-rc.2` compatibility patch; candidate run `49282335676`, promotion run `49284751253`, SHA-256 `8f7872c7…`; tag `v0.4.1` targets `a48b452`; npm `latest`/`next` and GitHub Release `v0.4.1` are public.
 - **Previous release:** `0.4.0` — full contract-capability upgrade; candidate run `49225615419`, promotion run `49227037948`, SHA-256 `5f91344c…`; tag `v0.4.0` targets `2d02f9d`; npm `latest`/`next` and GitHub Release `v0.4.0` are public.

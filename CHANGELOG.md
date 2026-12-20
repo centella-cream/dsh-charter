@@ -5,18 +5,27 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
-## 0.4.3 — unreleased (candidate)
+## 0.4.3 — 2026-12-20 (release candidate)
 
-- GUI tier-1 visual revision: rebuild the type scale (12px meta floor, 16px card titles), spacing rhythm
-  (14/16 card padding, 16px card gap), soften nested boxes (surface-2 fill, soft borders), demote kickers,
-  mono font for excerpts/ids, unified warning line, richer empty states. Interaction and accessibility
-  contracts unchanged.
+- GUI tier-1 visual revision (W6 layer): rebuild the effective type scale (16px section headings, 14px area
+  tabs with 600 active weight, 12px meta floor), widen framed utility panels and the dirty action bar
+  (14/16px and 10/14px padding with soft borders), clear residual box borders on Review/Diagnostics
+  document rows, soften the inline editor surface, wire the monospace font channel to keys/seqs/revisions/
+  scan citations/error details, unify overdue backlog styling (`.charter-warningline`), and stop hiding
+  live `role="status"` hints inside `.charter-card`. Interaction and accessibility contracts unchanged.
 - Execution-memory proposal channel: `charter_propose` accepts decision/environment facts (pending-only,
-  agent-tool provenance); facts never join the dependency graph and never enter the prompt until accepted.
+  agent-tool provenance) and rejects `requires` on facts; Review Center pending list and tab badge now
+  surface pending facts with Decision / Environment fact labels. Facts never join the dependency graph and
+  never enter the prompt until accepted.
 - Relation diagnostics (E3 wrap-up): affected-relation hints in the Change Set panel for lifecycle ops
-  (accepted edges must be cleared in the same Change Set; pending proposals strip automatically), plus a
-  dependency-coverage line in the execution diagnostics card.
-- Docs: 0.4.3 usage/config sections in the user guide; scope/E0 records the E2/E3 wrap-up.
+  (displaying `D<n>` keys and labels, and clearing resolved accepted edges when retargeted in the same
+  Change Set; pending proposals strip automatically), plus an optional `relationCoverage` wire field and a
+  visible dependency-coverage line in the execution diagnostics card when deliverables exist.
+- DSH compatibility: probed `0.3.0-rc.3` and `0.3.0-rc.4` and added both to the exact matrix evidence set and
+  peer ranges (17 verified versions; devDependencies baseline `0.3.0-rc.4`). The rc.2 → rc.3 guide only touches
+  Chat-preset tools/CWD, Computer Use defaults/skills, and CUA build cleanup; rc.3 → rc.4 has no guide items.
+- Docs: 0.4.3 usage/visual/diagnostics sections in the user guide; scope/E0 records the E2/E3 wrap-up; README Pane
+  screenshots refreshed at `v0.4.3` from the real Web UI (`0.3.0-rc.4` host).
 
 ## 0.4.2 — 2026-12-14 (published)
 

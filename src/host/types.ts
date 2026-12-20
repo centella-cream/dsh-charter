@@ -418,7 +418,7 @@ export type CharterExecutionDiagnosticsResult =
       }
       readonly readyQueueIds: readonly string[]
       readonly unprojectedDecisions: number
-      readonly relationCoverage: { readonly connected: number; readonly isolated: number; readonly ratio: number }
+      readonly relationCoverage?: { readonly connected: number; readonly isolated: number; readonly ratio: number }
       readonly readinessEnabled: boolean
       readonly historyScan: {
         readonly enabled: boolean

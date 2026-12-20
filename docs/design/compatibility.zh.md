@@ -4,11 +4,11 @@
 
 > **状态：** Active — 已声明 DSH 版本的兼容声明。
 > **版本范围：** 所有已声明 DSH 版本。
-> **基准：** 2026-12-14
+> **基准：** 2026-12-20
 > **权威：** 发布范围见[版本路线](version-roadmap.zh.md)；兼容性以下方矩阵为准。
 > **替代/被替代：** 无 / 无
 
-调研与验证基准日：2026-12-13。
+调研与验证基准日：2026-12-20。
 
 本文回答三个问题：
 
@@ -31,15 +31,17 @@
 | `0.2.2-rc.1` | 支持（上一基线） | 同上 + typecheck/build/Vitest/remote/client smoke + 真实 Web profile 安装/启动、boot graph、bundle HTTP |
 | `0.2.2-rc.2` | 支持 | typecheck/build/Vitest/remote/client smoke |
 | `0.2.2-rc.3` | 支持 | typecheck/build/Vitest/remote/client smoke + 源码矩阵 |
-| `0.2.2-rc.4` | 支持 | typecheck/build/Vitest/remote/client smoke + 十五版本源码矩阵 |
-| `0.2.2-rc.5` | 支持（上一基线） | typecheck/build/Vitest/remote/client smoke + 十五版本源码矩阵 |
-| `0.3.0-rc.1` | 支持（上一基线） | typecheck/build/Vitest/remote/client smoke + 十五版本源码矩阵；DSH 0.3 store/data 拆分、React 19、Cordis 4.2 |
-| `0.3.0-rc.2` | 支持（主基线） | typecheck/build/Vitest/remote/client smoke + 十五版本源码矩阵；rc.2 的 CUA bundle 退场不影响插件 surface |
+| `0.2.2-rc.4` | 支持 | typecheck/build/Vitest/remote/client smoke + 十七版本源码矩阵 |
+| `0.2.2-rc.5` | 支持（上一基线） | typecheck/build/Vitest/remote/client smoke + 十七版本源码矩阵 |
+| `0.3.0-rc.1` | 支持 | typecheck/build/Vitest/remote/client smoke + 十七版本源码矩阵；DSH 0.3 store/data 拆分、React 19、Cordis 4.2 |
+| `0.3.0-rc.2` | 支持（上一基线） | typecheck/build/Vitest/remote/client smoke + 十七版本源码矩阵；rc.2 的 CUA bundle 退场不影响插件 surface |
+| `0.3.0-rc.3` | 支持 | typecheck/build/Vitest/remote/client smoke + 十七版本源码矩阵；rc.2→rc.3 指南仅涉及 Chat/CUA/构建清理 |
+| `0.3.0-rc.4` | 支持（主基线） | typecheck/build/Vitest/remote/client smoke + 十七版本源码矩阵；rc.3→rc.4 无指南条目；当前运行中的 Desktop host |
 | `0.1.5-rc.1` / `0.1.5-rc.2` / `0.1.5-rc.3` | 不支持 | 契约差异过大，见第 4 节 |
 | `0.1.6-alpha.x` | 不支持 | 与 0.1.5 同代，未逐一验证 |
 | `0.2.2-alpha.2` / `0.2.2-alpha.3` / `0.2.3-alpha.3` | 不支持 | strict-peer 安装失败：这些 alpha 版本要求不兼容的 Cordis alpha 图；支持线固定 Cordis 4.2.0，不进入测试 |
 | `0.2.3-alpha.4` | 不支持 | strict-peer 安装失败：要求 Cordis `~4.2.0-alpha.3`，rc 线固定 Cordis 4.2.0，不进入测试 |
-| `0.3.0-alpha.1` | 不支持 | 安装、typecheck 与 build 通过，但 alpha ABI 图上 120/633 个测试失败；在正式采用该 alpha 代之前明确不支持 |
+| `0.3.0-alpha.1` | 不支持 | 安装、typecheck 与 build 通过，但 alpha ABI 图上有 120 个测试失败；在正式采用该 alpha 代之前明确不支持 |
 | 未来 `0.3.x` | 范围放行 | `engines.dsh` 放行未来 0.3.x，无需重建；peer 范围保持精确以适配 npm prerelease 解析；在被 `compat-matrix --discover` 探测前不算矩阵已验证 |
 
 对 `0.2.2-rc.5` → `0.3.0-rc.1` 的升级指南已核对：插件已适配 DSH 0.3 的 React 19 客户端运行时、slot 标准
@@ -48,13 +50,18 @@ agent-creation 等已移除 surface。
 
 对 `0.3.0-rc.1` → `0.3.0-rc.2` 的升级指南已核对：唯一指南项是退场可选包
 `@deepseek-ai/dsh-cua-bundle`，把 Computer use 移入内置的 `ui-cua.enabled` profile 设置；插件不消费任何 CUA
-包、服务或配置行，因此适配仅为声明变更。本地十五版本源码矩阵直接覆盖两个 0.3 依赖图，详见[验证记录](../verification.zh.md)。
+包、服务或配置行，因此适配仅为声明变更。
 
-`dsh.compatibility.dshReleases` 与所有 DSH peer 范围记录精确的十五个矩阵已验证版本；仅 `engines.dsh` 使用有界代际范围，使未来 0.3.x 无需插件重建即可安装：
+对 `0.3.0-rc.2` → `0.3.0-rc.3` 与 `0.3.0-rc.3` → `0.3.0-rc.4` 的升级指南已核对：rc.4 包中的 `v0.3.0-rc.2`
+章节列出 Chat 预设工具/工作目录限制、Computer Use 默认值与 skill 变更、CUA 构建产物清理，均不触及插件 surface；
+不存在 `v0.3.0-rc.3` 指南章节（rc.3 → rc.4 无变更）。插件不消费 Chat 预设覆盖、CUA 包或原生构建路径，因此适配
+仅为声明/lockfile/证据更新。本地十七版本源码矩阵直接覆盖四个 0.3 rc 依赖图，详见[验证记录](../verification.zh.md)。
+
+`dsh.compatibility.dshReleases` 与所有 DSH peer 范围记录精确的十七个矩阵已验证版本；仅 `engines.dsh` 使用有界代际范围，使未来 0.3.x 无需插件重建即可安装：
 
 ```text
 已验证的 dsh.compatibility.dshReleases（精确矩阵证据）：
-  0.1.7-rc.2 || 0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2
+  0.1.7-rc.2 || 0.2.0-rc.1 || 0.2.0-rc.2 || 0.2.1-rc.1 || 0.2.1-rc.2 || 0.2.1-rc.3 || 0.2.1-rc.4 || 0.2.1-rc.5 || 0.2.2-rc.1 || 0.2.2-rc.2 || 0.2.2-rc.3 || 0.2.2-rc.4 || 0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4
 
 engines.dsh 使用的有界兼容范围：
   0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0
@@ -62,7 +69,7 @@ engines.dsh 使用的有界兼容范围：
 
 Token 兼容（0.4.0）：Pane 使用 41 个静态宿主设计 token 和 1 个运行时变量
 `--dsh-content-font-size`。`scripts/verify/token-coverage.mjs` 逐版本检查每个静态 token 是否由
-`@deepseek-ai/dsh-client-ui-theme` 定义（2026-12-14 审计：全部存在，含 `0.3.0-rc.2`）；运行时变量带 CSS fallback。当前不需要
+`@deepseek-ai/dsh-client-ui-theme` 定义（2026-12-20 审计：全部存在，含 `0.3.0-rc.4`）；运行时变量带 CSS fallback。当前不需要
 按版本兼容块；新增宿主 token 必须更新 `scripts/verify/token-coverage.inventory.json` 并通过
 `npm run check` 中的 gate。
 
@@ -71,16 +78,17 @@ Token 兼容（0.4.0）：Pane 使用 41 个静态宿主设计 token 和 1 个�
 放宽 peer 会破坏 `0.2.1-rc.3` 等已验证 prerelease 的安装。`dsh.compatibility.dshReleases` 与矩阵仍是精确证据集；
 新版本仍由 `compat-matrix --discover` 探测。范围通过不等于矩阵证据：若后续版本确实改动了插件使用的 surface，需在新插件
 版本中修复或收窄范围。该有界范围策略由 0.3.0 引入，0.4.0/0.4.1 误收窄为精确列表，0.4.2 恢复。`0.1.7-rc.1` 不在范围内；最低支持版本是 `0.1.7-rc.2`。
-DSH 0.3.0-rc.1/rc.2 要求 Node 24.22.3+ 与 React 19；插件通过兼容测试 harness 保持旧 0.2 线测试通过。
+DSH 0.3.0-rc.1 至 rc.4 要求 Node 24.22.3+ 与 React 19（rc.3/rc.4 解析 Cordis 4.2.1）；插件通过兼容测试 harness 保持旧 0.2 线测试通过。
 
 ## 2. 版本差异
 
-### 2.0 `0.3.0-rc.1` / `0.3.0-rc.2`
+### 2.0 `0.3.0-rc.1` / `0.3.0-rc.2` / `0.3.0-rc.3` / `0.3.0-rc.4`
 
 DSH 0.3 将 Web/Desktop 客户端升级到 React 19，把 `@deepseek-ai/dsh-session` 拆分到 session-store/session-data
 两层，新增 slot 标准 props，并要求 DSH 运行时 Node 24.22.3+。Pane 的文档式 UI 不变；测试 harness 挂载 0.3 的
 store/data provider，并把旧的同步 `sessions.create` 调用适配到测试中。`0.3.0-rc.2` 没有新增插件相关破坏；其指南仅退场可选
-Computer use bundle。详见上方兼容表与[验证记录](../verification.zh.md)。
+Computer use bundle。`0.3.0-rc.3` 与 `0.3.0-rc.4` 没有新增插件相关指南项（仅 Chat/CUA 变更，rc.3 → rc.4 无指南条目）；
+矩阵在四个 0.3 rc 依赖图上均未改代码即通过。详见上方兼容表与[验证记录](../verification.zh.md)。
 
 ### 2.1 `0.1.7-rc.2` / `0.2.0` 与 `0.2.1-rc.1+`
 

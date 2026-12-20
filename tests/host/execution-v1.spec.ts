@@ -22,6 +22,27 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
 })
 
+function installToolExecutor(ctx: Context): void {
+  const tools = ctx.tools as unknown as {
+    setExecutor?: (executor: unknown) => () => void
+  }
+  if (typeof tools.setExecutor !== 'function') return
+  ctx.effect(() => tools.setExecutor!({
+    describe: () => ({ schemas: [], knownNames: [] }),
+    execute: async () => ({ results: [], additionalContexts: [], concluded: false }),
+  }))
+}
+
+async function mountNativeToolRegistry(ctx: Context): Promise<void> {
+  try {
+    const specifier = '@deepseek-ai/dsh-tool-registry-native'
+    const native = await import(specifier)
+    await (ctx.plugin as unknown as (plugin: unknown) => Promise<unknown>)(native)
+  } catch {
+    // DSH 0.1/0.2 has no root tool registry; its ToolRuntime test executor is enough.
+  }
+}
+
 async function mount(root: string, config: Record<string, unknown> = {}): Promise<Context> {
   const ctx = new Context()
   contexts.push(ctx)
@@ -33,6 +54,8 @@ async function mount(root: string, config: Record<string, unknown> = {}): Promis
   await ctx.plugin(StorageDomain, { backend: 'json' })
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
+  await mountNativeToolRegistry(ctx)
+  installToolExecutor(ctx)
   await ctx.plugin(CharterService, config as never)
   return ctx
 }
@@ -174,5 +197,106 @@ describe('0.4.0 E1/E3 host surfaces', () => {
       readyQueueIds: expect.anything(),
       historyScan: { enabled: true },
     })
+  })
+})
+
+describe('0.4.3 fact proposal channel (R2)', () => {
+  it('routes decision and environment proposals through charter_propose as pending-only until accepted', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-exec-facts-'))
+    roots.push(root)
+    const ctx = await mount(root)
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('exec-facts'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_300 },
+    })
+    await waitForReady(service, session)
+    const tool = ctx.tools.get('charter_propose')
+    expect(tool).toBeDefined()
+    const exec = { agent: { id: session.id, session }, callId: 'tool-facts-1', signal: new AbortController().signal } as never
+    const proposed = await tool!.execute({
+      items: [
+        { kind: 'decision', text: 'Use PostgreSQL for durable storage' },
+        { kind: 'environment', text: 'Node v22.23.1 on macOS arm64' },
+      ],
+    }, exec) as { ok: boolean; revision?: number }
+    expect(proposed).toMatchObject({ ok: true })
+
+    // Pending facts never enter the standing prompt and carry agent-tool provenance.
+    const beforeAccept = service.view(session)
+    const decision = beforeAccept.items.find(item => item.kind === 'decision')
+    const env = beforeAccept.items.find(item => item.kind === 'environment')
+    expect(decision).toMatchObject({ review: 'pending', lifecycle: 'current', text: 'Use PostgreSQL for durable storage' })
+    expect(env).toMatchObject({ review: 'pending', lifecycle: 'current', text: 'Node v22.23.1 on macOS arm64' })
+    expect(beforeAccept.proposalBatches?.some(batch => batch.source.kind === 'agent-tool')).toBe(true)
+    expect(service.promptText(session)).not.toContain('Use PostgreSQL for durable storage')
+    expect(service.promptText(session)).not.toContain('Node v22.23.1 on macOS arm64')
+
+    // Owner accepts both facts: decision enters the prompt, environment stays out of the prompt.
+    const accepted = await service.edit({
+      sessionId: session.id,
+      mutationId: 'accept-facts',
+      baseRevision: beforeAccept.revision,
+      ops: [
+        { type: 'item.accept', itemId: decision!.id },
+        { type: 'item.accept', itemId: env!.id },
+      ],
+    })
+    expect(accepted).toMatchObject({ ok: true })
+    const afterAccept = service.view(session)
+    expect(afterAccept.items.find(item => item.id === decision!.id)).toMatchObject({ review: 'accepted', lifecycle: 'current' })
+    expect(afterAccept.items.find(item => item.id === env!.id)).toMatchObject({ review: 'accepted', lifecycle: 'current' })
+    expect(service.promptText(session)).toContain('Use PostgreSQL for durable storage')
+    expect(service.promptText(session)).not.toContain('Node v22.23.1 on macOS arm64')
+  })
+
+  it('rejects requires on fact proposals and dependency proposals targeting or referencing facts', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-exec-facts-bad-'))
+    roots.push(root)
+    const ctx = await mount(root)
+    const service = ctx.charter as CharterService
+    const session = ctx.sessions.create(SessionId('exec-facts-bad'), {
+      meta: { cwd: root, createdAt: 1_700_000_004_310 },
+    })
+    await waitForReady(service, session)
+    const seeded = await service.edit({
+      sessionId: session.id,
+      mutationId: 'seed-fact-and-del',
+      baseRevision: 0,
+      ops: [
+        { type: 'item.add', item: { clientRef: 'd1', kind: 'deliverable', text: 'Build package', order: 0, progress: 'not-started' } },
+        { type: 'item.add', item: { clientRef: 'f1', kind: 'decision', text: 'Keep API strict', order: 1 } },
+      ],
+    })
+    if (!seeded.ok) throw new Error('seed failed')
+    const d1 = seeded.ids['d1']!
+    const f1 = seeded.ids['f1']!
+
+    // Fact carrying requires is rejected even when the referenced deliverable exists.
+    const factWithRequires = await service.proposeFromAgent(session, [
+      { kind: 'decision', text: 'Invalid decision with requires', requires: [d1] },
+    ], 'tool-fact-req-1')
+    expect(factWithRequires).toMatchObject({ ok: false })
+
+    const envWithEmptyRequires = await service.proposeFromAgent(session, [
+      { kind: 'environment', text: 'Invalid env with requires', requires: [] },
+    ], 'tool-fact-req-2')
+    expect(envWithEmptyRequires).toMatchObject({ ok: false })
+
+    // Deliverable requiring a fact is rejected.
+    const delRequiringFact = await service.proposeFromAgent(session, [
+      { kind: 'deliverable', text: 'Invalid deliverable', requires: [f1] },
+    ], 'tool-fact-req-3')
+    expect(delRequiringFact).toMatchObject({ ok: false })
+
+    // requireProposals targeting or referencing a fact are rejected.
+    const targetFact = await service.proposeFromAgent(session, [], 'tool-fact-req-4', {
+      requireProposals: [{ itemId: f1, requires: [d1] }],
+    })
+    expect(targetFact).toMatchObject({ ok: false })
+
+    const refFact = await service.proposeFromAgent(session, [], 'tool-fact-req-5', {
+      requireProposals: [{ itemId: d1, requires: [f1] }],
+    })
+    expect(refFact).toMatchObject({ ok: false })
   })
 })

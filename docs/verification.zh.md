@@ -3,24 +3,24 @@
 [English](verification.md) | 中文
 
 > **状态：** Active — 当前操作记录。
-> **版本范围：** 已发布 `0.4.2`（2026-12-14）；上一发布 `0.4.1`、`0.4.0`（2026-12-14）、`0.3.5`（2026-12-01）、`0.3.4`（2026-11-25）、`0.3.3`（2026-11-24）、`0.3.2`。
-> **基准：** 2026-12-14
+> **版本范围：** 已发布 `0.4.2`（2026-12-14）；当前发布候选 `0.4.3`（2026-12-20）；上一发布 `0.4.1`、`0.4.0`（2026-12-14）、`0.3.5`（2026-12-01）、`0.3.4`（2026-11-25）、`0.3.3`（2026-11-24）、`0.3.2`。
+> **基准：** 2026-12-20
 
-验证日期：2026-12-14。最新已发布版本：`0.4.2`；上一已发布版本：`0.4.1`、`0.4.0`（更早 `0.3.5`、`0.3.4`、`0.3.3`、`0.3.2`）。本文件是当前证据记录；历史逐提交的叙事保留在 Git 历史和 Changelog。临时目录、profile、
+验证日期：2026-12-20。最新已发布版本：`0.4.2`；当前发布候选：`0.4.3`；上一已发布版本：`0.4.1`、`0.4.0`（更早 `0.3.5`、`0.3.4`、`0.3.3`、`0.3.2`）。本文件是当前证据记录；历史逐提交的叙事保留在 Git 历史和 Changelog。临时目录、profile、
 tarball 和抓取内容位于 `.tmp/`，不进入发布包。
 
-环境：macOS，Node `v22.23.1`，npm `12.0.2`，pnpm `12.3.4`。本地 DSH 开发基线：`0.3.0-rc.2`（npm `next`/`latest`；本地 Desktop 测试运行时为 `0.3.0-rc.1`；DSH 0.2 上一基线为 `0.2.2-rc.5`；DSH 0.3 客户端运行时要求 Node 24.22.3+/React 19；源码门禁在 Node 22.23.1 与 0.3 矩阵 harness 上运行）。
+环境：macOS，Node `v22.23.1`，npm `12.0.2`，pnpm `12.3.4`。本地 DSH 开发基线：`0.3.0-rc.4`（npm `next`/`latest` 与当前运行中的 Desktop host；`0.3.0-rc.3`/`rc.4` 已探测并加入矩阵；DSH 0.2 上一基线为 `0.2.2-rc.5`；DSH 0.3 客户端运行时要求 Node 24.22.3+/React 19；源码门禁在 Node 22.23.1 与 0.3 矩阵 harness 上运行，devDependencies 固定 `0.3.0-rc.4`）。
 
-## 1. 当前状态（2026-12-14）
+## 1. 当前状态（2026-12-20）
 
 - 最新已发布版本：`0.4.2`（npm `latest`/`next`、GitHub Release `v0.4.2`；精确 SHA-256 `9ac50a7b…`）。
 - 发布证据：tag `v0.4.2` 指向 checksum commit `3ff0400`；candidate run `49305969893`（`1cc3d10`）；promotion run `49308845004`。精确 candidate/已发布 tarball：`dsh-charter-0.4.2.tgz`，SHA-256 `9ac50a7bdc32eaf29406e091dde8e6a46349b50dd7abcb052d409404d64db112`。
 - 上一已发布版本：`0.4.1`（SHA-256 `8f7872c7…`；candidate `49282335676`、promotion `49284751253`、tag `v0.4.1` → `a48b452`）。
 - 上一已发布版本：`0.3.5`（SHA-256 `b13f7c68…`）；更早 `0.3.4`（`954efd67…`）、`0.3.3`（`707043d3…`）、`0.3.2`、`0.3.1`、`0.3.0`、`0.2.2`。
-- 当前源码线：已发布 **0.4.2**（有界 `engines.dsh` 兼容范围策略；peer 与矩阵证据保持精确；record schema 3 不变）。
-- 当前源码门禁：`npm run check` PASS——52 个文件 / **633 个测试**（typecheck + build + Vitest + client/remote smoke + token 覆盖 41 static + 1 dynamic，15 个声明 DSH 版本），以及 `verify:ui-metrics --gate=final`。
-- 兼容性：十五个矩阵已验证 DSH 版本 PASS（`compat-matrix --versions all`，2026-12-14，含 `0.3.0-rc.1` 与 `0.3.0-rc.2`）；`engines.dsh`/peer 范围为有界代际范围，未来 0.3.x 无需重建即可安装；未跟踪 `0.2.3-alpha.3`/`0.2.3-alpha.4` strict-peer 安装失败，`0.3.0-alpha.1` 安装/typecheck/build 通过但 alpha ABI 图上 120/633 测试失败——均明确不支持。
-- **0.4.3 candidate 证据（实现分支 `feat/0.4.3`，未发布）：** `npm run check` PASS（52 个文件 / **636 个测试**：GUI tier-1 视觉修订、事实提案通道、关系诊断、保留 DSH 0.3.0-rc.2 兼容）；candidate 包 `dsh-charter-0.4.3.tgz` SHA-256 记录于根 `SHA256SUMS-0.4.0-implementation`；打包产物 `recovery-smoke` PASS。**尚未执行：** Gateway/浏览器/AT 验收、人工验收、0.4.3 视觉修订的 README 截图、发布 promotion。
+- 当前源码线：**0.4.3 发布候选**（W6 GUI tier-1 视觉修订、模型事实提案通道、E3 关系诊断；record schema 3 不变）。最新已发布版本仍为 `0.4.2`。
+- 当前源码门禁：`npm run check` PASS——52 个文件 / **641 个测试**，token 覆盖 41 static + 1 dynamic / 17 个声明 DSH 版本，`verify:ui-metrics --gate=final` PASS。
+- 兼容性：十七个矩阵已验证 DSH 版本 PASS（`compat-matrix --versions all`，2026-12-20，含 `0.3.0-rc.1`–`0.3.0-rc.4`）；`engines.dsh` 使用有界 0.3.x 范围放行未来 0.3.x 无需重建，peer 范围与 `dsh.compatibility.dshReleases` 保留精确 17 版本证据集；`0.3.0-rc.3` 与 `0.3.0-rc.4` 经探测和完整矩阵后加入。rc.2 → rc.3 指南仅涉及 Chat 预设工具/工作目录、Computer Use 默认值/skill 与 CUA 构建清理；rc.3 → rc.4 无指南条目。`0.2.2-alpha.*`、`0.2.3-alpha.*`、`0.3.0-alpha.1`（alpha ABI 图上 120 个测试失败）与 `0.4.0+` 仍明确不支持。
+- **0.4.3 candidate 证据（本地验收构建，未发布）：** `npm run check` PASS（52 个文件 / **641 个测试**：W6 GUI tier-1 视觉修订、`charter_propose` 事实提案通道与 Review Center 接通、Change Set 与 Diagnostics 关系诊断、DSH 0.3.0-rc.4 基线），`verify:ui-metrics --gate=final` PASS（6 个 UI 字号 ≤ 7、12 个 padding ≤ 12、8 个 gap ≤ 8、0 散落颜色字面量），`verify:tokens` PASS（41 static + 1 dynamic / 17 版本），`compat-matrix --versions all` PASS 17/17（含 `0.3.0-rc.3`/`rc.4`），并加入两者 tracked lockfile 与 token 审计。README Pane 截图于 2026-12-20 从真实 Web UI（`0.3.0-rc.4` host + 已安装 0.4.3 构建）重新采集：英文合成会话 `session-49e51c7b-2a56-4918-bbdf-b9c409b3f657`、中文合成会话 `session-36178af9-a88a-4f9d-bc03-7bbcf897a179`；1440×1000 CSS viewport、device scale factor 2、系统主题（采集时为深色）、`.charter-root` 裁剪 1153×924 CSS（2306×1848 px），版本芯片 `v0.4.3`。发布负责人通过 Desktop 热更新路径安装 0.4.3 后已完成本地人工验收。**待执行：** candidate pack/digest、exact-artifact/Gateway/浏览器证据、发布 promotion。
 - **0.4.2 发布证据：** candidate run `49305969893` PASS（源码门禁 52 个文件 / 633 个测试；15/15 矩阵；producer pack；exact-artifact package smoke；packed recovery smoke；Gateway 验收；fresh Web profile 安装/启动）；已发布字节 `9ac50a7b…` 在 candidate artifact、GitHub Release asset 与 npm `dsh-charter@0.4.2` 三处一致；promotion run `49308845004`；tag `v0.4.2` → `3ff0400`。恢复有界 `engines.dsh`（`0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0`），未来 0.3.x 与未来 0.2.2 RC 自动放行，已知不兼容 alpha 线与 0.4.0+ 仍被排除；`dsh.compatibility.dshReleases` 与 peer 范围保留精确 15 版本证据集（npm strict peer 解析不启用 `includePrerelease`）；README Pane 截图刷新到 `v0.4.2`（采集时系统深色主题）。
 - **0.4.1 发布证据：** candidate run `49282335676` PASS（源码门禁 52 个文件 / 633 个测试；15/15 矩阵含 `0.3.0-rc.2`；producer pack；exact-artifact package smoke；packed recovery smoke；Gateway 验收；fresh Web profile 安装/启动）；已发布字节 `8f7872c7…` 在 candidate artifact、GitHub Release asset 与 npm `dsh-charter@0.4.1` 三处一致；promotion run `49284751253`；tag `v0.4.1` → `a48b452`。`0.3.0-rc.1` → `0.3.0-rc.2` 指南仅退场可选 CUA bundle（插件未使用）；tracked `0.3.0-rc.2` lockfile 与 token 审计已更新；README Pane 截图刷新到 `v0.4.1`。
 - **0.4.0 发布证据（精确 candidate 字节）：**

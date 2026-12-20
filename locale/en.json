@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Session charter",
-    "description": "Version 0.4.2. A durable, user-owned session charter that survives context compaction: execution-memory facts, readiness/stall diagnostics, compaction-delta drafts, manual history-completion scans, optional consent-gated model calibration (0.3.4), automatic zh/en language following, and a dependency graph. Calibration sends compaction draft text and current charter items to the configured model only after opt-in.",
+    "description": "Version 0.4.3. A durable, user-owned session charter that survives context compaction: execution-memory facts and agent fact proposals (pending-only), readiness/stall/relation diagnostics, compaction-delta drafts, manual history-completion scans, optional consent-gated model calibration (0.3.4), automatic zh/en language following, and a dependency graph. Calibration sends compaction draft text and current charter items to the configured model only after opt-in.",
     "detail": "README.md"
   }
 }

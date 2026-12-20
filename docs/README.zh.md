@@ -55,6 +55,8 @@
 | [design/charter-draft-calibration-v1.zh.md](design/charter-draft-calibration-v1.zh.md) | Historical | 0.3.4（已发布） | 契约草案校准补丁线 v8 + v9 契约性门禁：本地覆盖账本 + 自适应分批 + 受限并发 + 单批拆批重试 + 跨批 Host 归并、objective/交付物配额与非契约过滤；v7 单次调用因真实 10 轮 Web case 默认 max-tokens 失败且候选截断，改为本方案。`ctx.llm` opt-in + consent（多批调用披露 v2），零 record schema/prompt/工具面变更；保留已发布的 0.3.3 语言归一作为独立回退；复用 0.3.3 抽取/翻译基座。定位约束：不声称提升模型长程任务完成率。 |
 | [design/charter-execution-v1.zh.md](design/charter-execution-v1.zh.md) | Active（0.4.0 已发布） | 0.4.0（范围已冻结 2026-12-08） | 完整契约功能升级：readiness/ready queue、停滞检测、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence）、关系持续建设（pending relation 与生命周期级联；草案期候选边/维护诊断细化移至 0.4.x）、压缩增量草案——每次压缩自动采集、审阅后增补已有契约（首要能力域）、历史补全草案、条件式 LLM assessor；执行类 A/B 指标；E1–E5 全部为发布门禁。 |
 | [design/charter-execution-e0-v1.zh.md](design/charter-execution-e0-v1.zh.md) | Active（0.4.0 已发布） | 0.4.0 E0（冻结详细设计；实现已落地） | 0.4.0 详细设计冻结：Q1–Q15 决策、record schema v3 形状、op/wire 清单、prompt 投影规格、迁移 fixture 计划。实现随 0.4.0 功能提交落地。 |
+| [design/charter-043-plan.zh.md](design/charter-043-plan.zh.md) | Implemented — pending release acceptance | 0.4.3（candidate） | 0.4.3 补丁线：W6 tier-1 视觉修订、`charter_propose` 事实提案通道（Review Center 接通）与 E3 关系维护诊断收口。 |
+| [design/charter-memory-050.zh.md](design/charter-memory-050.zh.md) | Proposed | 0.5.0（提案） | 0.5.0 会话内记忆深化提案（评审并完成 E0 冻结前非权威）。 |
 | [design/version-roadmap.md](design/version-roadmap.md) | Active | 全版本线 | 范围与版本权威；中文为 normative。 |
 | [design/compatibility.md](design/compatibility.md) | Active | 已声明 DSH 版本 | 兼容声明与矩阵。 |
 | [history/2026-10-19-charter-design-v1-review.md](history/2026-10-19-charter-design-v1-review.md) | Historical | 0.1 | 冻结的 v1 设计评审。 |

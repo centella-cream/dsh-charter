@@ -4,16 +4,24 @@
 
 记录 `dsh-charter` 的重要变更。DSH 插件 ABI 仍在演进，项目保持 pre-1.0 版本线。
 
-## 0.4.3 — 未发布（candidate）
+## 0.4.3 — 2026-12-20（发布候选）
 
-- GUI tier-1 视觉修订：重建字号阶梯（meta 下限 12px、卡片标题 16px）、留白节奏（卡片 14/16 内边距、16px 间距）、
-  嵌套框软化（surface-2 底色、软边框）、kicker 降频、摘录/ID 等宽字体、警告行样式统一、空状态增强。
-  交互与无障碍合同不变。
-- 执行记忆提案通道：`charter_propose` 支持 decision/environment 事实提案（仅 pending、agent-tool 来源）；
+- GUI tier-1 视觉修订（W6 生效层）：重建字号阶梯（16px 节标题、14px 区域 tab 且选中态加粗 600、12px meta
+  下限）、加宽工具卡与脏态操作条留白（14/16px 与 10/14px 内边距配软边框）、清除 Review/Diagnostics
+  文档行残余框线、柔化内联编辑器底色、将等宽字体通道接入 `D<n>`/`#seq`/revision/扫描来源/错误详情、
+  统一逾期警告行样式（`.charter-warningline`），并修复 `.charter-card > .charter-hint` 误隐藏实时
+  `role="status"` 提示的问题。交互与无障碍合同不变。
+- 执行记忆提案通道：`charter_propose` 支持 decision/environment 事实提案（仅 pending、agent-tool 来源），
+  并显式拒绝事实携带 `requires`；Review Center 待审列表与标签页角标同步展示待审事实（决策 / 环境事实）。
   事实不参与依赖图，接受前不进 prompt。
-- 关系诊断（E3 收口）：生命周期操作的 Change Set 面板显示受影响关系提示（已接受边须同批清除、待审提案自动清除），
-  执行诊断卡新增依赖覆盖度信息行。
-- 文档：用户指南新增 0.4.3 使用/配置章节；scope/E0 记录 E2/E3 收口。
+- 关系诊断（E3 收口）：生命周期操作的 Change Set 面板以 `D<n>` 键与摘要展示受影响关系提示（同一 Change Set
+  内清除/重定向已接受边后提示自动消退；待审提案随应用自动清除）；执行诊断卡在存在交付物时展示依赖覆盖度，
+  wire 上 `relationCoverage` 保持 optional 以兼容旧 Host。
+- DSH 兼容：探测 `0.3.0-rc.3` 与 `0.3.0-rc.4` 并加入精确矩阵证据集与 peer 范围（17 个验证版本；devDependencies
+  基线 `0.3.0-rc.4`）。rc.2 → rc.3 指南仅涉及 Chat 预设工具/工作目录、Computer Use 默认值/skill 与 CUA 构建清理；
+  rc.3 → rc.4 无指南条目。
+- 文档：用户指南新增 0.4.3 视觉/事实提案/关系诊断说明；scope/E0 记录 E2/E3 收口；README Pane 截图于
+  `v0.4.3` 从真实 Web UI（`0.3.0-rc.4` host）重新采集。
 
 ## 0.4.2 — 2026-12-14（已发布）
 

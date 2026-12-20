@@ -126,9 +126,11 @@ npm run build
 
 **执行诊断（0.4.0）：** 「诊断」标签页展示就绪队列（也是书面收工标准背后的确定性收工清单）、停滞信号、带逾期标记的待审积压，以及超出 16 条 prompt 上限的决策数量。`readiness.enabled` 额外把就绪队列投影进模型可见 prompt（默认关闭；预注册 A/B 通过前保持关闭）。
 
-**事实提案（0.4.3）：** 模型可以通过 `charter_propose` 提议 decision/environment 事实，以待审条目出现在 Review Center（标签为「决策 / 环境事实」）。接受后事实加入执行记忆列表；事实不参与依赖图，接受前也不进 prompt。0.4.3 中模型事实的 provenance 为 agent-tool（尚无消息 span——span 绑定的扫描 fact 候选规划于 0.5.0）。
+**界面视觉修订（0.4.3）：** 保持 gui-v1 文档感布局与键盘/无障碍合同不变，拉大节标题（16px）与选中态区域 tab（14px 加粗）层级、保持 12px 元数据下限、柔化工具卡与内联编辑器边框/留白、清除 Review/Diagnostics 列表行残余框线、为 `D<n>`/`#seq`/revision/扫描来源接入等宽字体，并统一逾期警告与实时状态提示可见性。
 
-**依赖诊断（0.4.3）：** 暂存 supersede/archive/reject/purge 时会列出引用被移除条目的关系（已接受边须在同一 Change Set 中清除；待审提案随应用自动清除）。诊断页还会报告依赖覆盖——多少交付物参与了排序。
+**事实提案（0.4.3）：** 模型可以通过 `charter_propose` 提议 decision/environment 事实，以待审条目出现在 Review Center 待审列表（并计入标签页角标，标签为「决策 / 环境事实」）。接受后事实加入执行记忆列表；事实不参与依赖图（携带 `requires` 会被显式拒绝），接受前也不进 prompt。0.4.3 中模型事实的 provenance 为 agent-tool（尚无消息 span——span 绑定的扫描 fact 候选规划于 0.5.0）。
+
+**依赖诊断（0.4.3）：** 暂存 supersede/archive/reject/purge 时会以 `D<n>` 键与摘要列出引用被移除条目的关系（已接受边须在同一 Change Set 中清除或重定向，同批清除后提示自动消退；待审提案随应用自动清除）。诊断页在存在交付物时会报告依赖覆盖——多少交付物参与了排序。
 
 1. 打开任意已开始的会话，会话头部会依次出现「对话」「轨迹」「会话契约」。若没有「会话契约」，先确认 profile 的
    boot graph 包含 `dsh-charter/client.js`，并确认会话不是空白 Session（空白 Session 会隐藏 View 标签栏）。

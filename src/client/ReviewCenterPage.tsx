@@ -580,7 +580,10 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                             <p className="charter-proposal__text">{candidate.text}</p>
                             <span className="charter-proposal__meta">
                               {candidate.kind === 'invariant' ? t('invariants.kicker') : t('deliverables.kicker')}
-                              {` · ${candidate.source.kind === 'message' ? t('history.fromMessage', { seq: String(candidate.source.seq) }) : t('history.fromSummary', { seq: String(candidate.source.seq) })}`}
+                              {' · '}
+                              <span className="charter-mono">
+                                {candidate.source.kind === 'message' ? t('history.fromMessage', { seq: String(candidate.source.seq) }) : t('history.fromSummary', { seq: String(candidate.source.seq) })}
+                              </span>
                               {candidate.inferred ? ` · ${t('history.inferred')}` : ''}
                               {candidate.uncertain ? ` · ${t('history.uncertain')}` : ''}
                             </span>

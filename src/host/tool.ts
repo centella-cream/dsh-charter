@@ -88,7 +88,7 @@ export function defineCharterProposeTool(charter: CharterService): ToolDefinitio
     parameters: {
       items: {
         type: 'array',
-        description: 'Pending invariant/deliverable proposals; combined max 16 entries.',
+        description: 'Pending invariant, deliverable, decision, or environment proposals; combined max 16 entries.',
         items: {
           type: 'object',
           additionalProperties: false,

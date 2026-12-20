@@ -1,7 +1,7 @@
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ReactNode } from 'react'
 import type { CharterOp } from '../core/schemas.js'
-import { affectedRelations } from '../core/dependencies.js'
+import { affectedRelations, dependencyProjection } from '../core/dependencies.js'
 import {
   groupChangeSetOps,
   opCanBeUnstaged,
@@ -34,6 +34,11 @@ export interface ChangeSetPanelProps {
   readonly onUnstage: (op: CharterOp) => void
 }
 
+function clipLabel(text: string, max: number): string {
+  const compact = text.replace(/\s+/gu, ' ').trim()
+  return compact.length <= max ? compact : `${compact.slice(0, max - 1)}…`
+}
+
 export function ChangeSetPanel({
   t,
   headingId,
@@ -53,17 +58,45 @@ export function ChangeSetPanel({
 }: ChangeSetPanelProps): ReactNode {
   // E3: for lifecycle ops, list live items whose accepted or proposed edges
   // point at the target — the user sees the blast radius before Apply.
-  const lifecycleTargets = ops
-    .filter((op): op is Extract<CharterOp, { type: 'item.supersede' | 'item.archive' | 'item.reject' | 'item.purge' }> =>
-      op.type === 'item.supersede' || op.type === 'item.archive'
-      || op.type === 'item.reject' || op.type === 'item.purge')
-    .map(op => op.itemId)
+  const lifecycleTargets = [...new Set(
+    ops
+      .filter((op): op is Extract<CharterOp, { type: 'item.supersede' | 'item.archive' | 'item.reject' | 'item.purge' }> =>
+        op.type === 'item.supersede' || op.type === 'item.archive'
+        || op.type === 'item.reject' || op.type === 'item.purge')
+      .map(op => op.itemId),
+  )]
+  const stagedRequiresByItem = new Map<string, readonly string[]>()
+  for (const op of ops) {
+    if (op.type === 'deliverable.requires') stagedRequiresByItem.set(op.itemId, op.requires)
+  }
+  const keyById = new Map<string, string>()
+  const textById = new Map<string, string>()
+  if (relationItems !== undefined) {
+    for (const item of relationItems) textById.set(item.id, item.text)
+    try {
+      for (const row of dependencyProjection(relationItems)) keyById.set(row.id, row.localKey)
+    } catch {
+      // Degenerate graph fallback: use clipped text or id.
+    }
+  }
+  const labelFor = (id: string): string => {
+    const key = keyById.get(id)
+    const text = textById.get(id)
+    if (key !== undefined && text !== undefined) return `${key} (${clipLabel(text, 28)})`
+    if (key !== undefined) return key
+    if (text !== undefined) return clipLabel(text, 32)
+    return id
+  }
   const affectedHints = relationItems === undefined ? [] : lifecycleTargets
     .filter(target => relationItems.some(item => item.id === target))
     .flatMap(target => {
       const affected = affectedRelations(relationItems, target)
+      const unresolvedDependents = affected.dependents.filter(depId => {
+        const staged = stagedRequiresByItem.get(depId)
+        return staged === undefined || staged.includes(target)
+      })
       return [
-        ...affected.dependents.map(id => ({ target, kind: 'dependent' as const, id })),
+        ...unresolvedDependents.map(id => ({ target, kind: 'dependent' as const, id })),
         ...affected.proposedReferences.map(id => ({ target, kind: 'proposed' as const, id })),
       ]
     })
@@ -155,11 +188,13 @@ export function ChangeSetPanel({
           <ul className="charter-changeset__conflicts">
             {affectedHints.map(row => (
               <li key={`${row.kind}:${row.target}:${row.id}`}>
-                <span className="charter-dependency__key">{row.target}</span>
+                <span className="charter-dependency__key">
+                  {keyById.get(row.target) ?? clipLabel(textById.get(row.target) ?? row.target, 28)}
+                </span>
                 <span className="charter-changeset__conflicttext">
                   {row.kind === 'proposed'
-                    ? t('changeset.affectedProposed', { id: row.id })
-                    : t('changeset.affectedDependent', { id: row.id })}
+                    ? t('changeset.affectedProposed', { id: labelFor(row.id) })
+                    : t('changeset.affectedDependent', { id: labelFor(row.id) })}
                 </span>
               </li>
             ))}

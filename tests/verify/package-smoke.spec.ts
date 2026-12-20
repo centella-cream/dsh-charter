@@ -44,6 +44,8 @@ describe('published DSH compatibility metadata', () => {
     '0.2.2-rc.5',
     '0.3.0-rc.1',
     '0.3.0-rc.2',
+    '0.3.0-rc.3',
+    '0.3.0-rc.4',
   ]
   const compatibilityRange = '0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0'
   // DSH's compatibility gate evaluates `engines.dsh` with includePrerelease and,

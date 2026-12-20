@@ -518,6 +518,7 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
   const projectedItems = projected?.items ?? []
   const invariants = projectedItems.filter(item => item.kind === 'invariant')
   const deliverables = projectedItems.filter((item): item is ProjectedItem & { kind: 'deliverable' } => item.kind === 'deliverable')
+  const facts = projectedItems.filter(item => item.kind === 'decision' || item.kind === 'environment')
   const counts = itemCounts(projectedItems)
   const activeInvariants = activeItems(invariants)
   const pendingInvariants = pendingItems(invariants)
@@ -528,12 +529,13 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
   const historyInvariants = invariants.filter(item => item.lifecycle !== 'current' || item.review === 'rejected')
   const activeDeliverables = activeItems(deliverables)
   const pendingDeliverables = pendingItems(deliverables)
+  const pendingFacts = pendingItems(facts)
   const pendingObjectiveProposals = (projected?.objectiveProposals ?? []).filter(proposal => proposal.review === 'pending')
   const closedObjectiveProposals = (projected?.objectiveProposals ?? []).filter(proposal => proposal.review !== 'pending')
   const inactiveItems = projectedItems.filter(item =>
     item.lifecycle !== 'current' || item.review === 'rejected')
-  const totalPending = pendingInvariants.length + pendingDeliverables.length + pendingObjectiveProposals.length
-  const pendingItemProposals = [...pendingInvariants, ...pendingDeliverables]
+  const totalPending = pendingInvariants.length + pendingDeliverables.length + pendingFacts.length + pendingObjectiveProposals.length
+  const pendingItemProposals = [...pendingInvariants, ...pendingDeliverables, ...pendingFacts]
     .filter(item => !item.synthetic && (view?.items ?? []).some(committed => committed.id === item.id))
   const batchByItem = new Map<string, { readonly batchId: string; readonly sourceKind: string }>()
   for (const batch of view?.proposalBatches ?? []) {
@@ -1784,6 +1786,7 @@ activeDeliverables,
               <ChangeSetPanel
                 t={t}
                 headingId="charter-changeset-title"
+                relationItems={view.items}
                 ops={ops}
                 stagedOps={localWork.stagedOps}
                 promptBefore={formatBytes(t, utf8Bytes(view.promptText))}
@@ -1824,6 +1827,7 @@ activeDeliverables,
               <ChangeSetPanel
                 t={t}
                 headingId="charter-changeset-sheet-title"
+                relationItems={view.items}
                 ops={ops}
                 stagedOps={localWork.stagedOps}
                 promptBefore={formatBytes(t, utf8Bytes(view.promptText))}

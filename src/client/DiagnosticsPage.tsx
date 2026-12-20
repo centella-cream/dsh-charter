@@ -540,23 +540,33 @@ function ExecutionDiagnosticsCard({ scope }: { readonly scope: PaneScope }): Rea
           ))}
         </ul>
       )}
-      {diagnostics.stall.pendingBacklog.count > 0 && (
-        <span className={diagnostics.stall.pendingBacklog.overdue ? 'charter-warningline' : 'charter-hint'} role="status">
-          {diagnostics.stall.pendingBacklog.overdue
-            ? t('diagnostics.backlogOverdue', { count: String(diagnostics.stall.pendingBacklog.count) })
-            : t('diagnostics.backlog', { count: String(diagnostics.stall.pendingBacklog.count) })}
-        </span>
-      )}
-      <span className="charter-hint" role="status">
-        {t('diagnostics.relationCoverage', {
-          connected: String(diagnostics.relationCoverage.connected),
-          total: String(diagnostics.relationCoverage.connected + diagnostics.relationCoverage.isolated),
-        })}
-      </span>
-      {diagnostics.unprojectedDecisions > 0 && (
-        <span className="charter-hint" role="status">
-          {t('diagnostics.unprojectedDecisions', { count: String(diagnostics.unprojectedDecisions) })}
-        </span>
+      {(diagnostics.stall.pendingBacklog.count > 0
+        || (diagnostics.relationCoverage !== undefined
+          && diagnostics.relationCoverage.connected + diagnostics.relationCoverage.isolated > 0)
+        || diagnostics.unprojectedDecisions > 0) && (
+        <div className="charter-execution__meta">
+          {diagnostics.stall.pendingBacklog.count > 0 && (
+            <span className={diagnostics.stall.pendingBacklog.overdue ? 'charter-warningline' : 'charter-hint'} role="status">
+              {diagnostics.stall.pendingBacklog.overdue
+                ? t('diagnostics.backlogOverdue', { count: String(diagnostics.stall.pendingBacklog.count) })
+                : t('diagnostics.backlog', { count: String(diagnostics.stall.pendingBacklog.count) })}
+            </span>
+          )}
+          {diagnostics.relationCoverage !== undefined
+            && diagnostics.relationCoverage.connected + diagnostics.relationCoverage.isolated > 0 && (
+            <span className="charter-hint" role="status">
+              {t('diagnostics.relationCoverage', {
+                connected: String(diagnostics.relationCoverage.connected),
+                total: String(diagnostics.relationCoverage.connected + diagnostics.relationCoverage.isolated),
+              })}
+            </span>
+          )}
+          {diagnostics.unprojectedDecisions > 0 && (
+            <span className="charter-hint" role="status">
+              {t('diagnostics.unprojectedDecisions', { count: String(diagnostics.unprojectedDecisions) })}
+            </span>
+          )}
+        </div>
       )}
     </section>
   )

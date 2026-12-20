@@ -3,8 +3,8 @@
 [English](version-roadmap.md) | 中文
 
 > **状态：** Active — 版本与范围权威。
-> **版本范围：** 0.1 历史、已发布的 0.2 线、已发布的 0.3.0–0.3.5，已发布的 0.4.0/0.4.1/0.4.2。
-> **基准：** 2026-12-14；`0.4.1` 为 DSH `0.3.0-rc.2` 兼容补丁（已发布），`0.4.0` 已于 2026-12-14 发布（candidate `49225615419` / promotion `49227037948`，SHA-256 `5f91344c…`）。`0.2.2` 与 `0.3.0`–`0.3.5` 已发布（`0.3.3` 于 2026-11-24、`0.3.4` 于 2026-11-25、`0.3.5` 于 2026-12-01）；`0.3.4` 是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)；2026-12-08 修订范围：压缩增量草案升为首要能力域，关系持续建设纳入，发布门禁 E1–E5）。
+> **版本范围：** 0.1 历史、已发布的 0.2 线、已发布的 0.3.0–0.3.5，已发布的 0.4.0/0.4.1/0.4.2，以及当前发布候选 0.4.3。
+> **基准：** 2026-12-20；`0.4.3` 为当前发布候选（本地验收通过，待发布），`0.4.1` 为 DSH `0.3.0-rc.2` 兼容补丁（已发布），`0.4.0` 已于 2026-12-14 发布（candidate `49225615419` / promotion `49227037948`，SHA-256 `5f91344c…`）。`0.2.2` 与 `0.3.0`–`0.3.5` 已发布（`0.3.3` 于 2026-11-24、`0.3.4` 于 2026-11-25、`0.3.5` 于 2026-12-01）；`0.3.4` 是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)；2026-12-08 修订范围：压缩增量草案升为首要能力域，关系持续建设纳入，发布门禁 E1–E5）。
 > **权威：** 中文版本为 scope 的 normative。
 > **替代/被替代：** 无 / 无
 
@@ -35,9 +35,9 @@
     范围已决策（2026-11-24；2026-12-08 修订），详细设计 E0 先行；2026-12-14 已发布）
   → 0.4.1：DSH 0.3.0-rc.2 兼容补丁（2026-12-14 已发布）
   → 0.4.2：恢复有界 DSH 兼容范围策略（2026-12-14 已发布）
-  → 0.4.3：GUI tier-1 视觉修订 + 记忆提案通道 + 关系诊断收口（candidate，验收中）
-  → 0.5.0：会话内记忆深化（写入回路完成/记忆收敛/投影控制/跨会话记忆/候选边落地/证据批次；方案
-    charter-memory-050.zh.md，Proposed）
+  → 0.4.3：W6 GUI tier-1 视觉修订 + 记忆提案通道（Review Center 接通）+ 关系诊断收口（candidate，人工验收已通过，待发布）
+  → 0.5.0：会话内记忆闭环深化 + record schema v4（M0 渲染测试基建前置、M1 共享批执行底座+独立 fact 扫描与 Host 引文反查 span、M2 链式 supersede 提案与只读文件探针绑定、M3 `pinned > order` 确定性投影与 Diagnostics 分组；方案 charter-memory-050.zh.md，Proposed）
+  → 0.5.0 之后（独立后继线）：跨会话模板导出/导入与同项目旧会话导入（旧会话发现须先过 17 版本 DSH ABI 探针）；草案期候选边落地（校准 prompt v3 + 0.3.4 A/B 重跑）；`memoryFocus` 实验（待确定性关联模型成熟）
 ```
 
 **`0.1.0-rc.5`** 已发布到 npm，是最新发布版本；其规范 GitHub tag/release 待恢复。**`0.1.0-rc.6`** 在验收前
@@ -73,8 +73,8 @@ rc.5 修复了与产品承诺冲突的审阅正确性问题：此前历史草案
 - `0.3.5` 于 2026-12-01 发布：修复结构化草案 apply 的 `items`/`draftItems` seam、校准/翻译状态串行化、目标文本可编辑和 apply 错误透出；已通过源码门禁、兼容矩阵、candidate/promotion 门禁与本地人工验收。
   定位约束：只修复草案质量与审阅/apply 合同，不声称提升模型长程任务完成率。
 - `0.4.0` 已于 2026-12-14 发布（candidate/promotion/精确 SHA 见 verification.md）；`0.4.1`（DSH 0.3.0-rc.2 兼容）与 `0.4.2`（恢复有界 DSH 兼容范围策略）已先后发布。
-- `0.4.3`（candidate，`feat/0.4.3`）：GUI tier-1 视觉修订 + `charter_propose` 事实提案通道 + 关系诊断收口；方案见 [charter-043-plan.zh.md](charter-043-plan.zh.md)。
-- `0.5.0` 为下一功能线（会话内记忆深化：写入回路完成/记忆收敛/投影控制/跨会话记忆/候选边落地/证据批次；方案：[charter-memory-050.zh.md](charter-memory-050.zh.md)，`Proposed`）。
+- `0.4.3`（candidate，本地人工验收已通过，待发布）：W6 GUI tier-1 视觉修订 + `charter_propose` 事实提案通道（Review Center 接通）+ 关系诊断收口；方案见 [charter-043-plan.zh.md](charter-043-plan.zh.md)（`Implemented — pending release acceptance`）。
+- `0.5.0` 为下一功能线（会话内记忆闭环深化 + `recordSchemaVersion: 4` 与惰性迁移/0.4.x 降级围栏：M0 渲染测试基建前置、M1 扫描 fact 候选与 Host 引文反查 span、M2 链式 supersede 提案与只读文件探针绑定、M3 `pinned > order` 确定性投影与 Diagnostics 分组；跨会话记忆与草案期候选边拆出至 0.5.0 之后；方案：[charter-memory-050.zh.md](charter-memory-050.zh.md)，`Proposed`，E0 详细设计先行）。
 - `0.4.0` 范围决策（2026-11-24；2026-12-08 修订）：
   readiness/ready queue、停滞检测、执行记忆（decision/environment/evidence/progress
   proposal，record schema v3 + downgrade fence）、关系持续建设（既有条目 pending
@@ -621,8 +621,8 @@ DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/pee
 | `0.3.3` | 结构化草案抽取：`charter/bootstrapDraft` additive Remote、objective `clientRef`、折叠/oversized/ref；自动 zh/en 语言归一（`languageFollow` 可关，失败回退源语言）（已发布） | record schema/domain、prompt 投影、模型工具面变更、破坏 legacy bootstrap/apply、无开关的无界模型调用 |
 | `0.3.5` | 草案 apply 合同与状态机修复：Host `items` 与 client 读端统一、校准/翻译串行、目标文本可编辑、apply 错误详情；2026-12-01 已发布 | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、"提升模型执行表现/完整性"宣称、未经审查/人工验收发布 |
 | `0.3.4` | 契约草案校准补丁线：`calibrateBootstrap`/`calibrationStatus` additive Remote、`applyBootstrap` additive 扩展、宿主自适应分批校准（每批 one-shot、受限并发、拆批重试、Host 跨批归并；opt-in + consentVersion + A/B 预注册）、`evidence.excerpt` provenance（零 record schema 变更）、保留 0.3.3 语言归一独立回退 | record schema/domain、prompt 投影、模型工具面变更、自动生效校准结果、既有 bootstrap/apply 行为变化、"提升模型执行表现/完整性"宣称、未经人工验收发布 |
+| `0.4.0` | 完整契约功能升级：readiness/ready queue 与停滞检测（prompt 投影变更）、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence，含水印/`inferred`/pending relation 形状）、关系持续建设（pending relation 与生命周期级联；草案期候选边/维护诊断细化移至 0.4.x；确定性抽取禁止猜依赖）、压缩增量草案（自动采集 + Change Set 增补，永不自动生效）、历史补全草案（手动深扫）、条件式 assessor；执行类 A/B | 未经 E0 详细设计与评审直接实现、无迁移 fixture/downgrade 围栏的 schema v3、模型直接写契约、增量草案自动生效/自动 apply/pending 进 prompt、确定性抽取器猜测依赖关系、强制执行策略、未经 A/B 预注册默认开启模型可见变更、E1–E5 未全部达标即发布（完整 0.4.0，不设拆版）、未经人工验收发布 |
 | `0.4.1` | DSH 0.3.0-rc.2 兼容补丁（peer/矩阵/lockfile/截图） | 功能、record、prompt、wire 变更 |
 | `0.4.2` | 恢复有界 DSH 兼容范围策略（未来 0.3.x/0.2.2 RC 自动放行） | 功能、record、prompt、wire 变更；精确 15 版本证据集仍由 dshReleases 承载 |
-| `0.4.3` | GUI tier-1 视觉修订（字号阶梯/留白/嵌套框软化/kicker 降频/mono/warningline/空状态）、`charter_propose` 事实提案通道、关系诊断（affected hints + coverage） | record schema 变更、事实进依赖图或 prompt、候选边（0.5.0）、扫描 fact 候选（0.5.0） |
-| `0.5.0` | 会话内记忆深化：扫描 fact 候选（带 span）、`charter_propose` facts 携带 span、fact supersede 链提案、环境事实探针 stale、预算感知投影、跨会话模板导出/导入、候选边（A/B 前置）、Pane/browser 证据批次 | 未预注册 A/B 即默认开启模型可见变更、自动合并/自动 supersede、后台轮询、facts 进依赖图、通用记忆库 |
-| `0.4.0` | 完整契约功能升级：readiness/ready queue 与停滞检测（prompt 投影变更）、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence，含水印/`inferred`/pending relation 形状）、关系持续建设（pending relation 与生命周期级联；草案期候选边/维护诊断细化移至 0.4.x；确定性抽取禁止猜依赖）、压缩增量草案（自动采集 + Change Set 增补，永不自动生效）、历史补全草案（手动深扫）、条件式 assessor；执行类 A/B | 未经 E0 详细设计与评审直接实现、无迁移 fixture/downgrade 围栏的 schema v3、模型直接写契约、增量草案自动生效/自动 apply/pending 进 prompt、确定性抽取器猜测依赖关系、强制执行策略、未经 A/B 预注册默认开启模型可见变更、E1–E5 未全部达标即发布（完整 0.4.0，不设拆版）、未经人工验收发布 |
+| `0.4.3` | W6 GUI tier-1 视觉修订（16px 节标题 / 14px 选中加粗 tab / 12px meta 下限 / 工具卡柔化与文档行去残余框 / 等宽字体通道 / warningline / 实时状态提示可见性）、`charter_propose` 事实提案通道与 Review Center 接通、关系诊断（`D<n>` 受影响提示 + optional wire 覆盖度） | record schema 变更、事实进依赖图或接受前进 prompt、空状态结构重设计（gui-v2）、候选边（0.4.3 后）、扫描 fact 候选（0.5.0） |
+| `0.5.0` | 会话内记忆闭环深化（`recordSchemaVersion: 4` + 惰性迁移与 0.4.x 围栏）：M0 渲染/组件测试基建前置（替代已弃用 `react-test-renderer`）、M1 扫描 fact 候选（共享批执行底座 + 独立解析器，零 0.3.4 回归）+ `charter_propose` Host `sourceQuote` 反查 span + 规范 evidence 完整性校验、M2 链式 supersede 与 `proposedSupersedes` + 只读工作区文件 `probe` 绑定（手动触发、`invalid`/`unknown` 语义）、M3 `pinned > order` 确定性决策投影（fork 等价）+ Diagnostics 记忆分组视图 | 未经 E0 评审直接实现、无迁移 fixture/围栏的 schema v4、`validity`/`attested` 影响 standing prompt（破坏 fork 等价与 Q2）、任意 shell/子进程探针、后台轮询或校准期隐式写库、自动合并/自动 supersede、facts 进依赖图、将跨会话导入/草案期候选边/`memoryFocus` 混入 0.5.0、未预注册 A/B 即默认开启模型可见变更、通用记忆库 |

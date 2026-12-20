@@ -3795,11 +3795,18 @@ export class CharterService extends Service {
     if (unknownTargets.length > 0) {
       return { ok: false, message: `require proposals must target current active deliverables: ${[...new Set(unknownTargets)].join(', ')}` }
     }
-    const activeDeliverableIds = new Set(view.items
-      .filter(item => item.kind === 'deliverable' && item.review === 'accepted' && item.lifecycle === 'current')
-      .map(item => item.id))
+    const invalidRequiresItem = items.find(input =>
+      (input.kind === 'decision' || input.kind === 'environment')
+        ? input.requires !== undefined
+        : input.kind !== 'deliverable' && (input.requires?.length ?? 0) > 0)
+    if (invalidRequiresItem !== undefined) {
+      return {
+        ok: false,
+        message: `charter_propose requires is only valid on deliverables, not ${invalidRequiresItem.kind}`,
+      }
+    }
     const unknownRequires = items.flatMap(input => input.requires ?? [])
-      .filter(id => !activeDeliverableIds.has(id))
+      .filter(id => !activeIds.has(id))
     if (unknownRequires.length > 0) {
       return { ok: false, message: `charter_propose requires must reference current active deliverables: ${[...new Set(unknownRequires)].join(', ')}` }
     }

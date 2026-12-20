@@ -864,3 +864,146 @@ describe('§6.5 dependency conflict confirmation', () => {
     expect(edits).toBe(0)
   })
 })
+
+describe('0.4.3 reviewable fact proposals and relation diagnostics', () => {
+  it('surfaces pending decision and environment facts in Review Center and counts them in the tab badge', () => {
+    const decision = {
+      id: 'fact-dec-1',
+      kind: 'decision',
+      text: 'Use strict wire schemas',
+      review: 'pending',
+      lifecycle: 'current',
+      verification: { state: 'unchecked' },
+      origin: 'agent',
+      order: 0,
+      createdRevision: 1,
+      proposalBatchId: 'batch-agent-1',
+    } as unknown as CharterItem
+    const environment = {
+      id: 'fact-env-1',
+      kind: 'environment',
+      text: 'Node 22.23.1',
+      review: 'pending',
+      lifecycle: 'current',
+      verification: { state: 'unchecked' },
+      origin: 'agent',
+      order: 1,
+      createdRevision: 1,
+      proposalBatchId: 'batch-agent-1',
+    } as unknown as CharterItem
+    const initial = view({
+      revision: 1,
+      items: [decision, environment],
+      proposalBatches: [{
+        id: 'batch-agent-1',
+        source: { kind: 'agent-tool', toolCallId: 'call-1', at: 1 },
+        capturedAtRevision: 1,
+        candidates: [
+          { kind: 'item', id: 'fact-dec-1' },
+          { kind: 'item', id: 'fact-env-1' },
+        ],
+      }],
+    })
+    const src = source(initial)
+    const draft = new CharterDraft(sessionId, () => src)
+    draft.bindLifecycle(lifecycle)
+    draft.setSection('history')
+    const tree = mount(src, draft)
+
+    const tabCount = tree.root.findAll(node => node.props.className === 'charter-tabs__count')
+    expect(tabCount.some(node => textOf(node) === '2')).toBe(true)
+    const rows = tree.root.findAll(node => typeof node.props['data-proposal-id'] === 'string')
+    expect(rows.map(node => node.props['data-proposal-id'])).toEqual(['fact-dec-1', 'fact-env-1'])
+    const rendered = textOf(tree.root)
+    expect(rendered).toContain('Use strict wire schemas')
+    expect(rendered).toContain('Node 22.23.1')
+    expect(rendered).toContain('kinds.decision')
+    expect(rendered).toContain('kinds.environment')
+  })
+
+  it('shows affected-relation hints in ChangeSetPanel with display keys and clears them once retargeted in the same batch', () => {
+    const d1 = {
+      id: 'item-build',
+      kind: 'deliverable',
+      text: 'Build artifact',
+      review: 'accepted',
+      lifecycle: 'current',
+      verification: { state: 'unchecked' },
+      origin: 'user',
+      order: 0,
+      createdRevision: 1,
+      progress: 'done',
+    } as unknown as CharterItem
+    const d2 = {
+      id: 'item-publish',
+      kind: 'deliverable',
+      text: 'Publish release',
+      review: 'accepted',
+      lifecycle: 'current',
+      verification: { state: 'unchecked' },
+      origin: 'user',
+      order: 1,
+      createdRevision: 1,
+      progress: 'not-started',
+      requires: ['item-build'],
+    } as unknown as CharterItem
+    const ready = view({ revision: 1, items: [d1, d2] })
+    const src = source(ready)
+    const draft = new CharterDraft(sessionId, () => src)
+    draft.bindLifecycle(lifecycle)
+    draft.stage(ready, { type: 'item.archive', itemId: 'item-build' })
+    const tree = mount(src, draft)
+
+    const panel = tree.root.find(node => node.props.id === 'charter-changeset')
+    const beforeClear = textOf(panel)
+    expect(beforeClear).toContain('changeset.affected')
+    expect(beforeClear).toContain('changeset.affectedDependent')
+    expect(beforeClear).toContain('D1')
+    expect(beforeClear).not.toContain('item-build')
+
+    // Clearing D2's accepted dependency in the same Change Set resolves the hint.
+    act(() => {
+      draft.stage(ready, { type: 'deliverable.requires', itemId: 'item-publish', requires: [] })
+    })
+    const afterClear = textOf(tree.root.find(node => node.props.id === 'charter-changeset'))
+    expect(afterClear).not.toContain('changeset.affectedDependent')
+  })
+
+  it('renders relationCoverage inside .charter-execution__meta when deliverables exist and omits it when empty', async () => {
+    const withDeliverables = source(view({ revision: 1, items: [] })) as unknown as Record<string, unknown>
+    withDeliverables.executionDiagnostics = async () => ({
+      ok: true,
+      stall: { revision: 1, lastProgressRevision: 1, signals: [], pendingBacklog: { count: 0, oldestCreatedRevision: null, overdue: false } },
+      readyQueueIds: [],
+      unprojectedDecisions: 0,
+      relationCoverage: { connected: 2, isolated: 1, ratio: 2 / 3 },
+      readinessEnabled: false,
+      historyScan: { enabled: true, modelAvailable: true },
+    })
+    const draftA = new CharterDraft(sessionId, () => withDeliverables as unknown as CharterSessionSource)
+    draftA.bindLifecycle(lifecycle)
+    draftA.setSection('diagnostics')
+    const treeA = mount(withDeliverables as unknown as CharterSessionSource, draftA)
+    await act(async () => { await Promise.resolve() })
+    const meta = treeA.root.findAll(node => node.props.className === 'charter-execution__meta')
+    expect(meta).toHaveLength(1)
+    expect(textOf(meta[0]!)).toContain('diagnostics.relationCoverage')
+
+    const emptyDeliverables = source(view({ revision: 1, items: [] })) as unknown as Record<string, unknown>
+    emptyDeliverables.executionDiagnostics = async () => ({
+      ok: true,
+      stall: { revision: 1, lastProgressRevision: 1, signals: [], pendingBacklog: { count: 0, oldestCreatedRevision: null, overdue: false } },
+      readyQueueIds: [],
+      unprojectedDecisions: 0,
+      relationCoverage: { connected: 0, isolated: 0, ratio: 1 },
+      readinessEnabled: false,
+      historyScan: { enabled: true, modelAvailable: true },
+    })
+    const draftB = new CharterDraft(sessionId, () => emptyDeliverables as unknown as CharterSessionSource)
+    draftB.bindLifecycle(lifecycle)
+    draftB.setSection('diagnostics')
+    const treeB = mount(emptyDeliverables as unknown as CharterSessionSource, draftB)
+    await act(async () => { await Promise.resolve() })
+    expect(textOf(treeB.root)).not.toContain('diagnostics.relationCoverage')
+  })
+})
