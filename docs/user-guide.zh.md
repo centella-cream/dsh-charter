@@ -126,6 +126,10 @@ npm run build
 
 **执行诊断（0.4.0）：** 「诊断」标签页展示就绪队列（也是书面收工标准背后的确定性收工清单）、停滞信号、带逾期标记的待审积压，以及超出 16 条 prompt 上限的决策数量。`readiness.enabled` 额外把就绪队列投影进模型可见 prompt（默认关闭；预注册 A/B 通过前保持关闭）。
 
+**事实提案（0.4.3）：** 模型可以通过 `charter_propose` 提议 decision/environment 事实，以待审条目出现在 Review Center（标签为「决策 / 环境事实」）。接受后事实加入执行记忆列表；事实不参与依赖图，接受前也不进 prompt。0.4.3 中模型事实的 provenance 为 agent-tool（尚无消息 span——span 绑定的扫描 fact 候选规划于 0.5.0）。
+
+**依赖诊断（0.4.3）：** 暂存 supersede/archive/reject/purge 时会列出引用被移除条目的关系（已接受边须在同一 Change Set 中清除；待审提案随应用自动清除）。诊断页还会报告依赖覆盖——多少交付物参与了排序。
+
 1. 打开任意已开始的会话，会话头部会依次出现「对话」「轨迹」「会话契约」。若没有「会话契约」，先确认 profile 的
    boot graph 包含 `dsh-charter/client.js`，并确认会话不是空白 Session（空白 Session 会隐藏 View 标签栏）。
    「会话契约」标签以稳定的高 order 注册一次，因此排在「对话」「轨迹」和常见插件标签之后。

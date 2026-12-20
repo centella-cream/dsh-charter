@@ -5,6 +5,19 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
+## 0.4.3 — unreleased (candidate)
+
+- GUI tier-1 visual revision: rebuild the type scale (12px meta floor, 16px card titles), spacing rhythm
+  (14/16 card padding, 16px card gap), soften nested boxes (surface-2 fill, soft borders), demote kickers,
+  mono font for excerpts/ids, unified warning line, richer empty states. Interaction and accessibility
+  contracts unchanged.
+- Execution-memory proposal channel: `charter_propose` accepts decision/environment facts (pending-only,
+  agent-tool provenance); facts never join the dependency graph and never enter the prompt until accepted.
+- Relation diagnostics (E3 wrap-up): affected-relation hints in the Change Set panel for lifecycle ops
+  (accepted edges must be cleared in the same Change Set; pending proposals strip automatically), plus a
+  dependency-coverage line in the execution diagnostics card.
+- Docs: 0.4.3 usage/config sections in the user guide; scope/E0 records the E2/E3 wrap-up.
+
 ## 0.4.2 — 2026-12-14 (published)
 
 - Restore the bounded DSH compatibility-range policy: `engines.dsh` and DSH peer ranges admit future 0.3.x

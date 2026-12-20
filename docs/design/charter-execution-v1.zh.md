@@ -8,8 +8,9 @@
 > 发布字节 SHA-256 `5f91344c…`，tag `v0.4.0` 指向 `2d02f9d`。已知推迟项（0.4.x，
 > 2026-12-08 范围变更）：草案期候选边、关系维护诊断细化（边失效提示/覆盖度信号）、E1
 > 信号④（正式折叠入信号②/收工清单诊断）、E2 facts evidence 的
-> 产品写入路径（schema/存储/fork/validity-stale 合同层已交付；候选携带 span 的生成合同
-> 与候选边同批移至 0.4.x）。
+> 产品写入路径——**0.4.3 已收口**：`charter_propose` 支持 decision/environment 事实提案
+> （agent-tool provenance，pending-only），带消息 span 的扫描 fact 候选仍留 0.5.0；关系
+> 维护诊断的边失效提示已随 0.4.3 交付（覆盖度信号同批），关系维护诊断推迟项**全部收口**。
 > **版本范围：** `0.4.0`（完整契约功能升级）。与 0.3.4 草案校准补丁线
 > （[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）明确分层：
 > 0.3.4 只提升草案质量与审阅效率；0.4.0 让契约**支撑执行并随会话演进持续增补**。
