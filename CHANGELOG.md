@@ -24,6 +24,8 @@ DSH plugin ABI is still moving.
 - DSH compatibility: probed `0.3.0-rc.3` and `0.3.0-rc.4` and added both to the exact matrix evidence set and
   peer ranges (17 verified versions; devDependencies baseline `0.3.0-rc.4`). The rc.2 → rc.3 guide only touches
   Chat-preset tools/CWD, Computer Use defaults/skills, and CUA build cleanup; rc.3 → rc.4 has no guide items.
+  The compatibility harness now uses a 20s per-test timeout to avoid slow shared-CI-runner timeouts on the
+  `0.1.7-rc.2` graph.
 - Docs: 0.4.3 usage/visual/diagnostics sections in the user guide; scope/E0 records the E2/E3 wrap-up; README Pane
   screenshots refreshed at `v0.4.3` from the real Web UI (`0.3.0-rc.4` host).
 

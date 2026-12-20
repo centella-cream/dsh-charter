@@ -20,6 +20,7 @@
 - DSH 兼容：探测 `0.3.0-rc.3` 与 `0.3.0-rc.4` 并加入精确矩阵证据集与 peer 范围（17 个验证版本；devDependencies
   基线 `0.3.0-rc.4`）。rc.2 → rc.3 指南仅涉及 Chat 预设工具/工作目录、Computer Use 默认值/skill 与 CUA 构建清理；
   rc.3 → rc.4 无指南条目。
+  兼容 harness 使用 20s 单测超时，避免共享 CI runner 较慢时在 `0.1.7-rc.2` 图上出现超时。
 - 文档：用户指南新增 0.4.3 视觉/事实提案/关系诊断说明；scope/E0 记录 E2/E3 收口；README Pane 截图于
   `v0.4.3` 从真实 Web UI（`0.3.0-rc.4` host）重新采集。
 

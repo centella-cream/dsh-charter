@@ -362,7 +362,10 @@ async function main() {
     if (install.code === 0 && peerMismatch === null) {
       result.typecheck = await run(join(dir, 'node_modules/.bin/tsc'), ['--noEmit'], dir)
       result.build = await run('npm', ['run', 'build'], dir)
-      const testArgs = ['run']
+      // Slow shared CI runners can exceed Vitest's 5s default on the 0.1.7
+      // compatibility graph; keep a bounded but realistic timeout so timeouts
+      // indicate a real hang rather than runner load.
+      const testArgs = ['run', '--testTimeout=20000', '--hookTimeout=20000']
       if (args.test !== null) testArgs.push(args.test)
       result.test = await run(join(dir, 'node_modules/.bin/vitest'), testArgs, dir)
     }
