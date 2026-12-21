@@ -263,7 +263,7 @@ describe('charter commands', () => {
     ], 2)), 'INVALID_TRANSITION')
   })
 
-  it('requires purging a superseded predecessor before archiving or replacing its successor', () => {
+  it('allows multi-hop supersede chains and archiving the chain head (0.5.0 M2)', () => {
     const initialState = initialSnapshot()
     const first = apply(initialState, request([
       { type: 'item.add', item: { clientRef: 'a', kind: 'invariant', text: 'Original', order: 1 } },
@@ -272,24 +272,17 @@ describe('charter commands', () => {
       { type: 'item.supersede', itemId: 'item-a', replacement: { clientRef: 'b', kind: 'invariant', text: 'Replacement', order: 2 } },
     ], 1), { b: 'item-b' })
 
-    expectCode(() => apply(replaced, request([
-      { type: 'item.archive', itemId: 'item-b' },
-    ], 2)), 'INVALID_TRANSITION')
-    expectCode(() => apply(replaced, request([
+    const chained = apply(replaced, request([
       { type: 'item.supersede', itemId: 'item-b', replacement: { clientRef: 'c', kind: 'invariant', text: 'Next', order: 3 } },
-    ], 2), { c: 'item-c' }), 'INVALID_TRANSITION')
+    ], 2), { c: 'item-c' })
+    expect(chained.items.find(item => item.id === 'item-b')?.lifecycle).toBe('superseded')
+    expect(chained.items.find(item => item.id === 'item-b')?.supersededBy).toBe('item-c')
+    expect(chained.items.find(item => item.id === 'item-c')?.supersedes).toBe('item-b')
 
-    // The supported escape hatch: purge the superseded predecessor, which
-    // detaches the successor, then the successor is an ordinary item again.
-    const purged = apply(replaced, request([
-      { type: 'item.purge', itemId: 'item-a', confirmed: true },
-    ], 2))
-    expect(purged.items.map(item => ({ id: item.id, lifecycle: item.lifecycle, supersedes: item.supersedes })))
-      .toEqual([{ id: 'item-b', lifecycle: 'current', supersedes: undefined }])
-    const archived = apply(purged, request([
-      { type: 'item.archive', itemId: 'item-b' },
+    const archivedHead = apply(chained, request([
+      { type: 'item.archive', itemId: 'item-c' },
     ], 3))
-    expect(archived.items[0]?.lifecycle).toBe('archived')
+    expect(archivedHead.items.find(item => item.id === 'item-c')?.lifecycle).toBe('archived')
   })
 
   it('rejects purging an active accepted or pending item', () => {

@@ -403,8 +403,8 @@ describe('rc.3 explicit initialize / export / restore', () => {
     expect(table.get(session.id)).toMatchObject({ recordSchemaVersion: 1 })
     expect(service.view(session).promptText).toContain('V1 invariant')
     await service.edit(addItem(session.id, 1, 'after-v1', 'After restore'))
-    // The next ordinary edit lazily migrates the restored v1 record — now to v3.
-    expect(table.get(session.id)).toMatchObject({ recordSchemaVersion: 3 })
+    // The next ordinary edit lazily migrates the restored v1 record — now to v4.
+    expect(table.get(session.id)).toMatchObject({ recordSchemaVersion: 4 })
   })
 
   it('restore followed by an ordinary edit still confirms the original operation (RC3-07)', async () => {

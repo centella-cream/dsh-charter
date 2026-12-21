@@ -29,9 +29,9 @@ describe('0.3.2 / 0.3.3 record downgrade compatibility', () => {
       expect(projected.recordSchemaVersion).toBe(3)
       expect(projected.current.promptText).toBe(v2.data.current.promptText)
       expect(projected.current.stateDigest).toBe(v2.data.current.stateDigest)
-      expect(charterRecordSchema.safeParse(projected).success).toBe(true)
-      // The stored v2 shape itself must stay unreadable as v3 bytes: that
-      // strict-parse failure is what fences 0.3.x plugins.
+      expect(charterRecordSchema.safeParse({ ...projected, recordSchemaVersion: 4 }).success).toBe(true)
+      // The stored v2 shape itself must stay unreadable as v4 bytes: that
+      // strict-parse failure is what fences older plugins.
       expect(charterRecordSchema.safeParse(fixture.record).success).toBe(false)
     })
   }

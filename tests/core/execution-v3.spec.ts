@@ -49,25 +49,25 @@ function seedRecord(): CharterRecord {
   return record
 }
 
-describe('record schema v3', () => {
-  it('stamps new records as v3 and strict-parses them', () => {
+describe('record schema v3 / v4', () => {
+  it('stamps new records as v4 and strict-parses them', () => {
     const record = createEmptyRecord({ createdAt: 1 }, LIMITS)
-    expect(record.recordSchemaVersion).toBe(3)
-    expect(CHARTER_RECORD_SCHEMA_VERSION).toBe(3)
+    expect(record.recordSchemaVersion).toBe(4)
+    expect(CHARTER_RECORD_SCHEMA_VERSION).toBe(4)
     expect(charterRecordSchema.safeParse(record).success).toBe(true)
   })
 
   it('migrates a v2 record with a pure version re-stamp (bytes and digests unchanged)', () => {
-    const v3 = seedRecord()
-    // Strip the v3-only fields to obtain a semantically identical v2 record.
-    const { deltaWatermarkSeq: _w, deltaScanReceipts: _r, progressProposals: _p, ...v2Shape } = v3
+    const v4 = seedRecord()
+    // Strip the v3/v4-only fields to obtain a semantically identical v2 record.
+    const { deltaWatermarkSeq: _w, deltaScanReceipts: _r, progressProposals: _p, ...v2Shape } = v4
     const v2 = { ...v2Shape, recordSchemaVersion: 2 as const }
     expect(charterRecordV2Schema.safeParse(v2).success).toBe(true)
     const projected = migrateRecordV2ToV3(v2 as never)
     expect(projected.recordSchemaVersion).toBe(3)
     expect(projected.current.promptText).toBe(v2.current.promptText)
     expect(projected.current.stateDigest).toBe(v2.current.stateDigest)
-    expect(charterRecordSchema.safeParse(projected).success).toBe(true)
+    expect(charterRecordSchema.safeParse({ ...projected, recordSchemaVersion: 4 }).success).toBe(true)
   })
 
   it('refuses v3-only shapes as v2 (the 0.3.x future-schema fence input)', () => {

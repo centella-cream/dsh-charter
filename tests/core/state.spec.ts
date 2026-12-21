@@ -29,11 +29,11 @@ const replacement: CharterItem = {
 }
 
 describe('charter state invariants', () => {
-  it('requires a replacement to remain the current successor', () => {
+  it('allows archiving a chain head replacement while keeping predecessor links valid (0.5.0 M2)', () => {
     expect(() => validateState(2, undefined, [old, replacement])).not.toThrow()
     expect(() => validateState(2, undefined, [
       old,
       { ...replacement, lifecycle: 'archived' },
-    ])).toThrow(/current successor/u)
+    ])).not.toThrow()
   })
 })
