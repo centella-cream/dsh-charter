@@ -77,6 +77,7 @@ export function DiagnosticsPage({ scope }: { readonly scope: PaneScope }): React
 
   const [probeBatchFeedback, setProbeBatchFeedback] = useState<string | null>(null)
   const [probeBatchBusy, setProbeBatchBusy] = useState(false)
+  const [integrityByItem, setIntegrityByItem] = useState<Readonly<Record<string, 'intact' | 'changed' | 'unavailable' | 'none'>> | null>(null)
 
   const standingEnvelope = useMemo(() => {
     try {
@@ -212,6 +213,7 @@ export function DiagnosticsPage({ scope }: { readonly scope: PaneScope }): React
       <ExecutionMemoryCard
         items={view.items}
         projectedFacts={projectedFacts}
+        integrityByItem={integrityByItem}
         envWithProbesCount={envWithProbes.length}
         invalidProbeCount={invalidProbeCount}
         canRunProbes={source.runValidators !== undefined && envWithProbes.length > 0}
@@ -373,6 +375,11 @@ export function DiagnosticsPage({ scope }: { readonly scope: PaneScope }): React
                       try {
                         const result = await source.sourceIntegrity!()
                         if (result.ok) {
+                          const byItem: Record<string, 'intact' | 'changed' | 'unavailable' | 'none'> = {}
+                          for (const row of result.items) {
+                            byItem[row.itemId] = row.integrity === 'not-applicable' ? 'none' : row.integrity
+                          }
+                          setIntegrityByItem(byItem)
                           const changed = result.items.filter(item => item.integrity !== 'intact').length
                             + result.batches.filter(batch => batch.integrity !== 'intact' && batch.integrity !== 'not-applicable').length
                           setIntegrityFeedback(t('integrity.summary', {
@@ -580,6 +587,7 @@ export function DiagnosticsPage({ scope }: { readonly scope: PaneScope }): React
 export function ExecutionMemoryCard({
   items,
   projectedFacts,
+  integrityByItem,
   envWithProbesCount,
   invalidProbeCount,
   canRunProbes,
@@ -590,6 +598,7 @@ export function ExecutionMemoryCard({
 }: {
   readonly items: readonly CharterItem[]
   readonly projectedFacts: ReturnType<typeof selectProjectedFacts>
+  readonly integrityByItem?: Readonly<Record<string, 'intact' | 'changed' | 'unavailable' | 'none'>> | null
   readonly envWithProbesCount: number
   readonly invalidProbeCount: number
   readonly canRunProbes: boolean
@@ -652,6 +661,12 @@ export function ExecutionMemoryCard({
             const role = 'agentRole' in item ? item.agentRole : undefined
             const fromProject = 'originProjectEntryId' in item && item.originProjectEntryId !== undefined
             const validityState = item.validity?.state ?? 'unassessed'
+            const hasEvidence = item.evidence !== undefined && item.evidence.length > 0
+            const integrityState = !hasEvidence
+              ? 'none'
+              : integrityByItem === undefined || integrityByItem === null
+                ? 'unchecked'
+                : (integrityByItem[item.id] ?? 'unavailable')
             return (
               <li key={item.id} className="charter-row">
                 <div className="charter-row__body">
@@ -660,6 +675,9 @@ export function ExecutionMemoryCard({
                     <StatusTag tone="quiet">{item.kind === 'decision' ? t('kinds.decision') : t('kinds.environment')}</StatusTag>
                     <StatusTag tone={isProjected ? 'success' : item.kind === 'decision' || pinnedFact ? 'warning' : 'quiet'}>
                       {statusLabel}
+                    </StatusTag>
+                    <StatusTag tone={integrityState === 'intact' ? 'success' : integrityState === 'changed' || integrityState === 'unavailable' ? 'warning' : 'quiet'}>
+                      {t(`integrity.state.${integrityState}` as never)}
                     </StatusTag>
                     {role !== undefined && <span className="charter-agent-pill">{t('project.agentRole', { role })}</span>}
                     {fromProject && <StatusTag tone="success">{t('project.fromProject')}</StatusTag>}

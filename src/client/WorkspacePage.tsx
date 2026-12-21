@@ -88,6 +88,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
   const [factText, setFactText] = useState('')
   const [showOriginal, setShowOriginal] = useState(false)
   const [saveNotice, setSaveNotice] = useState<{ readonly id: string; readonly text: string } | null>(null)
+  const [welcomeReveal, setWelcomeReveal] = useState<'objective' | 'invariants' | null>(null)
   const [probeEditorId, setProbeEditorId] = useState<string | null>(null)
   const [probeKind, setProbeKind] = useState<'workspace.path-exists' | 'workspace.file-digest' | 'workspace.file-contains'>('workspace.path-exists')
   const [probePath, setProbePath] = useState('')
@@ -103,6 +104,12 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
   const factItems = projectedItems.filter(item =>
     (item.kind === 'decision' || item.kind === 'environment')
     && item.review === 'accepted' && item.lifecycle === 'current')
+
+  const collapseEmptySections = (showEmpty || (bootstrapPhase === 'checking' && projectedObjective === null && projectedItems.length === 0 && !view.overBudget))
+    && welcomeReveal === null
+    && editor === null
+    && composer === null
+    && !factComposerOpen
 
   const showBootstrapBanner = bootstrapPhase === 'checking'
     || bootstrapPhase === 'failed'
@@ -191,15 +198,30 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           <h3>{t('empty.title')}</h3>
           <p>{t('empty.body')}</p>
           <div className="charter-empty-actions">
-            <ActionButton variant="primary" disabled={!editable} onClick={() => goSection('objective')}>
+            <ActionButton
+              variant="primary"
+              disabled={!editable}
+              onClick={() => {
+                setWelcomeReveal('objective')
+                openEditor({ kind: 'objective' })
+              }}
+            >
               {t('objective.set')}
             </ActionButton>
-            <ActionButton variant="outline" disabled={!editable} onClick={() => goSection('invariants')}>
-              {t('composer.addInvariant')}
-            </ActionButton>
-            {projectEntries.length > 0 && (
+            {projectEntries.length > 0 ? (
               <ActionButton variant="outline" onClick={openHistory}>
                 {t('empty.importProject', { count: projectEntries.length })}
+              </ActionButton>
+            ) : (
+              <ActionButton
+                variant="outline"
+                disabled={!editable}
+                onClick={() => {
+                  setWelcomeReveal('invariants')
+                  setComposer('invariant')
+                }}
+              >
+                {t('composer.addInvariant')}
               </ActionButton>
             )}
             <ActionButton variant="ghost" onClick={openHistory}>
@@ -209,6 +231,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
         </div>
       )}
 
+      {!collapseEmptySections && (
       <section
         id="charter-objective"
         className={`charter-objective${objectiveStaged ? ' is-staged' : ''}`}
@@ -276,7 +299,69 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           </div>
         )}
       </section>
+      )}
 
+      {!collapseEmptySections && (
+      <section id="charter-deliverables" className="charter-section" style={{ order: PAGE_ORDER.workspace.deliverables }}>
+        <div className="charter-cardhead">
+          <div className="charter-cardtitle">
+            <h3>{t('deliverables.kicker')}</h3>
+            <span className="charter-count">{deliverableSummary}</span>
+          </div>
+          {currentDeliverables.length > 0 && (
+            <div className="charter-cardtools">
+              <ActionButton variant="outline" disabled={!editable} onClick={() => setComposer('deliverable')}>
+                + {t('composer.addDeliverable')}
+              </ActionButton>
+            </div>
+          )}
+        </div>
+        <div className="charter-list">
+          {renderItems(currentDeliverables, historyDeliverables, 'deliverables.empty', 'deliverables')}
+          {currentDeliverables.length === 0 && (
+            <button type="button" className="charter-empty-row" disabled={!editable} onClick={() => setComposer('deliverable')}>
+              + {t('composer.addDeliverable')}
+            </button>
+          )}
+        </div>
+        {(composer === 'deliverable' || normalizedNonEmpty(newDeliverable)) && (
+          <div className={`charter-add${normalizedBytes(newDeliverable) > view.limits.maxItemBytes ? ' is-over' : ''}`}>
+            <textarea
+              rows={2}
+              disabled={!editable}
+              value={newDeliverable}
+              placeholder={t('composer.placeholderDeliverable')}
+              aria-label={t('composer.deliverableAria')}
+              aria-invalid={normalizedBytes(newDeliverable) > view.limits.maxItemBytes}
+              onChange={event => draft.setNewDeliverable(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  draft.addItem(view, 'deliverable', newDeliverable, () => { draft.setNewDeliverable(''); setComposer(null) })
+                }
+              }}
+            />
+            {normalizedNonEmpty(newDeliverable) && (
+              <div className="charter-add__foot">
+                <ActionButton variant="outline" disabled={!editable || normalizedBytes(newDeliverable) > view.limits.maxItemBytes} onClick={() => draft.addItem(view, 'deliverable', newDeliverable, () => { draft.setNewDeliverable(''); setComposer(null) })}>
+                  {t('composer.addDeliverable')}
+                </ActionButton>
+                <ActionButton variant="outline" disabled={!editable || normalizedBytes(newDeliverable) > view.limits.maxItemBytes} onClick={() => draft.addProposal(view, 'deliverable', newDeliverable, () => { draft.setNewDeliverable(''); setComposer(null) })}>
+                  {t('composer.proposeDeliverable')}
+                </ActionButton>
+              </div>
+            )}
+          </div>
+        )}
+        {editor !== null && editor.kind !== 'objective' && deliverables.some(item => item.id === editor.item.id) && (
+          <div className="charter-inlineeditor">
+            <TextEditor value={editorText} onChange={value => draft.setEditorText(value)} onSave={() => draft.saveEditor(view)} onCancel={() => draft.closeEditor()} maxBytes={view.limits.maxItemBytes} previousBytes={editor.kind === 'edit' ? normalizedBytes(editor.item.text) : undefined} label={t('editor.deliverableAria')} t={(key, values) => t(key as CharterLocaleKey, values)} />
+          </div>
+        )}
+      </section>
+      )}
+
+      {!collapseEmptySections && (
       <section id="charter-invariants" className="charter-section" style={{ order: PAGE_ORDER.workspace.invariants }}>
         <div className="charter-cardhead">
           <div className="charter-cardtitle">
@@ -337,7 +422,119 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           </div>
         )}
       </section>
+      )}
 
+      {planInvalid && <div className="charter-notice charter-notice--danger" role="alert">{t('deps.conflict')}</div>}
+
+      {dependencyPlan.length > 0 && (
+        <section id="charter-execution" className="charter-section" style={{ order: PAGE_ORDER.workspace.execution }}>
+          <details className="charter-disclosure">
+            <summary>
+              <span className="charter-disclosure__caret" aria-hidden="true">▸</span>
+              <h3 id="charter-dependency-title">{t('deps.executionPath')}</h3>
+              <span className="charter-pathline">
+                {pathKeys.length > 0 ? pathKeys.join(' → ') : t('deps.noRequires')}
+              </span>
+              <span className="charter-disclosure__hint">
+                <span className="charter-disclosure__hint-expand">{t('deps.expandGraph')}</span>
+                <span className="charter-disclosure__hint-collapse">{t('deps.collapseGraph')}</span>
+              </span>
+            </summary>
+            {dependencyGraphProblem !== null && <div className="charter-notice" role="alert">{dependencyGraphProblem}</div>}
+            {relationGraphAvailable && relationGraph !== null && relationLayout !== null
+              && !relationLayout.degraded.hidden && !relationLayout.degraded.isolatedTooMany && (
+                <div className="charter-graphcard">
+                  <DependencyGraph
+                    layout={relationLayout}
+                    model={relationGraph}
+                    focusId={relationFocusId}
+                    activeKey={dependencyGraphActiveKey ?? relationFocusId}
+                    depth={dependencyGraphDepth}
+                    showSupersedes={dependencyGraphSupersedes}
+                    editable={editable}
+                    onFocus={id => { setDependencyGraphFocusId(id); setDependencyGraphActiveKey(id) }}
+                    onActiveKey={setDependencyGraphActiveKey}
+                    onDepth={setDependencyGraphDepth}
+                    onShowSupersedes={setDependencyGraphSupersedes}
+                    onStageRequires={stageGraphRequires}
+                    onLocateList={locateGraphNodeInList}
+                    onProposal={id => { setPendingProposalFocusId(id); goSection('history') }}
+                    t={(key, values) => t(key as CharterLocaleKey, values)}
+                  />
+                </div>
+              )}
+            {relationGraphAvailable && relationLayout !== null && relationLayout.degraded.isolatedTooMany && (
+              <p className="charter-graph__note">{t('deps.graphIsolatedTooMany')}</p>
+            )}
+            {relationGraphAvailable && relationLayout !== null && relationLayout.degraded.hidden && !relationLayout.degraded.isolatedTooMany && (
+              <p className="charter-graph__note">{t('deps.graphTooDense', { count: relationLayout.navigables })}</p>
+            )}
+          </details>
+          <div className="charter-list" id="charter-dependency-list">
+            {dependencyPlan.slice(0, dependencyVisibleCount).map(row => {
+              const item = projectedItems.find(candidate => candidate.id === row.id)
+                ?? view.items.find(candidate => candidate.id === row.id)
+              return (
+                <div key={row.id} className="charter-row" data-dependency-id={row.id}>
+                  <span className={`charter-state-mark charter-state-mark--${row.executionDisplay}`} aria-hidden="true" />
+                  <div className="charter-row__body">
+                    <span className="charter-row__text">{item?.text ?? row.id}</span>
+                    <span className="charter-item__sub">
+                      <span className={`charter-tag charter-tag--${row.executionDisplay === 'dependency-conflict' ? 'danger' : row.executionDisplay === 'blocked' ? 'warning' : row.executionDisplay === 'terminal' ? 'success' : 'info'}`}>
+                        {t(`deps.status.${row.executionDisplay}`)}
+                      </span>
+                      <span className="charter-row__meta">{row.localKey}</span>
+                      <span className="charter-row__meta">
+                        {row.requires.length > 0
+                          ? t('deps.requiresSummary', { keys: row.requires.map(requireId => dependencyByItemId.get(requireId)?.localKey ?? requireId).join(', ') })
+                          : t('deps.noRequires')}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="charter-row__actions">
+                    <button type="button" className="charter-quietlink" aria-expanded={dependencyEditorId === row.id} onClick={() => setDependencyEditorId(id => id === row.id ? null : row.id)}>
+                      {t('deps.editRequires')}
+                    </button>
+                  </div>
+                  {dependencyEditorId === row.id && (
+                    <fieldset className="charter-dependency__editor">
+                      <legend>{t('deps.editRequires')}</legend>
+                      {view.items
+                        .filter(candidate => candidate.kind === 'deliverable'
+                          && candidate.review === 'accepted'
+                          && candidate.lifecycle === 'current'
+                          && candidate.id !== row.id)
+                        .map(candidate => (
+                          <label key={candidate.id}>
+                            <input
+                              type="checkbox"
+                              checked={row.requiresIds.includes(candidate.id)}
+                              disabled={!editable || saving || unknownBlocked}
+                              onChange={event => {
+                                const next = event.target.checked
+                                  ? [...row.requiresIds, candidate.id]
+                                  : row.requiresIds.filter(id => id !== candidate.id)
+                                draft.setDeliverableRequires(view, row.id, next)
+                              }}
+                            />
+                            <span>{dependencyByItemId.get(candidate.id)?.localKey ?? ''} · {shortText(candidate.text, 40)}</span>
+                          </label>
+                        ))}
+                    </fieldset>
+                  )}
+                </div>
+              )
+            })}
+            {dependencyPlan.length > dependencyVisibleCount && (
+              <button type="button" className="charter-quietlink" onClick={() => setDependencyVisibleCount(count => count + 50)}>
+                {t('deps.showMore', { count: Math.min(50, dependencyPlan.length - dependencyVisibleCount) })}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
+      {!collapseEmptySections && (
       <section id="charter-facts" className="charter-section" style={{ order: PAGE_ORDER.workspace.facts }}>
         <div className="charter-cardhead">
           <div className="charter-cardtitle">
@@ -535,174 +732,9 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           </div>
         )}
       </section>
-
-      {planInvalid && <div className="charter-notice charter-notice--danger" role="alert">{t('deps.conflict')}</div>}
-
-      {dependencyPlan.length > 0 && (
-        <section id="charter-execution" className="charter-section" style={{ order: PAGE_ORDER.workspace.execution }}>
-          <details className="charter-disclosure">
-            <summary>
-              <span className="charter-disclosure__caret" aria-hidden="true">▸</span>
-              <h3 id="charter-dependency-title">{t('deps.executionPath')}</h3>
-              <span className="charter-pathline">
-                {pathKeys.length > 0 ? pathKeys.join(' → ') : t('deps.noRequires')}
-              </span>
-              <span className="charter-disclosure__hint">
-                <span className="charter-disclosure__hint-expand">{t('deps.expandGraph')}</span>
-                <span className="charter-disclosure__hint-collapse">{t('deps.collapseGraph')}</span>
-              </span>
-            </summary>
-            {dependencyGraphProblem !== null && <div className="charter-notice" role="alert">{dependencyGraphProblem}</div>}
-            {relationGraphAvailable && relationGraph !== null && relationLayout !== null
-              && !relationLayout.degraded.hidden && !relationLayout.degraded.isolatedTooMany && (
-                <div className="charter-graphcard">
-                  <DependencyGraph
-                    layout={relationLayout}
-                    model={relationGraph}
-                    focusId={relationFocusId}
-                    activeKey={dependencyGraphActiveKey ?? relationFocusId}
-                    depth={dependencyGraphDepth}
-                    showSupersedes={dependencyGraphSupersedes}
-                    editable={editable}
-                    onFocus={id => { setDependencyGraphFocusId(id); setDependencyGraphActiveKey(id) }}
-                    onActiveKey={setDependencyGraphActiveKey}
-                    onDepth={setDependencyGraphDepth}
-                    onShowSupersedes={setDependencyGraphSupersedes}
-                    onStageRequires={stageGraphRequires}
-                    onLocateList={locateGraphNodeInList}
-                    onProposal={id => { setPendingProposalFocusId(id); goSection('history') }}
-                    t={(key, values) => t(key as CharterLocaleKey, values)}
-                  />
-                </div>
-              )}
-            {relationGraphAvailable && relationLayout !== null && relationLayout.degraded.isolatedTooMany && (
-              <p className="charter-graph__note">{t('deps.graphIsolatedTooMany')}</p>
-            )}
-            {relationGraphAvailable && relationLayout !== null && relationLayout.degraded.hidden && !relationLayout.degraded.isolatedTooMany && (
-              <p className="charter-graph__note">{t('deps.graphTooDense', { count: relationLayout.navigables })}</p>
-            )}
-          </details>
-          <div className="charter-list" id="charter-dependency-list">
-            {dependencyPlan.slice(0, dependencyVisibleCount).map(row => {
-              const item = projectedItems.find(candidate => candidate.id === row.id)
-                ?? view.items.find(candidate => candidate.id === row.id)
-              return (
-                <div key={row.id} className="charter-row" data-dependency-id={row.id}>
-                  <span className={`charter-state-mark charter-state-mark--${row.executionDisplay}`} aria-hidden="true" />
-                  <div className="charter-row__body">
-                    <span className="charter-row__text">{item?.text ?? row.id}</span>
-                    <span className="charter-item__sub">
-                      <span className={`charter-tag charter-tag--${row.executionDisplay === 'dependency-conflict' ? 'danger' : row.executionDisplay === 'blocked' ? 'warning' : row.executionDisplay === 'terminal' ? 'success' : 'info'}`}>
-                        {t(`deps.status.${row.executionDisplay}`)}
-                      </span>
-                      <span className="charter-row__meta">{row.localKey}</span>
-                      <span className="charter-row__meta">
-                        {row.requires.length > 0
-                          ? t('deps.requiresSummary', { keys: row.requires.map(requireId => dependencyByItemId.get(requireId)?.localKey ?? requireId).join(', ') })
-                          : t('deps.noRequires')}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="charter-row__actions">
-                    <button type="button" className="charter-quietlink" aria-expanded={dependencyEditorId === row.id} onClick={() => setDependencyEditorId(id => id === row.id ? null : row.id)}>
-                      {t('deps.editRequires')}
-                    </button>
-                  </div>
-                  {dependencyEditorId === row.id && (
-                    <fieldset className="charter-dependency__editor">
-                      <legend>{t('deps.editRequires')}</legend>
-                      {view.items
-                        .filter(candidate => candidate.kind === 'deliverable'
-                          && candidate.review === 'accepted'
-                          && candidate.lifecycle === 'current'
-                          && candidate.id !== row.id)
-                        .map(candidate => (
-                          <label key={candidate.id}>
-                            <input
-                              type="checkbox"
-                              checked={row.requiresIds.includes(candidate.id)}
-                              disabled={!editable || saving || unknownBlocked}
-                              onChange={event => {
-                                const next = event.target.checked
-                                  ? [...row.requiresIds, candidate.id]
-                                  : row.requiresIds.filter(id => id !== candidate.id)
-                                draft.setDeliverableRequires(view, row.id, next)
-                              }}
-                            />
-                            <span>{dependencyByItemId.get(candidate.id)?.localKey ?? ''} · {shortText(candidate.text, 40)}</span>
-                          </label>
-                        ))}
-                    </fieldset>
-                  )}
-                </div>
-              )
-            })}
-            {dependencyPlan.length > dependencyVisibleCount && (
-              <button type="button" className="charter-quietlink" onClick={() => setDependencyVisibleCount(count => count + 50)}>
-                {t('deps.showMore', { count: Math.min(50, dependencyPlan.length - dependencyVisibleCount) })}
-              </button>
-            )}
-          </div>
-        </section>
       )}
 
-      <section id="charter-deliverables" className="charter-section" style={{ order: PAGE_ORDER.workspace.deliverables }}>
-        <div className="charter-cardhead">
-          <div className="charter-cardtitle">
-            <h3>{t('deliverables.kicker')}</h3>
-            <span className="charter-count">{deliverableSummary}</span>
-          </div>
-          {currentDeliverables.length > 0 && (
-            <div className="charter-cardtools">
-              <ActionButton variant="outline" disabled={!editable} onClick={() => setComposer('deliverable')}>
-                + {t('composer.addDeliverable')}
-              </ActionButton>
-            </div>
-          )}
-        </div>
-        <div className="charter-list">
-          {renderItems(currentDeliverables, historyDeliverables, 'deliverables.empty', 'deliverables')}
-          {currentDeliverables.length === 0 && (
-            <button type="button" className="charter-empty-row" disabled={!editable} onClick={() => setComposer('deliverable')}>
-              + {t('composer.addDeliverable')}
-            </button>
-          )}
-        </div>
-        {(composer === 'deliverable' || normalizedNonEmpty(newDeliverable)) && (
-          <div className={`charter-add${normalizedBytes(newDeliverable) > view.limits.maxItemBytes ? ' is-over' : ''}`}>
-            <textarea
-              rows={2}
-              disabled={!editable}
-              value={newDeliverable}
-              placeholder={t('composer.placeholderDeliverable')}
-              aria-label={t('composer.deliverableAria')}
-              aria-invalid={normalizedBytes(newDeliverable) > view.limits.maxItemBytes}
-              onChange={event => draft.setNewDeliverable(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault()
-                  draft.addItem(view, 'deliverable', newDeliverable, () => { draft.setNewDeliverable(''); setComposer(null) })
-                }
-              }}
-            />
-            {normalizedNonEmpty(newDeliverable) && (
-              <div className="charter-add__foot">
-                <ActionButton variant="outline" disabled={!editable || normalizedBytes(newDeliverable) > view.limits.maxItemBytes} onClick={() => draft.addItem(view, 'deliverable', newDeliverable, () => { draft.setNewDeliverable(''); setComposer(null) })}>
-                  {t('composer.addDeliverable')}
-                </ActionButton>
-                <ActionButton variant="outline" disabled={!editable || normalizedBytes(newDeliverable) > view.limits.maxItemBytes} onClick={() => draft.addProposal(view, 'deliverable', newDeliverable, () => { draft.setNewDeliverable(''); setComposer(null) })}>
-                  {t('composer.proposeDeliverable')}
-                </ActionButton>
-              </div>
-            )}
-          </div>
-        )}
-        {editor !== null && editor.kind !== 'objective' && deliverables.some(item => item.id === editor.item.id) && (
-          <div className="charter-inlineeditor">
-            <TextEditor value={editorText} onChange={value => draft.setEditorText(value)} onSave={() => draft.saveEditor(view)} onCancel={() => draft.closeEditor()} maxBytes={view.limits.maxItemBytes} previousBytes={editor.kind === 'edit' ? normalizedBytes(editor.item.text) : undefined} label={t('editor.deliverableAria')} t={(key, values) => t(key as CharterLocaleKey, values)} />
-          </div>
-        )}
-      </section>
+
     </>
   )
 }

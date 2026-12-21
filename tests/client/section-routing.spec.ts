@@ -52,9 +52,10 @@ describe('page reading order (W5 page split)', () => {
     expect(PAGE_ORDER.diagnostics.contextPreview).toBeLessThan(0)
   })
 
-  it('keeps workspace order objective -> invariants -> deliverables -> execution', () => {
-    expect(PAGE_ORDER.workspace.objective).toBeLessThan(PAGE_ORDER.workspace.invariants)
-    expect(PAGE_ORDER.workspace.invariants).toBeLessThan(PAGE_ORDER.workspace.deliverables)
-    expect(PAGE_ORDER.workspace.deliverables).toBeLessThan(PAGE_ORDER.workspace.execution)
+  it('keeps workspace order objective -> deliverables -> invariants -> execution -> facts', () => {
+    expect(PAGE_ORDER.workspace.objective).toBeLessThan(PAGE_ORDER.workspace.deliverables)
+    expect(PAGE_ORDER.workspace.deliverables).toBeLessThan(PAGE_ORDER.workspace.invariants)
+    expect(PAGE_ORDER.workspace.invariants).toBeLessThan(PAGE_ORDER.workspace.execution)
+    expect(PAGE_ORDER.workspace.execution).toBeLessThan(PAGE_ORDER.workspace.facts)
   })
 })

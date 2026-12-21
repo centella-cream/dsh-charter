@@ -59,6 +59,7 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
     ops,
     pendingItemProposals,
     pendingObjectiveProposals,
+    projectedItems,
     projectAvailable,
     projectEntries,
     proposalReasons,
@@ -188,34 +189,34 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
     || (!emptyCharter && bootstrapPhase !== 'no-summary' && bootstrapPhase !== 'not-live' && bootstrapPhase !== 'idle')
 
   const existingNormalizedKeys = new Set(
-    view.items
+    projectedItems
       .filter(item => item.lifecycle === 'current' && item.review !== 'rejected')
       .map(item => `${item.kind}:${normalizeProjectMemoryText(item.text)}`),
   )
   const existingOriginIds = new Set(
-    view.items
+    projectedItems
       .map(item => ('originProjectEntryId' in item ? item.originProjectEntryId : undefined))
       .filter((id): id is string => id !== undefined),
   )
 
   const importSelectedProjectEntries = (): void => {
     if (projectSelected.size === 0) return
-    let order = view.items.reduce((max, item) => Math.max(max, item.order), -1) + 1
-    let idx = 0
+    let order = projectedItems.reduce((max, item) => Math.max(max, item.order), -1) + 1
     for (const entry of projectEntries) {
       if (!projectSelected.has(entry.id)) continue
+      if (existingOriginIds.has(entry.id) || existingNormalizedKeys.has(`${entry.kind}:${normalizeProjectMemoryText(entry.text)}`)) continue
       draft.stage(view, {
         type: 'item.add',
         item: {
-          clientRef: `pm-import-${idx}`,
+          clientRef: `pm-import-${entry.id}`,
           kind: entry.kind,
           text: entry.text,
-          order: order + idx,
+          order,
           originProjectEntryId: entry.id,
           ...(entry.sourceAgentRole === undefined ? {} : { agentRole: entry.sourceAgentRole }),
         },
       })
-      idx += 1
+      order += 1
     }
     setProjectSelected(new Set())
   }
@@ -375,8 +376,20 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                         {entry.sourceAgentRole !== undefined && (
                           <span className="charter-agent-pill">{t('project.agentRole', { role: entry.sourceAgentRole })}</span>
                         )}
+                        {entry.probe !== undefined && (
+                          <StatusTag tone="warning">{t('project.probeBadge', { path: entry.probe.path })}</StatusTag>
+                        )}
                         {alreadyInSession && <StatusTag tone="success">{t('project.alreadyImported')}</StatusTag>}
                       </span>
+                      {entry.probe !== undefined && (
+                        <p className="charter-hint">{t('project.rebindProbeHint')}</p>
+                      )}
+                      {entry.evidence !== undefined && entry.evidence.length > 0 && entry.evidence[0]?.excerpt && (
+                        <details className="charter-evidence-details">
+                          <summary>{t('facts.evidenceToggle')}</summary>
+                          <pre>{entry.evidence[0].excerpt}</pre>
+                        </details>
+                      )}
                     </div>
                     <ActionButton
                       variant="ghost"
@@ -426,6 +439,7 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
                     <StatusTag tone="quiet">{kindLabel(item.kind)}</StatusTag>
                     {batch !== undefined && <span>{t(`review.source.${batch.sourceKind}` as never)}</span>}
                     {role !== undefined && <span className="charter-agent-pill">{t('project.agentRole', { role })}</span>}
+                    {item.inferred === true && <StatusTag tone="warning">{t('history.inferred')}</StatusTag>}
                     {item.contentModified === true && <StatusTag tone="warning">{t('review.contentModified')}</StatusTag>}
                   </span>
                   {item.evidence !== undefined && item.evidence.length > 0 && item.evidence[0]?.excerpt && (
@@ -681,12 +695,11 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
       )}
 
       {area === 'review' && source.proposeMessage !== undefined && (
-        <section className="charter-card charter-section charter-messageproposal" aria-labelledby="charter-message-proposal-title" style={{ order: PAGE_ORDER.review.messageProposal }}>
-          <div className="charter-cardhead">
-            <div className="charter-cardtitle">
-              <h3 id="charter-message-proposal-title">{t('review.messageProposal')}</h3>
-            </div>
-          </div>
+        <details className="charter-card charter-disclosure charter-messageproposal" aria-labelledby="charter-message-proposal-title" style={{ order: PAGE_ORDER.review.messageProposal }}>
+          <summary>
+            <span className="charter-disclosure__caret" aria-hidden="true">▸</span>
+            <h3 id="charter-message-proposal-title">{t('review.messageProposal')}</h3>
+          </summary>
           <div className="charter-messageproposal__form">
             <div className="charter-messageproposal__field">
               <span className="charter-fieldlabel">{t('message.pick')}</span>
@@ -808,17 +821,16 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
               </ActionButton>
             </div>
           </div>
-        </section>
+        </details>
       )}
 
       {area === 'review' && inactiveItems.length > 0 && (
-        <section className="charter-card charter-section" aria-labelledby="charter-inactive-title" style={{ order: PAGE_ORDER.review.inactive }}>
-          <div className="charter-cardhead">
-            <div className="charter-cardtitle">
-              <h3 id="charter-inactive-title">{t('review.inactiveItems')}</h3>
-            </div>
+        <details className="charter-card charter-disclosure" aria-labelledby="charter-inactive-title" style={{ order: PAGE_ORDER.review.inactive }}>
+          <summary>
+            <span className="charter-disclosure__caret" aria-hidden="true">▸</span>
+            <h3 id="charter-inactive-title">{t('review.inactiveItems')}</h3>
             <span className="charter-count">{inactiveItems.length}</span>
-          </div>
+          </summary>
           <ul className="charter-timeline">
             {inactiveItems.slice(0, reviewLimit).map(item => (
               <li key={item.id} className="charter-timeline__row">
@@ -838,17 +850,16 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
       {area === 'review' && closedObjectiveProposals.length > 0 && (
-        <section className="charter-card charter-section" aria-labelledby="charter-objective-history-title" style={{ order: PAGE_ORDER.review.objectiveHistory }}>
-          <div className="charter-cardhead">
-            <div className="charter-cardtitle">
-              <h3 id="charter-objective-history-title">{t('review.objectiveHistory')}</h3>
-            </div>
+        <details className="charter-card charter-disclosure" aria-labelledby="charter-objective-history-title" style={{ order: PAGE_ORDER.review.objectiveHistory }}>
+          <summary>
+            <span className="charter-disclosure__caret" aria-hidden="true">▸</span>
+            <h3 id="charter-objective-history-title">{t('review.objectiveHistory')}</h3>
             <span className="charter-count">{closedObjectiveProposals.length}</span>
-          </div>
+          </summary>
           <ul className="charter-timeline">
             {closedObjectiveProposals.slice(0, reviewLimit).map(proposal => (
               <li key={proposal.id} className="charter-timeline__row">
@@ -863,7 +874,7 @@ export function ReviewCenterPage({ scope }: { readonly scope: PaneScope }): Reac
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       )}
 
       {area === 'review' && (view.proposalBatches?.length ?? 0) > 0 && (

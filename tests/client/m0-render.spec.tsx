@@ -490,4 +490,100 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
     expect(projected.items.find(item => item.id === 'dec-b')?.proposedSupersedes).toBeUndefined()
     expect(projected.items.find(item => item.id === 'env-p')?.validity?.state).toBe('stale')
   })
+
+  it('never auto-prefills a non-chatter message, uses unique pm-import refs across sequential imports, and shows pending inferred badge', async () => {
+    const pendingInferred = {
+      id: 'p-inf', kind: 'decision', text: 'Inferred decision from scan', review: 'pending', lifecycle: 'current',
+      verification: { state: 'unchecked' }, origin: 'agent', order: 0, createdRevision: 2, inferred: true,
+    } as unknown as CharterItem
+    const { draft } = mountPane(makeView({ items: [pendingInferred] }), {
+      queryMessages: vi.fn(async () => ({
+        ok: true,
+        messages: [{
+          seq: 101,
+          role: 'user' as const,
+          excerpt: '必须使用 Node 22 运行全部门禁',
+          text: '必须使用 Node 22 运行全部门禁',
+          length: 19,
+          chatter: false,
+          signalHint: 'constraint' as const,
+        }],
+      })),
+      proposeMessage: vi.fn(async () => ({ ok: false, code: 'UNAVAILABLE', message: 'unused' })),
+      projectMemoryList: vi.fn(async () => ({
+        ok: true,
+        available: true,
+        projectKey: 'proj-abc',
+        limit: 128,
+        entries: [
+          { id: 'pm-a', kind: 'decision', text: 'First shared rule', sourceSessionId: 's0', promotedAt: 1, updatedAt: 1 },
+          {
+            id: 'pm-b', kind: 'environment', text: 'Second shared env', sourceSessionId: 's0',
+            probe: { kind: 'workspace.path-exists', path: 'package.json' },
+            promotedAt: 2, updatedAt: 2,
+          },
+        ],
+      })),
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /nav\.review/ }))
+    await waitFor(() => {
+      expect(screen.getByText('First shared rule')).toBeTruthy()
+      expect(screen.getByText('Second shared env')).toBeTruthy()
+      expect(screen.getByText('history.inferred')).toBeTruthy()
+      expect(screen.getByText(/project\.probeBadge/)).toBeTruthy()
+      expect(screen.getByText('project.rebindProbeHint')).toBeTruthy()
+      const textarea = screen.getByLabelText('message.textLabel') as HTMLTextAreaElement
+      expect(textarea.value).toBe('')
+    })
+
+    const checkboxes = screen.getAllByRole('checkbox', { name: 'history.candidate' })
+    fireEvent.click(checkboxes[0]!)
+    fireEvent.click(screen.getByRole('button', { name: /project\.import/ }))
+    fireEvent.click(checkboxes[1]!)
+    fireEvent.click(screen.getByRole('button', { name: /project\.import/ }))
+
+    const addOps = draft.getSnapshot().ops.filter(op => op.type === 'item.add')
+    expect(addOps).toHaveLength(2)
+    expect(addOps.map(op => op.item.clientRef)).toEqual(['pm-import-pm-a', 'pm-import-pm-b'])
+    await waitFor(() => {
+      expect(screen.getAllByText('project.alreadyImported').length).toBeGreaterThanOrEqual(2)
+    })
+  })
+
+  it('hides redundant empty sections on empty Workspace and displays per-item integrity states in Diagnostics', async () => {
+    const empty = mountPane(makeView({ objective: null, items: [], revision: 0 }))
+    expect(empty.container.querySelector('#charter-objective')).toBeNull()
+    expect(empty.container.querySelector('#charter-invariants')).toBeNull()
+    expect(empty.container.querySelector('#charter-deliverables')).toBeNull()
+    expect(empty.container.querySelector('#charter-facts')).toBeNull()
+    cleanup()
+
+    const withEv = {
+      id: 'dec-ev', kind: 'decision', text: 'Fact with evidence', review: 'accepted', lifecycle: 'current',
+      verification: { state: 'unchecked' }, origin: 'user', order: 0, createdRevision: 1,
+      evidence: [{ kind: 'message', sessionId: 'm0-render-session', seq: 3, projectionVersion: 1, digest: 'sha256:' + 'c'.repeat(64), excerpt: 'quote' }],
+    } as unknown as CharterItem
+    const noEv = {
+      id: 'env-noev', kind: 'environment', text: 'Fact without evidence', review: 'accepted', lifecycle: 'current',
+      verification: { state: 'unchecked' }, origin: 'user', order: 1, createdRevision: 1,
+    } as unknown as CharterItem
+    const sourceIntegrity = vi.fn(async () => ({
+      ok: true as const,
+      revision: 1,
+      items: [{ itemId: 'dec-ev', integrity: 'intact' as const }],
+      batches: [],
+    }))
+    mountPane(makeView({ items: [withEv, noEv] }), { sourceIntegrity })
+    fireEvent.click(screen.getByRole('button', { name: /nav\.diagnostics/ }))
+    await waitFor(() => {
+      expect(screen.getByText('integrity.state.unchecked')).toBeTruthy()
+      expect(screen.getByText('integrity.state.none')).toBeTruthy()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'integrity.check' }))
+    await waitFor(() => {
+      expect(sourceIntegrity).toHaveBeenCalledTimes(1)
+      expect(screen.getByText('integrity.state.intact')).toBeTruthy()
+    })
+  })
 })

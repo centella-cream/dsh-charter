@@ -81,7 +81,7 @@ afterEach(() => {
 })
 
 describe('rc.5 pane workflow acceptance', () => {
-  it('keeps the empty CTA visible but disabled on an unavailable empty Charter', () => {
+  it('keeps the empty welcome card visible with disabled actions on an unavailable empty Charter', () => {
     const unavailable = view({
       status: 'unavailable',
       recordState: { kind: 'absent-unconfirmed', source: 'resume' },
@@ -91,9 +91,9 @@ describe('rc.5 pane workflow acceptance', () => {
     const tree = mount(source(unavailable), draft)
     expect(textOf(tree.root)).toContain('header.version')
     expect(button(tree, 'objective.set').props.disabled).toBe(true)
-    const addRows = tree.root.findAll(node => node.type === 'button' && node.props.className === 'charter-empty-row')
-    expect(addRows.length).toBeGreaterThan(0)
-    expect(addRows[0]?.props.disabled).toBe(true)
+    expect(button(tree, 'composer.addInvariant').props.disabled).toBe(true)
+    expect(tree.root.findAll(node => node.type === 'section' && node.props.id === 'charter-objective')).toHaveLength(0)
+    expect(tree.root.findAll(node => node.type === 'section' && node.props.id === 'charter-invariants')).toHaveLength(0)
   })
 
   it('renders one progress control and no duplicated byte/status copy in a deliverable row', () => {
@@ -256,9 +256,9 @@ describe('0.2 workspace and dependency plan', () => {
     expect(tree.root.findAll(node => node.props.role === 'listbox')).toHaveLength(1)
     expect(tree.root.findAll(node => node.props.role === 'option')).toHaveLength(1)
     const textarea = tree.root.findAll(node => node.type === 'textarea' && node.props['aria-label'] === 'message.textLabel')[0]
-    expect(textarea?.props.value).toBe('Keep the API stable')
+    expect(textarea?.props.value).toBe('')
     expect(tree.root.findAll(node => node.type === 'button' && node.props['aria-pressed'] === true)).toHaveLength(1)
-    expect(tree.root.findAll(node => node.type === 'details')).toHaveLength(0)
+    expect(tree.root.findAll(node => node.type === 'details' && String(node.props.className ?? '').includes('charter-messageproposal'))).toHaveLength(1)
   })
 
   it('clears the message proposal draft when the Session changes', async () => {
@@ -284,6 +284,12 @@ describe('0.2 workspace and dependency plan', () => {
     act(() => tree.root.findAll(node => node.type === 'button' && textOf(node).includes('nav.review'))[0]!.props.onClick())
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     expect(tree.root.findAll(node => node.type === 'textarea' && node.props['aria-label'] === 'message.textLabel')[0]?.props.value)
+      .toBe('')
+    const picker = tree.root.findAll(node => node.type === 'button' && node.props['aria-label'] === 'message.pick')[0]!
+    act(() => picker.props.onClick())
+    const option = tree.root.findAll(node => node.type === 'button' && node.props.role === 'option')[0]!
+    act(() => option.props.onClick())
+    expect(tree.root.findAll(node => node.type === 'textarea' && node.props['aria-label'] === 'message.textLabel')[0]?.props.value)
       .toBe('Session A text')
     act(() => {
       current = second
@@ -292,19 +298,22 @@ describe('0.2 workspace and dependency plan', () => {
     })
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     expect(tree.root.findAll(node => node.type === 'textarea' && node.props['aria-label'] === 'message.textLabel')[0]?.props.value)
-      .toBe('Session B text')
+      .toBe('')
   })
 
-  it('stages a manual item proposal instead of an accepted item', () => {
+  it('stages a manual item proposal instead of an accepted item', async () => {
     const ready = view({ revision: 0 })
     const src = source(ready)
     const draft = new CharterDraft(sessionId, () => src)
     draft.bindLifecycle(lifecycle)
     const tree = mount(src, draft)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
     const add = tree.root.findAll(node => node.type === 'button' && textOf(node).includes('composer.addInvariant'))[0]
-    act(() => add?.props.onClick())
+    expect(add).toBeDefined()
+    act(() => add!.props.onClick())
     const composer = tree.root.findAll(node => node.type === 'textarea' && node.props['aria-label'] === 'composer.invariantAria')[0]
-    act(() => composer?.props.onChange({ target: { value: 'Review this constraint' } }))
+    expect(composer).toBeDefined()
+    act(() => composer!.props.onChange({ target: { value: 'Review this constraint' } }))
     const propose = tree.root.findAll(node => node.type === 'button' && textOf(node) === 'composer.proposeInvariant')[0]
     expect(propose).toBeDefined()
     act(() => propose!.props.onClick())
@@ -510,15 +519,20 @@ describe('rc.5 pane workflow Apply/objective acceptance', () => {
   })
 
   it('uses the shared page-order constants for workspace sections', () => {
-    const src = source(view())
+    const src = source(view({
+      objective: { original: { text: 'Goal', setAtRevision: 1 }, current: { text: 'Goal', setAtRevision: 1 } },
+    }))
     const draft = new CharterDraft(sessionId, () => src)
     draft.bindLifecycle(lifecycle)
     const tree = mount(src, draft)
     const orderOf = (id: string): number | undefined => tree.root
       .findAll(node => node.type === 'section' && node.props.id === id)[0]?.props.style?.order
     expect(orderOf('charter-objective')).toBe(PAGE_ORDER.workspace.objective)
-    expect(orderOf('charter-invariants')).toBe(PAGE_ORDER.workspace.invariants)
     expect(orderOf('charter-deliverables')).toBe(PAGE_ORDER.workspace.deliverables)
+    expect(orderOf('charter-invariants')).toBe(PAGE_ORDER.workspace.invariants)
+    expect(orderOf('charter-facts')).toBe(PAGE_ORDER.workspace.facts)
+    expect(PAGE_ORDER.workspace.deliverables).toBeLessThan(PAGE_ORDER.workspace.invariants)
+    expect(PAGE_ORDER.workspace.invariants).toBeLessThan(PAGE_ORDER.workspace.facts)
   })
 
   it('shows and clears the objective staged tag', () => {

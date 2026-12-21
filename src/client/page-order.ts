@@ -6,10 +6,10 @@
 export const PAGE_ORDER = {
   workspace: {
     objective: 10,
-    invariants: 20,
-    deliverables: 30,
-    facts: 35,
-    execution: 40,
+    deliverables: 20,
+    invariants: 30,
+    execution: 35,
+    facts: 40,
   },
   review: {
     batches: 10,

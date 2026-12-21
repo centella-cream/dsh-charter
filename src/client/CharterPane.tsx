@@ -800,15 +800,9 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
     void source.queryMessages().then(result => {
       if (!active || !result.ok) return
       setMessageCandidates(result.messages)
-      const last = result.messages.at(-1)
-      // Never auto-prefill casual check-in/chatter messages as proposal candidates.
-      if (last !== undefined && last.chatter !== true) {
-        setMessageSeq(last.seq)
-        setMessageDraft(last.text ?? '')
-      } else {
-        setMessageSeq(undefined)
-        setMessageDraft('')
-      }
+      // Never auto-prefill any message as a proposal candidate; wait for explicit user choice.
+      setMessageSeq(undefined)
+      setMessageDraft('')
     }).catch(() => undefined)
     return () => { active = false }
   }, [section, source, view?.sessionId])
