@@ -71,18 +71,19 @@ const SENTINELS = {
   all: DECLARED,
 }
 function parseArgs(argv) {
-  const args = { versions: 'minimum,old-boundary,current', out: '.tmp/compat-matrix.json', dryRun: false, keep: false, test: null, discover: false, allowNewRelease: process.env.COMPAT_ALLOW_NEW_RELEASE === '1' }
+  const args = { versions: 'minimum,old-boundary,current', out: '.tmp/compat-matrix.json', dryRun: false, keep: false, test: null, discover: false, refresh: false, allowNewRelease: process.env.COMPAT_ALLOW_NEW_RELEASE === '1' }
   for (let i = 0; i < argv.length; i += 1) {
     const flag = argv[i]
     if (flag === '--dry-run') args.dryRun = true
     else if (flag === '--discover') args.discover = true
     else if (flag === '--keep') args.keep = true
+    else if (flag === '--refresh') args.refresh = true
     else if (flag === '--allow-new-release') args.allowNewRelease = true
     else if (flag === '--versions') args.versions = argv[++i] ?? ''
     else if (flag === '--out') args.out = argv[++i] ?? args.out
     else if (flag === '--test') args.test = argv[++i] ?? null
     else if (flag === '--help' || flag === '-h') {
-      console.log('usage: node scripts/verify/compat-matrix.mjs [--versions minimum,old-boundary,current|all|0.2.1-rc.3,...] [--test tests/foo.spec.ts] [--out file] [--dry-run] [--discover] [--keep] [--allow-new-release]')
+      console.log('usage: node scripts/verify/compat-matrix.mjs [--versions minimum,old-boundary,current|all|0.2.1-rc.3,...] [--test tests/foo.spec.ts] [--out file] [--dry-run] [--discover] [--keep] [--refresh] [--allow-new-release]')
       process.exit(0)
     } else throw new Error(`unknown argument: ${flag}`)
   }
@@ -126,7 +127,7 @@ async function copyTree(source, target) {
   })
 }
 
-async function prepareProject(version, workRoot, allowNewRelease) {
+async function prepareProject(version, workRoot, allowNewRelease, refresh = false) {
   const dir = join(workRoot, version)
   if (existsSync(dir)) await rm(dir, { recursive: true, force: true })
   await mkdir(dir, { recursive: true })
@@ -199,12 +200,25 @@ async function prepareProject(version, workRoot, allowNewRelease) {
   await rm(join(dir, 'pnpm-lock.yaml'), { force: true })
   // The plugin and DSH 0.2.1 packages pin different zod patch lines. Resolve
   // them to one graph before installation; never rewrite the virtual store.
+  // Lockfile regeneration relaxes the strict-peer gate: unresolved peer
+  // choices are recorded verbatim, and the frozen verify run replays them.
+  const peerPolicy = refresh ? 'strictPeerDependencies: false\n' : 'strictPeerDependencies: true\n'
   const releasePolicy = allowNewRelease ? 'minimumReleaseAge: 0\n' : ''
-  await writeFile(join(dir, 'pnpm-workspace.yaml'), `packages:\n  - .\nstrictPeerDependencies: true\noverrides:\n  zod: 4.6.7\n${releasePolicy}`)
+  await writeFile(join(dir, 'pnpm-workspace.yaml'), `packages:\n  - .\n${peerPolicy}overrides:\n  zod: 4.6.7\n${releasePolicy}`)
   const lockSource = join(ROOT, 'scripts', 'verify', 'lockfiles', version, 'pnpm-lock.yaml')
   const declared = DECLARED.includes(version)
   let frozen = false
-  if (existsSync(lockSource)) {
+  if (refresh) {
+    // Regeneration mode: start from the tracked lockfile so `--lockfile-only`
+    // merges in only the changed dependency set (new devDependencies) while
+    // keeping every existing resolution pinned; a from-scratch resolve would
+    // silently upgrade transitive versions in old DSH graphs and break them.
+    if (existsSync(lockSource)) {
+      await cp(lockSource, join(dir, 'pnpm-lock.yaml'), { force: true })
+    } else if (declared) {
+      throw new Error(`declared DSH ${version} has no tracked lockfile at scripts/verify/lockfiles/${version}/pnpm-lock.yaml`)
+    }
+  } else if (existsSync(lockSource)) {
     await cp(lockSource, join(dir, 'pnpm-lock.yaml'), { force: true })
     frozen = true
   } else if (declared) {
@@ -212,9 +226,11 @@ async function prepareProject(version, workRoot, allowNewRelease) {
   }
   const pnpm = process.env.COMPAT_PNPM ?? 'pnpm'
   const storeDir = join(workRoot, 'pnpm-store')
-  const install = await run(pnpm, frozen
-    ? ['install', '--ignore-scripts', '--frozen-lockfile', '--store-dir', storeDir]
-    : ['install', '--ignore-scripts', '--no-frozen-lockfile', '--store-dir', storeDir], dir)
+  const install = await run(pnpm, refresh
+    ? ['install', '--ignore-scripts', '--lockfile-only', '--store-dir', storeDir]
+    : frozen
+      ? ['install', '--ignore-scripts', '--frozen-lockfile', '--store-dir', storeDir]
+      : ['install', '--ignore-scripts', '--no-frozen-lockfile', '--store-dir', storeDir], dir)
   return { dir, install, frozen }
 }
 
@@ -332,6 +348,23 @@ async function main() {
   const workRoot = await mkdtemp(join(tmpdir(), 'dsh-charter-compat-'))
   try {
   for (const version of args.versions) {
+    if (args.refresh) {
+      // Regenerate the tracked per-version lockfile from the current plugin
+      // dependency set; no typecheck/build/test runs in this mode.
+      const { dir, install } = await prepareProject(version, workRoot, args.allowNewRelease, true)
+      const refreshed = install.code === 0
+      if (refreshed) {
+        const lockTarget = join(ROOT, 'scripts', 'verify', 'lockfiles', version, 'pnpm-lock.yaml')
+        await mkdir(dirname(lockTarget), { recursive: true })
+        await cp(join(dir, 'pnpm-lock.yaml'), lockTarget, { force: true })
+      }
+      evidence.versions.push({ version, refresh: true, install, passed: refreshed })
+      console.log(`${refreshed ? 'REFRESHED' : 'REFRESH-FAIL'} lockfile DSH ${version}`)
+      if (!refreshed) process.exitCode = 1
+      if (!refreshed) break
+      await rm(dir, { recursive: true, force: true })
+      continue
+    }
     const { dir, install } = await prepareProject(version, workRoot, args.allowNewRelease)
     const resolution = await collectResolution(dir, version)
     const peers = Object.keys(JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')).peerDependencies ?? {})
