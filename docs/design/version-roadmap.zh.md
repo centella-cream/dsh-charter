@@ -3,7 +3,7 @@
 [English](version-roadmap.md) | 中文
 
 > **状态：** Active — 版本与范围权威。
-> **版本范围：** 0.1 历史、已发布的 0.2 线、已发布的 0.3.0–0.3.5，已发布的 0.4.0–0.4.3。
+> **版本范围：** 0.1 历史、已发布的 0.2 线、已发布的 0.3.0–0.3.5、已发布的 0.4.0–0.4.3，以及 `0.5.0`–`0.5.2` 系列提案（Proposed）。
 > **基准：** 2026-12-20；`0.4.3` 已于 2026-12-20 发布（candidate `50641362026` / promotion `50642983060`，SHA-256 `42ae0df7…`），`0.4.1` 为 DSH `0.3.0-rc.2` 兼容补丁（已发布），`0.4.0` 已于 2026-12-14 发布（candidate `49225615419` / promotion `49227037948`，SHA-256 `5f91344c…`）。`0.2.2` 与 `0.3.0`–`0.3.5` 已发布（`0.3.3` 于 2026-11-24、`0.3.4` 于 2026-11-25、`0.3.5` 于 2026-12-01）；`0.3.4` 是草案校准补丁线（§14.2.2，权威：[charter-draft-calibration-v1.zh.md](charter-draft-calibration-v1.zh.md)）；`0.4.0` 为已决策的完整契约功能升级线（§14.2.3，权威：[charter-execution-v1.zh.md](charter-execution-v1.zh.md)；2026-12-08 修订范围：压缩增量草案升为首要能力域，关系持续建设纳入，发布门禁 E1–E5）。
 > **权威：** 中文版本为 scope 的 normative。
 > **替代/被替代：** 无 / 无
@@ -36,9 +36,13 @@
   → 0.4.1：DSH 0.3.0-rc.2 兼容补丁（2026-12-14 已发布）
   → 0.4.2：恢复有界 DSH 兼容范围策略（2026-12-14 已发布）
   → 0.4.3：W6 GUI tier-1 视觉修订 + 记忆提案通道（Review Center 接通）+ 关系诊断收口（2026-12-20 已发布）
-  → 0.5.0：会话内记忆闭环深化 + record schema v4（M0 渲染测试基建前置、M1 共享批执行底座+独立 fact 扫描与 Host 引文反查 span、M2 链式 supersede 提案与只读文件探针绑定、M3 `pinned > order` 确定性投影与 Diagnostics 分组；方案 charter-memory-050.zh.md，Proposed）
-  → 0.5.0 之后（独立后继线）：跨会话模板导出/导入与同项目旧会话导入（旧会话发现须先过 17 版本 DSH ABI 探针）；草案期候选边落地（校准 prompt v3 + 0.3.4 A/B 重跑）；`memoryFocus` 实验（待确定性关联模型成熟）
+  → 0.5.0：双层记忆（项目级跨会话共享记忆 + 会话契约 Schema v4）、多源高信号事实捕获（闲聊过滤 + 多 Agent `agentRole` 归属 + Host `sourceQuote` 反查 + 链式 supersede + 只读探针）、GUI 全面重写（自防护圆角、层阶底色、人话文案、贝塞尔关系图）；重开分支 `feat/0.5.0-redesign`（权威：[charter-050-redesign.zh.md](charter-050-redesign.zh.md)，Implemented — pending release acceptance；旧方案归档于 `archive/0.5.0-v1`）
+  → 0.5.1：目标引导强化、长程尾锚重注与有界防提前终止（0.5.x 方案 A 第二步，零 schema 变更：G1 静态插件执行协议、G2 `readiness`/`readyQueue` A/B 转正与引导头优化、G3 `agent/pre-step` 尾锚重注、G4 `agent/turn-stopping` 有界软性收工复核护栏与一键暂停；方案 charter-guidance-051.zh.md，Proposed）
+  → 0.5.2：自适应提前压缩与抗语义退化闭环（0.5.x 方案 A 第三步，零 schema 变更：C1 基于 `usage`/`contextWindow` 权威压力感知、C2 缓存友好型双阈值/里程碑自适应提前压缩调用宿主 `ctx.compaction`、C3 压缩前轻量沉淀 + 压缩后契约重锚与增量 fact 回流、C4 `off/advisory/auto` 模式与长程多压缩 A/B；方案 charter-compaction-052.zh.md，Proposed）
+  → 0.6.0（独立后继线）：跨会话模板导出/导入（项目级记忆已提前至 0.5.0 落地）；草案期候选边（校准 prompt v3 + 0.3.4 A/B 重跑）；`memoryFocus` 动态按需子集实验与条件式 E6 assessor
 ```
+
+`0.5.x` 系列统筹总纲见 [charter-05x-series.zh.md](charter-05x-series.zh.md)（`Proposed`）。
 
 **`0.1.0-rc.5`** 已发布到 npm，是最新发布版本；其规范 GitHub tag/release 待恢复。**`0.1.0-rc.6`** 在验收前
 撤回，npm 上已 deprecated，且没有 GitHub release/tag。`0.1.1-rc.1` 仍是 stable 之后的补丁语义，不是 rc.6 的另一种写法。
@@ -74,7 +78,11 @@ rc.5 修复了与产品承诺冲突的审阅正确性问题：此前历史草案
   定位约束：只修复草案质量与审阅/apply 合同，不声称提升模型长程任务完成率。
 - `0.4.0` 已于 2026-12-14 发布（candidate/promotion/精确 SHA 见 verification.md）；`0.4.1`（DSH 0.3.0-rc.2 兼容）与 `0.4.2`（恢复有界 DSH 兼容范围策略）已先后发布。
 - `0.4.3` 已于 2026-12-20 发布（精确 SHA 见 verification.md）：W6 GUI tier-1 视觉修订 + `charter_propose` 事实提案通道（Review Center 接通）+ 关系诊断收口；方案见 [2026-12-20-charter-043-plan.zh.md](../history/2026-12-20-charter-043-plan.zh.md)（`Historical`）。
-- `0.5.0` 为下一功能线（会话内记忆闭环深化 + `recordSchemaVersion: 4` 与惰性迁移/0.4.x 降级围栏：M0 渲染测试基建前置、M1 扫描 fact 候选与 Host 引文反查 span、M2 链式 supersede 提案与只读文件探针绑定、M3 `pinned > order` 确定性投影与 Diagnostics 分组；跨会话记忆与草案期候选边拆出至 0.5.0 之后；方案：[charter-memory-050.zh.md](charter-memory-050.zh.md)，`Proposed`，E0 详细设计先行）。
+- `0.5.x` 系列（总纲：[charter-05x-series.zh.md](charter-05x-series.zh.md)，`Proposed`）按方案 A 递进解决 DeepSeek 模型在 DSH 长程任务中的事实引导缺位、目标引导偏弱/提前终止与长上下文压缩语义退化三大短板，同时严守用户唯一写入权、用户字节不进 system-role 与全 17 版 DSH 优雅降级：
+  - `0.5.0`（重开重构方案：[charter-050-redesign.zh.md](charter-050-redesign.zh.md)，原基座 [charter-memory-050.zh.md](charter-memory-050.zh.md) / [charter-memory-050-e0.zh.md](charter-memory-050-e0.zh.md)，`Implemented — pending release acceptance`）：在 v4 事实闭环（扫描/增量 fact 候选、Host `sourceQuote` 反查、链式 supersede、只读文件探针、对称 canonical `decision` + ≤6 `pinned environment` 注入）基础上，升级为**项目级跨会话共享记忆（`dsh_charter_projects_v1`）+ 会话契约**双层架构，新增中英文闲聊过滤与可选 `agentRole` 多 Agent 归属，并从零重写 `charter.css`（自防护圆角、层阶底色、消除历史隐藏规则与嵌套重框）、重构三大页面人话信息架构与现代贝塞尔依赖关系图。
+  - `0.5.1`（[charter-guidance-051.zh.md](charter-guidance-051.zh.md)，`Proposed`，E0 先行）：目标引导强化、长程尾锚重注与有界防提前终止（零 Schema 变更：G1 静态插件 `systemPrompt.section` 执行协议、G2 `readiness`/`readyQueue` A/B 转正、G3 `agent/pre-step` 尾锚重注防沉底且零 KV 缓存击穿、G4 基于 DSH 0.3 `agent/turn-stopping` + `agent.steer` 的**有界可中断软性收工复核护栏**，正式演进 0.4.0 §1.1“完全不干预模型回合”边界，配硬上限/合法停手逃生阀/无进展熔断/一键暂停与 G5 执行类 A/B 门禁）。
+  - `0.5.2`（[charter-compaction-052.zh.md](charter-compaction-052.zh.md)，`Proposed`，E0 先行）：自适应提前压缩与抗语义退化闭环（零 Schema 变更：C1 基于 `assistant/message.usage` + `request/context.contextWindow` 的权威压力感知、C2 缓存友好型双阈值/里程碑触发器通过特性探测调用宿主 `ctx.compaction`——**仍不替换压缩后端**、优先空闲边界 `compactNow`，回合内 `compactRegion` 须过 E0 锁语义探针、C3 压缩前轻量事实沉淀 + 压缩后契约重锚与增量 fact 回流、C4 `off` / `advisory`（首版默认）/ `auto` 模式与长程多压缩 A/B 门禁）。
+  - `0.6.0`（独立后继线）：跨会话模板导出/导入与同项目旧会话导入、草案期候选边（校准 prompt v3 + 0.3.4 A/B 重跑）、`memoryFocus` 与条件式 E6 assessor。
 - `0.4.0` 范围决策（2026-11-24；2026-12-08 修订）：
   readiness/ready queue、停滞检测、执行记忆（decision/environment/evidence/progress
   proposal，record schema v3 + downgrade fence）、关系持续建设（既有条目 pending
@@ -548,6 +556,16 @@ DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/pee
   执行记忆 schema v3、关系持续建设、压缩增量草案、历史补全）全部为发布门禁，不设任何
   拆版回退；任一阶段未达标即推迟整个 0.4.0。E6（assessor）为条件立项，不属发布门禁。
 
+### 14.2.4 `0.5.x` 系列范围：面向 DeepSeek 长程任务的事实引导、目标引导与自适应提前压缩（Proposed，方案 A 顺序）
+
+总纲：[charter-05x-series.zh.md](charter-05x-series.zh.md)（`Proposed`）。按方案 A 分三版推进，每个子版本均须先通过各自的 E0 详细设计冻结与预注册执行类 A/B 门禁：
+
+- **`0.5.0`（[charter-memory-050.zh.md](charter-memory-050.zh.md)）**：事实记忆闭环与事实引导底座。`0.5.x` 唯一一次 `recordSchemaVersion: 4` 升级（含 `v1–v3 → v4` 惰性迁移与 `0.4.x` future-schema 围栏），涵盖 M0 渲染/组件测试基建前置、M1 批执行底座抽离 + 独立 fact 扫描/增量 fact 采集 + `sourceQuote` Host 反查 span + 规范 evidence 完整性、M2 链式 supersede & `proposedSupersedes` + 只读工作区文件探针、M3 `decision` `pinned > order` + **受控 `pinned environment` 进 prompt** + Diagnostics 分组。
+- **`0.5.1`（[charter-guidance-051.zh.md](charter-guidance-051.zh.md)）**：目标引导强化、长程尾锚重注与有界防提前终止（零 Schema 变更）。涵盖 G1 静态常量 `systemPrompt.section` 协议（零用户字节、零 KV 缓存击穿）、G2 `readiness`/`readyQueue` 过 A/B 转正默认开启、G3 `agent/pre-step` 长对话尾锚重注（零缓存击穿）、G4 基于 DSH 0.3 `agent/turn-stopping` + `agent.steer` 的有界软性收工复核护栏（硬上限 + 提案逃生阀 + 无进展熔断 + 尊重取消 + 一键暂停）、G5 DS 长程 A/B 门禁。
+- **`0.5.2`（[charter-compaction-052.zh.md](charter-compaction-052.zh.md)）**：自适应提前压缩与抗语义退化闭环（零 Schema 变更）。涵盖 C1 基于 `assistant/message.usage` + `request/context.contextWindow`（及可选 `ctx.tokenMeter`）的权威压力感知、C2 缓存友好型双阈值/里程碑触发器（运行时探测可选 `ctx.compaction`，主路径空闲边界 `compactNow`，回合内 `compactRegion` 须先过 E0 锁语义真机探针，配冷却/最小收益/递归告警）、C3 压缩前轻量事实沉淀 + 压缩后 `RuntimeContextProjection` 重锚与增量 fact 回流、C4 `off`/`advisory`（首版默认）/`auto` 模式分级与长程多压缩 A/B 门禁。
+- **三项正式记录的有界边界演进**（非静默漂移）：① `0.5.0` 允许用户显式 `pinned` 的精简 `environment` 子集（≤ 6 条）进入 standing prompt；② `0.5.1` 引入用户可控、有界可中断的软性收工复核护栏（仍不涉安全/工具权限硬拦截）；③ `0.5.2` 允许在授权与防抖约束下调用宿主 `ctx.compaction` 提前减压（仍不替换宿主压缩后端）。
+- **`0.6.0` 明确拆出**：跨会话模板导出/导入、同项目旧会话导入（需先过 17 版 DSH 跨 Session 枚举 ABI 探针）、草案期候选边（校准 prompt v3 + 0.3.4 A/B 重跑）、`memoryFocus` 与条件式 E6 assessor。
+
 ## 14. 0.2.0 非目标
 
 - 不增加 decision/environment 等新 item kind。
@@ -625,4 +643,7 @@ DSH ABI/wire。本分支另做仅声明层的兼容维护：rc.2 的 engines/pee
 | `0.4.1` | DSH 0.3.0-rc.2 兼容补丁（peer/矩阵/lockfile/截图） | 功能、record、prompt、wire 变更 |
 | `0.4.2` | 恢复有界 DSH 兼容范围策略（未来 0.3.x/0.2.2 RC 自动放行） | 功能、record、prompt、wire 变更；精确 15 版本证据集仍由 dshReleases 承载 |
 | `0.4.3` | W6 GUI tier-1 视觉修订（16px 节标题 / 14px 选中加粗 tab / 12px meta 下限 / 工具卡柔化与文档行去残余框 / 等宽字体通道 / warningline / 实时状态提示可见性）、`charter_propose` 事实提案通道与 Review Center 接通、关系诊断（`D<n>` 受影响提示 + optional wire 覆盖度） | record schema 变更、事实进依赖图或接受前进 prompt、空状态结构重设计（gui-v2）、候选边（0.4.3 后）、扫描 fact 候选（0.5.0） |
-| `0.5.0` | 会话内记忆闭环深化（`recordSchemaVersion: 4` + 惰性迁移与 0.4.x 围栏）：M0 渲染/组件测试基建前置（替代已弃用 `react-test-renderer`）、M1 扫描 fact 候选（共享批执行底座 + 独立解析器，零 0.3.4 回归）+ `charter_propose` Host `sourceQuote` 反查 span + 规范 evidence 完整性校验、M2 链式 supersede 与 `proposedSupersedes` + 只读工作区文件 `probe` 绑定（手动触发、`invalid`/`unknown` 语义）、M3 `pinned > order` 确定性决策投影（fork 等价）+ Diagnostics 记忆分组视图 | 未经 E0 评审直接实现、无迁移 fixture/围栏的 schema v4、`validity`/`attested` 影响 standing prompt（破坏 fork 等价与 Q2）、任意 shell/子进程探针、后台轮询或校准期隐式写库、自动合并/自动 supersede、facts 进依赖图、将跨会话导入/草案期候选边/`memoryFocus` 混入 0.5.0、未预注册 A/B 即默认开启模型可见变更、通用记忆库 |
+| `0.5.0` | 事实记忆闭环与事实引导底座（`0.5.x` 方案 A 第一步，`recordSchemaVersion: 4` + 惰性迁移与 0.4.x 围栏）：M0 渲染/组件测试基建前置（替代已弃用 `react-test-renderer`）、M1 扫描与增量 fact 候选（共享批执行底座 + 独立解析器，零 0.3.4 回归）+ `charter_propose` Host `sourceQuote` 反查 span + 规范 evidence 完整性校验、M2 链式 supersede 与 `proposedSupersedes` + 只读工作区文件 `probe` 绑定（手动触发、`invalid`/`unknown` 语义）、M3 `decision` `pinned > order` + **仅限用户显式 `pinned` 的精简 `environment` 子集（≤ 6 条）受控进入 prompt**（严格 fork 等价）+ Diagnostics 记忆分组视图 | 未经 E0 评审直接实现、无迁移 fixture/围栏的 schema v4、未置顶 `environment` 自动进 prompt、`validity`/`attested` 影响 standing prompt（破坏 fork 等价与 Q2）、任意 shell/子进程探针、后台轮询或校准期隐式写库、自动合并/自动 supersede、facts 进依赖图、混入 0.5.1 目标协议/收工护栏或 0.5.2 提前压缩或 0.6.0 跨会话/候选边、未预注册 A/B 即默认开启模型可见变更、通用记忆库 |
+| `0.5.1` | 目标引导强化、长程尾锚重注与有界防提前终止（`0.5.x` 方案 A 第二步，零 record schema 变更）：G1 静态插件执行协议（`ctx.systemPrompt.section`，零用户字节、零缓存击穿）、G2 `readiness`/`readyQueue` 过 A/B 转正默认开启与提示引导头优化、G3 `agent/pre-step` 长对话防沉底 `user`-role 尾锚重注（零缓存击穿、自过滤防扫描污染）、G4 基于 DSH 0.3 `agent/turn-stopping` + `agent.steer` 的有界软性收工复核护栏（硬上限/提案逃生阀/无进展熔断/尊重取消/一键暂停）与 DSH 0.1/0.2 优雅降级、G5 DS 长程执行类 A/B 门禁 | 未经 E0 评审与 A/B 预注册直接实现、record schema 变更、任何用户可编辑字节进入 `system`-role、无上限循环续跑或拦截用户取消信号、模型自动写进度/生效契约、替代宿主安全/工具权限策略、触发自动压缩（归 0.5.2）、破坏 17 版 DSH 兼容矩阵、未经 A/B 达标静默默认开启护栏 |
+| `0.5.2` | 自适应提前压缩与抗语义退化闭环（`0.5.x` 方案 A 第三步，零 record schema 变更）：C1 基于 `assistant/message.usage` + `request/context.contextWindow`（及可选 `ctx.tokenMeter`）的权威上下文压力感知与 UI 视图、C2 缓存友好型双阈值/里程碑触发器（特性探测可选 `ctx.compaction`，主路径空闲边界 `compactNow`，回合内 `compactRegion` 仅在 E0 真机锁探针通过后可选开放，配冷却/最小收益/递归告警）、C3 压缩前有界事实沉淀（pending-only、超时不阻塞）+ 压缩后 `RuntimeContextProjection` 自动重锚与增量 fact 回流、C4 `off`/`advisory`（首版默认）/`auto` 模式与长程多压缩 A/B、`owner`-only `triggerCompaction` Remote | 未经 E0 探针与 A/B 预注册直接实现、record schema 变更、替换或重写宿主压缩后端、将 `@deepseek-ai/dsh-compaction` 设为必需 `peerDependencies`（破坏旧版 DSH 兼容）、无权威 `usage`/`contextWindow` 时靠启发式字符数自动触发压缩、压缩前后自动使采集事实生效、忽略冷却导致频繁击穿 DeepSeek KV 前缀缓存、未经 A/B 达标默认开启 `auto` |
+| `0.6.0` | 独立后继线：跨会话模板导出/导入与同项目旧会话事实导入（须先过 17 版 DSH 跨 Session 枚举 ABI 探针）、草案期候选边（校准 prompt v3 + `applyBootstrap` 同批 `requires` + 0.3.4 冻结 A/B 重跑）、`memoryFocus` 动态按需子集实验、条件式 E6 assessor | 未过 17 版跨 Session ABI 探针即引入旧会话枚举、未经 0.3.4 A/B 重跑默认开启候选边、跨会话自动静默生效、通用长期记忆库 |
