@@ -342,6 +342,10 @@ export interface CharterToolItem {
   readonly key?: string | null
   /** Prerequisite dependency keys in the bounded `all` debugging view. */
   readonly requires?: readonly string[]
+  /** 0.5.0 v4 read-only fact metadata (present only when set). */
+  readonly pinned?: true
+  readonly probe?: import('../core/schemas.js').ValidatorSpecSchema
+  readonly proposedSupersedes?: string
 }
 
 export interface CharterToolView {
@@ -388,6 +392,9 @@ export interface CharterMessageCandidate {
   /** True when the Host cap clipped the text field. */
   readonly truncated?: boolean
   readonly length: number
+  /** Deterministic chatter classification (0.5.0 redesign). */
+  readonly chatter?: boolean
+  readonly signalHint?: import('../core/chatter-filter.js').SignalHint
 }
 
 export interface CharterArchiveEntry {
@@ -419,6 +426,13 @@ export type CharterExecutionDiagnosticsResult =
       readonly readyQueueIds: readonly string[]
       readonly unprojectedDecisions: number
       readonly relationCoverage?: { readonly connected: number; readonly isolated: number; readonly ratio: number }
+      readonly memorySummary?: {
+        readonly decisionsProjected: number
+        readonly decisionsCapped: number
+        readonly environmentsPinned: number
+        readonly environmentsUnpinned: number
+        readonly invalidProbes: number
+      }
       readonly readinessEnabled: boolean
       readonly historyScan: {
         readonly enabled: boolean
@@ -429,10 +443,11 @@ export type CharterExecutionDiagnosticsResult =
 
 export interface CharterHistoryCandidate {
   readonly ref: string
-  readonly kind: 'invariant' | 'deliverable'
+  readonly kind: 'invariant' | 'deliverable' | 'decision' | 'environment'
   readonly text: string
   readonly inferred: boolean
   readonly uncertain: boolean
+  readonly proposedSupersedes?: string
   readonly source: {
     readonly kind: 'message' | 'summary'
     readonly seq: number
@@ -447,7 +462,9 @@ export type CharterHistoryScanResult =
       readonly candidates: readonly CharterHistoryCandidate[]
       readonly coverage: {
         readonly scannedMessages: number
+        readonly scannedAssistantMessages?: number
         readonly scannedSummaries: number
+        readonly filteredChatter?: number
         readonly truncated: boolean
         readonly deduped: number
       }
@@ -491,12 +508,39 @@ export type CharterMessageListResult =
 
 export interface CharterMessageProposalOptions {
   readonly seq?: number
-  readonly kind?: 'invariant' | 'deliverable'
+  readonly kind?: 'invariant' | 'deliverable' | 'decision' | 'environment'
   /** Optional edited proposal text; overrides the selected message slice. */
   readonly text?: string
   readonly start?: number
   readonly end?: number
 }
+
+export type CharterProjectMemoryListResult =
+  | {
+      readonly ok: true
+      readonly available: boolean
+      readonly projectKey?: string
+      readonly entries: readonly import('../core/project-memory.js').CharterProjectMemoryEntry[]
+      readonly limit: number
+    }
+  | { readonly ok: false; readonly code: CharterErrorCode; readonly message: string }
+
+export type CharterProjectMemoryPromoteResult =
+  | {
+      readonly ok: true
+      readonly projectKey: string
+      readonly entry: import('../core/project-memory.js').CharterProjectMemoryEntry
+      readonly deduplicated: boolean
+    }
+  | { readonly ok: false; readonly code: CharterErrorCode; readonly message: string }
+
+export type CharterProjectMemoryRemoveResult =
+  | {
+      readonly ok: true
+      readonly projectKey: string
+      readonly removed: boolean
+    }
+  | { readonly ok: false; readonly code: CharterErrorCode; readonly message: string }
 
 export type CharterSourceIntegrityResult =
   | {

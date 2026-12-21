@@ -134,7 +134,8 @@ export class CharterRemoteService extends TypertRemoteService {
   proposeMessage(request: {
     readonly sessionId: SessionId
     readonly seq?: number
-    readonly kind?: 'invariant' | 'deliverable'
+    readonly kind?: 'invariant' | 'deliverable' | 'decision' | 'environment'
+    readonly text?: string
     readonly start?: number
     readonly end?: number
   }): Promise<CharterEditResult> {
@@ -515,6 +516,68 @@ export class CharterRemoteService extends TypertRemoteService {
       ...(request.itemId === undefined ? {} : { itemId: request.itemId }),
       ...(request.proposalId === undefined ? {} : { proposalId: request.proposalId }),
     }))
+  }
+
+  @remoteMethod({
+    resources: {
+      session: (request: { readonly sessionId: SessionId }): SessionId => request.sessionId,
+    },
+  })
+  projectMemoryList(request: {
+    readonly sessionId: SessionId
+  }): Promise<import('../host/types.js').CharterProjectMemoryListResult> {
+    let actor: CharterActor
+    try {
+      actor = resolveRemoteActor(this.ctx)
+    } catch (error) {
+      if (error instanceof CharterError) {
+        return Promise.resolve({ ok: false, code: error.code, message: error.message })
+      }
+      throw error
+    }
+    return Promise.resolve(this.ctx.charter.projectMemoryList(request.sessionId, actor))
+  }
+
+  @remoteMethod({
+    resources: {
+      session: (request: { readonly sessionId: SessionId; readonly itemId: string }): SessionId => request.sessionId,
+    },
+  })
+  projectMemoryPromote(request: {
+    readonly sessionId: SessionId
+    readonly itemId: string
+  }): Promise<import('../host/types.js').CharterProjectMemoryPromoteResult> {
+    let actor: CharterActor
+    try {
+      actor = resolveRemoteActor(this.ctx)
+    } catch (error) {
+      if (error instanceof CharterError) {
+        return Promise.resolve({ ok: false, code: error.code, message: error.message })
+      }
+      throw error
+    }
+    return this.ctx.charter.projectMemoryPromote(request.sessionId, request.itemId, actor)
+  }
+
+  @remoteMethod({
+    resources: {
+      session: (request: { readonly sessionId: SessionId; readonly entryId: string }): SessionId => request.sessionId,
+    },
+  })
+  projectMemoryRemove(request: {
+    readonly sessionId: SessionId
+    readonly entryId: string
+  }): Promise<import('../host/types.js').CharterProjectMemoryRemoveResult> {
+    let actor: CharterActor
+    try {
+      actor = resolveRemoteActor(this.ctx)
+    } catch (error) {
+      if (error instanceof CharterError) {
+        return Promise.resolve({ ok: false, code: error.code, message: error.message })
+      }
+      throw error
+    }
+    return this.ctx.charter.projectMemoryRemove(request.sessionId, request.entryId, actor)
   }
 
   private maintenanceActor():

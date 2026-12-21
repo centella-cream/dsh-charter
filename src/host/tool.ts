@@ -81,7 +81,9 @@ export function defineCharterProposeTool(charter: CharterService): ToolDefinitio
       + 'Display keys such as "D1" are labels, not valid references, and items within one call cannot reference '
       + 'each other. requires is stored as pending proposed prerequisites and resolved on acceptance. You may also '
       + 'propose execution-memory facts: decision items (choices already made, with the reason) and environment '
-      + 'items (runtime facts such as versions or paths) via kind decision|environment; propose progress for an '
+      + 'items (runtime facts such as versions or paths) via kind decision|environment, optionally citing a short '
+      + 'verbatim sourceQuote (<= 512 UTF-8 bytes) so the Host can attach verified span evidence when it uniquely '
+      + 'matches the session; propose progress for an '
       + 'existing deliverable (progressProposals) or a prerequisite change on an existing deliverable '
       + '(requireProposals). Facts, progress, and prerequisite changes land in the Review Center as pending and '
       + 'never apply themselves. Facts never join the dependency graph.',
@@ -102,6 +104,17 @@ export function defineCharterProposeTool(charter: CharterService): ToolDefinitio
                 + 'deliverables exactly as returned by charter_read (ids look like "item-<uuid>"). '
                 + 'Not "D1"-style display keys.',
               items: { type: 'string' },
+            },
+            sourceQuote: {
+              type: 'string',
+              description:
+                'Optional short verbatim quote (<= 512 UTF-8 bytes) for decision/environment facts only. '
+                + 'The Host looks it up in the session and attaches canonical span evidence only on a unique match.',
+            },
+            agentRole: {
+              type: 'string',
+              description:
+                'Optional concise role label (1-64 chars) identifying the agent or sub-agent proposing this item (for example "architect", "reviewer", "debugger").',
             },
           },
         },

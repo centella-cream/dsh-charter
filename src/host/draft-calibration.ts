@@ -5,6 +5,13 @@ import { inspectUserText } from '../core/normalize.js'
 import { contractnessReason, reclassifyContractKind, type ContractnessReason } from './calibration-contractness.js'
 import { splitComplete } from '../core/structured-bootstrap.js'
 import type { DraftLlmRuntime } from './draft-translation.js'
+import {
+  addBatchUsage,
+  runGenericBatchPlan,
+  runOneLlmBatch,
+  type BatchUsage,
+  type GenericPreparedBatch,
+} from './llm-batch-runner.js'
 import type {
   CharterBootstrapDraftItem,
   CharterCalibrationCandidate,
@@ -288,34 +295,6 @@ const candidateSchema = z.object({
 
 const responseSchema = z.array(candidateSchema)
 
-function assembleText(chunks: readonly CalibrationChunk[]): string {
-  const deltas = new Map<number, string>()
-  const finals = new Map<number, string>()
-  for (const chunk of chunks) {
-    if (chunk.type === 'text-delta' && chunk.index !== undefined && chunk.text !== undefined) {
-      deltas.set(chunk.index, (deltas.get(chunk.index) ?? '') + chunk.text)
-    }
-    if (chunk.type === 'block-end' && chunk.index !== undefined && chunk.block?.type === 'text' && chunk.block.text !== undefined) {
-      finals.set(chunk.index, chunk.block.text)
-    }
-  }
-  const source = finals.size > 0 ? finals : deltas
-  return [...source.entries()].sort(([left], [right]) => left - right).map(([, value]) => value).join('')
-}
-
-interface CalibrationChunk {
-  readonly type: string
-  readonly index?: number
-  readonly text?: string
-  readonly block?: { readonly type?: string; readonly text?: string }
-  readonly reason?: { readonly kind?: string }
-  readonly usage?: {
-    readonly inputTokens?: number
-    readonly outputTokens?: number
-    readonly reasoningTokens?: number
-  }
-}
-
 function normalizeRefs(input: CalibrationPreparedRequest, refs: readonly string[] | undefined): CalibrationCandidate['mergedFrom'] {
   if (refs === undefined) return undefined
   const byRef = new Map(input.selected.map(item => [item.ref, item]))
@@ -416,17 +395,14 @@ export interface CalibrationRunOptions {
   readonly runTimeoutMs: number
   readonly maxConcurrency: number
   readonly retrySplitDepth: number
+  /** Optional custom request builder for split retries (preserves caller system prompt). */
+  readonly buildPrepared?: (selected: readonly CalibrationDraftItem[], inputTruncated: boolean) => CalibrationPreparedRequest
 }
 
 interface CalibrationBatchPayload {
   readonly candidates: readonly CalibrationCandidate[]
   readonly degraded?: readonly { readonly ref: string; readonly parts: readonly string[]; readonly reason: 'split' }[]
-  readonly usage: {
-    readonly inputBytes: number
-    readonly outputTokens?: number
-    readonly reasoningTokens?: number
-    readonly durationMs: number
-  }
+  readonly usage: BatchUsage
   readonly calls: number
 }
 
@@ -435,25 +411,24 @@ interface BatchRunResult {
   readonly candidates: readonly CalibrationCandidate[]
   readonly degraded?: readonly { readonly ref: string; readonly parts: readonly string[]; readonly reason: 'split' }[]
   readonly failedRefs: readonly string[]
-  readonly usage: {
-    readonly inputBytes: number
-    readonly outputTokens?: number
-    readonly reasoningTokens?: number
-    readonly durationMs: number
-  }
+  readonly usage: BatchUsage
   readonly calls: number
   readonly error?: unknown
 }
 
-function addUsage(
-  left: BatchRunResult['usage'],
-  right: BatchRunResult['usage'],
-): BatchRunResult['usage'] {
+interface WrappedCalibrationBatch extends GenericPreparedBatch<CalibrationDraftItem> {
+  readonly prepared: CalibrationPreparedRequest
+}
+
+function wrapCalibrationBatch(prepared: CalibrationPreparedRequest): WrappedCalibrationBatch {
   return {
-    inputBytes: left.inputBytes + right.inputBytes,
-    ...(left.outputTokens === undefined && right.outputTokens === undefined ? {} : { outputTokens: (left.outputTokens ?? 0) + (right.outputTokens ?? 0) }),
-    ...(left.reasoningTokens === undefined && right.reasoningTokens === undefined ? {} : { reasoningTokens: (left.reasoningTokens ?? 0) + (right.reasoningTokens ?? 0) }),
-    durationMs: left.durationMs + right.durationMs,
+    items: prepared.selected,
+    system: prepared.system,
+    user: prepared.user,
+    maxOutputTokens: prepared.maxOutputTokens,
+    inputBytes: prepared.inputBytes,
+    temperature: 0.1,
+    prepared,
   }
 }
 
@@ -464,105 +439,20 @@ async function runCalibrationBatch(
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<CalibrationBatchPayload> {
-  const controller = new AbortController()
-  let timedOut = false
-  const timer = setTimeout(() => { timedOut = true; controller.abort(new Error('calibration timeout')) }, timeoutMs)
-  const relay = (): void => controller.abort(signal?.reason)
-  signal?.addEventListener('abort', relay, { once: true })
-  const started = Date.now()
-  try {
-    const options = {
-      provider: model.provider,
-      model: model.model,
-      system: input.system,
-      messages: [{ role: 'user' as const, content: [{ type: 'text' as const, text: input.user }] }],
-      temperature: 0.1,
-      ...(model.effort === undefined ? {} : { reasoningEffort: model.effort }),
-      maxTokens: input.maxOutputTokens,
-      signal: controller.signal,
-    }
-    const chunks: CalibrationChunk[] = []
-    try {
-      for await (const chunk of llm.stream(options as never)) {
-        if (chunk.type === 'tool-call-delta') throw charterError('CALIBRATION_MALFORMED', 'calibration returned an unexpected tool call')
-        chunks.push(chunk as CalibrationChunk)
-      }
-    } catch (error) {
-      if (timedOut || signal?.aborted) throw charterError('CALIBRATION_TIMEOUT', `calibration timed out after ${timeoutMs}ms`)
-      throw error
-    }
-    if (timedOut || signal?.aborted) throw charterError('CALIBRATION_TIMEOUT', `calibration timed out after ${timeoutMs}ms`)
-    const finish = [...chunks].reverse().find(chunk => chunk.type === 'finish')
-    if (finish?.type !== 'finish' || finish.reason?.kind !== 'stop') {
-      throw charterError('CALIBRATION_MALFORMED', `calibration finished with ${finish?.type === 'finish' ? finish.reason?.kind : 'no-finish'}`)
-    }
-    const parsed = parseCalibrationResponse(assembleText(chunks), input)
-    const usage = [...chunks].reverse().find(chunk => chunk.type === 'usage')
-    return {
-      ...parsed,
-      usage: {
-        inputBytes: input.inputBytes,
-        ...(usage?.usage?.outputTokens === undefined ? {} : { outputTokens: usage.usage.outputTokens }),
-        ...(usage?.usage?.reasoningTokens === undefined ? {} : { reasoningTokens: usage.usage.reasoningTokens }),
-        durationMs: Date.now() - started,
-      },
-      calls: 1,
-    }
-  } finally {
-    clearTimeout(timer)
-    signal?.removeEventListener('abort', relay)
-  }
-}
-
-function failedBatch(input: CalibrationPreparedRequest, error: unknown): BatchRunResult {
+  const result = await runOneLlmBatch(
+    llm,
+    model,
+    wrapCalibrationBatch(input),
+    timeoutMs,
+    (rawText, wrapped) => parseCalibrationResponse(rawText, wrapped.prepared),
+    'calibration',
+    signal,
+  )
   return {
-    ok: false,
-    candidates: [],
-    failedRefs: input.selected.map(item => item.ref),
-    usage: { inputBytes: input.inputBytes, durationMs: 0 },
-    calls: 1,
-    error,
+    ...result.payload,
+    usage: result.usage,
+    calls: result.calls,
   }
-}
-
-/** Split a failed batch in half and retry within a bounded depth. */
-async function runCalibrationBatchResilient(
-  llm: DraftLlmRuntime,
-  model: { readonly provider: string; readonly model: string; readonly effort?: string },
-  source: CalibrationRequestInput,
-  input: CalibrationPreparedRequest,
-  options: CalibrationRunOptions,
-  signal: AbortSignal,
-  splitsLeft: number,
-): Promise<BatchRunResult> {
-  try {
-    const payload = await runCalibrationBatch(llm, model, input, options.timeoutMs, signal)
-    return { ok: true, candidates: payload.candidates, ...(payload.degraded === undefined ? {} : { degraded: payload.degraded }), failedRefs: [], usage: payload.usage, calls: payload.calls }
-  } catch (error) {
-    if (splitLeftDisabled(input, signal, splitsLeft)) return failedBatch(input, error)
-    const middle = Math.ceil(input.selected.length / 2)
-    if (middle <= 0 || middle >= input.selected.length) return failedBatch(input, error)
-    const leftInput = buildPreparedCalibrationRequest(source, input.selected.slice(0, middle), input.inputTruncated)
-    const rightInput = buildPreparedCalibrationRequest(source, input.selected.slice(middle), input.inputTruncated)
-    const [left, right] = await Promise.all([
-      runCalibrationBatchResilient(llm, model, source, leftInput, options, signal, splitsLeft - 1),
-      runCalibrationBatchResilient(llm, model, source, rightInput, options, signal, splitsLeft - 1),
-    ])
-    const failedRefs = [...left.failedRefs, ...right.failedRefs]
-    return {
-      ok: left.ok || right.ok,
-      candidates: [...left.candidates, ...right.candidates],
-      ...(left.degraded === undefined && right.degraded === undefined ? {} : { degraded: [...(left.degraded ?? []), ...(right.degraded ?? [])] }),
-      failedRefs,
-      usage: addUsage(left.usage, right.usage),
-      calls: left.calls + right.calls,
-      ...(left.error === undefined ? {} : { error: left.error }),
-    }
-  }
-}
-
-function splitLeftDisabled(input: CalibrationPreparedRequest, signal: AbortSignal, splitsLeft: number): boolean {
-  return splitsLeft <= 0 || input.selected.length <= 1 || signal.aborted
 }
 
 /** Execute all planned batches with bounded concurrency and split retries. */
@@ -580,21 +470,53 @@ export async function runCalibrationPlan(
       usage: { inputBytes: 0, durationMs: 0, calls: 0 },
     }
   }
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(new Error('calibration run timeout')), options.runTimeoutMs)
-  try {
-    const results = await mapLimit(plan.batches, Math.max(1, options.maxConcurrency), batch =>
-      runCalibrationBatchResilient(llm, model, plan.source, batch, options, controller.signal, options.retrySplitDepth))
-    if (results.every(result => !result.ok)) {
-      if (controller.signal.aborted) throw charterError('CALIBRATION_TIMEOUT', `calibration run timed out after ${options.runTimeoutMs}ms`)
-      const first = results.find(result => result.error !== undefined)?.error
-      if (first instanceof CharterError) throw first
-      throw charterError('CALIBRATION_MALFORMED', 'all calibration batches failed')
+  const buildPrepared = options.buildPrepared
+    ?? ((selected: readonly CalibrationDraftItem[], inputTruncated: boolean) =>
+      buildPreparedCalibrationRequest(plan.source, selected, inputTruncated))
+  const grouped = await runGenericBatchPlan<
+    CalibrationDraftItem,
+    WrappedCalibrationBatch,
+    Pick<CalibrationOutput, 'candidates' | 'truncated' | 'degraded' | 'inputTruncated'>
+  >(
+    llm,
+    model,
+    plan.batches.map(wrapCalibrationBatch),
+    {
+      errorPrefix: 'calibration',
+      buildPrepared: (selected, truncated) => wrapCalibrationBatch(buildPrepared(selected, truncated)),
+      parseResponse: (rawText, wrapped) => parseCalibrationResponse(rawText, wrapped.prepared),
+      truncatedOf: wrapped => wrapped.prepared.inputTruncated,
+    },
+    {
+      timeoutMs: options.timeoutMs,
+      runTimeoutMs: options.runTimeoutMs,
+      maxConcurrency: options.maxConcurrency,
+      retrySplitDepth: options.retrySplitDepth,
+    },
+  )
+  const results: BatchRunResult[] = grouped.map(parts => {
+    const okParts = parts.filter(part => part.ok && part.payload !== undefined)
+    const failedRefs = parts.flatMap(part => part.failedItems.map(item => item.ref))
+    const degraded = okParts.flatMap(part => part.payload?.degraded ?? [])
+    const firstError = parts.find(part => part.error !== undefined)?.error
+    const usage = parts.reduce((sum, part) => addBatchUsage(sum, part.usage), { inputBytes: 0, durationMs: 0 } as BatchUsage)
+    const calls = parts.reduce((sum, part) => sum + part.calls, 0)
+    return {
+      ok: okParts.length > 0,
+      candidates: okParts.flatMap(part => part.payload?.candidates ?? []),
+      ...(degraded.length === 0 ? {} : { degraded }),
+      failedRefs,
+      usage,
+      calls,
+      ...(firstError === undefined ? {} : { error: firstError }),
     }
-    return mergeCalibrationResults(plan, results, started)
-  } finally {
-    clearTimeout(timer)
+  })
+  if (results.every(result => !result.ok)) {
+    const first = results.find(result => result.error !== undefined)?.error
+    if (first instanceof CharterError) throw first
+    throw charterError('CALIBRATION_MALFORMED', 'all calibration batches failed')
   }
+  return mergeCalibrationResults(plan, results, started)
 }
 
 function objectiveTextPreserved(candidate: string, source: string): boolean {
@@ -762,7 +684,7 @@ function mergeCalibrationResults(
   }
   const completedBatches = results.filter(result => result.ok).length
   const failedBatches = results.length - completedBatches
-  const usage = results.reduce((sum, result) => addUsage(sum, result.usage), { inputBytes: 0, durationMs: 0 } as BatchRunResult['usage'])
+  const usage = results.reduce((sum, result) => addBatchUsage(sum, result.usage), { inputBytes: 0, durationMs: 0 } as BatchUsage)
   const calls = results.reduce((sum, result) => sum + result.calls, 0)
   return {
     candidates,
@@ -787,21 +709,6 @@ function mergeCalibrationResults(
 
 function canonicalCandidateText(value: string): string {
   return value.normalize('NFC').trim().replace(/\s+/gu, ' ').toLowerCase()
-}
-
-async function mapLimit<T, R>(values: readonly T[], limit: number, fn: (value: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(values.length)
-  let next = 0
-  const workers = Array.from({ length: Math.min(limit, values.length) }, async () => {
-    while (true) {
-      const index = next
-      next += 1
-      if (index >= values.length) return
-      results[index] = await fn(values[index]!)
-    }
-  })
-  await Promise.all(workers)
-  return results
 }
 
 /** Execute one bounded calibration call; kept for the single-batch core tests. */

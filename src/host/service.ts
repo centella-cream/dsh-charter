@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto'
+import { existsSync, realpathSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import Schema from '@deepseek-ai/schemastery'
 import { DomainError, type KvTable } from '@deepseek-ai/dsh-storage-domain'
@@ -53,11 +55,22 @@ import {
   type SourceProjectionContext,
 } from '../core/source-registry.js'
 import { evaluateEvidenceIntegrity, evaluateValidators } from './validators.js'
+import { extractFactsFromSlices } from './fact-extraction.js'
+import {
+  buildCanonicalEvidenceForSlice,
+  buildSourceEvidenceLookup,
+  readSessionSourceSlices,
+  resolveUniqueSourceQuoteEvidence,
+  SUMMARY_SLICE_MAX_BYTES,
+} from './source-evidence.js'
+import { MAX_SOURCE_QUOTE_BYTES, truncateUtf8Safe } from '../core/evidence-match.js'
+import { selectProjectedFacts } from '../core/prompt.js'
 import {
   CHARTER_RECORD_SCHEMA_VERSION,
   charterRecordSchema,
   charterRecordV1Schema,
   charterRecordV2Schema,
+  charterRecordV3Schema,
   charterBootstrapApplyRequestSchema,
   type CharterActor,
   type CharterEditRequest,
@@ -71,8 +84,9 @@ import {
   commitRecord,
   createEmptyRecord,
   legacyValidityFor,
-  migrateRecordV2ToV3,
-  migrateRecordV1ToV3,
+  migrateRecordV3ToV4,
+  migrateRecordV2ToV4,
+  migrateRecordV1ToV4,
   isRecordOverBudget,
   maintenanceRequestDigestOf,
   MutationReplay,
@@ -100,16 +114,27 @@ import {
 import { peerPrincipalRequired } from '../remote/compat.js'
 import { recordMaintenanceAvailable } from '../core/limits.js'
 import { forkRecord } from '../core/fork.js'
+import { classifySignalHint, isLowSignalChatter } from '../core/chatter-filter.js'
+import {
+  MAX_PROJECT_MEMORY_ENTRIES,
+  createEmptyProjectMemoryRecord,
+  normalizeProjectKey,
+  removeProjectMemoryEntry,
+  upsertProjectMemoryEntry,
+  type CharterProjectMemoryRecord,
+} from '../core/project-memory.js'
 import { isStandingItem } from '../core/state.js'
 import {
   CHARTER_ARCHIVE_CACHE_LIMIT,
   CHARTER_ARCHIVE_TOTAL_LIMIT,
   CHARTER_ARCHIVES_TABLE,
   CHARTER_DOMAIN_NAME,
+  CHARTER_PROJECTS_TABLE,
   CHARTER_SESSIONS_TABLE,
   archiveCacheKey,
   charterArchivesDomainSpec,
   charterDomainSpec,
+  charterProjectsDomainSpec,
   type CharterArchiveCacheEntry,
 } from './domain.js'
 import { defineCharterProposeTool, defineCharterReadTool } from './tool.js'
@@ -196,23 +221,30 @@ export interface CharterConfig extends CharterLimits {
   readonly languageFollowProvider?: string
   readonly languageFollowModel?: string
   readonly calibration: CharterCalibrationOptions
-  /** 0.4.0 compaction-delta draft collection (E0 §5). */
+  /** 0.4.0 / 0.5.0 compaction-delta draft collection (E0 §5). */
   readonly deltaCollection: {
     readonly enabled: boolean
     readonly maxCandidates: number
     readonly maxSummaryBytes: number
     readonly backoffMs: number
     readonly maxAttempts: number
+    readonly extractFacts: boolean
+    readonly maxFactCandidates: number
   }
   /** 0.4.0 stall detection threshold (E0 §4). */
   readonly stall: { readonly revisionThreshold: number }
   /** 0.4.0 readiness projection (E0 §4): model-visible, default off until A/B. */
   readonly readiness: { readonly enabled: boolean }
-  /** 0.4.0 history-completion deep scan (E0 §6): enabled by default, manual trigger only. */
+  /** 0.4.0 / 0.5.0 history-completion deep scan (E0 §6): enabled by default, manual trigger only. */
   readonly historyScan: {
     readonly enabled: boolean
     readonly maxMessages: number
     readonly maxTotalBytes: number
+    readonly includeAssistantText: boolean
+  }
+  /** 0.5.0 M2 fact consolidation options (contradiction scan opt-in, default off). */
+  readonly factConsolidation: {
+    readonly contradictionScanEnabled: boolean
   }
 }
 
@@ -220,6 +252,7 @@ const DEFAULT_HISTORY_SCAN = {
   enabled: true,
   maxMessages: 200,
   maxTotalBytes: 262_144,
+  includeAssistantText: true,
 } as const
 
 const DEFAULT_DELTA_COLLECTION = {
@@ -228,6 +261,12 @@ const DEFAULT_DELTA_COLLECTION = {
   maxSummaryBytes: 65_536,
   backoffMs: 60_000,
   maxAttempts: 3,
+  extractFacts: true,
+  maxFactCandidates: 6,
+} as const
+
+const DEFAULT_FACT_CONSOLIDATION = {
+  contradictionScanEnabled: false,
 } as const
 
 function resolvedCalibrationOptions(value: CharterCalibrationOptions): ResolvedCalibrationOptions {
@@ -244,6 +283,7 @@ export const DEFAULT_CHARTER_CONFIG: CharterConfig = {
   stall: { revisionThreshold: 8 },
   readiness: { enabled: false },
   historyScan: DEFAULT_HISTORY_SCAN,
+  factConsolidation: DEFAULT_FACT_CONSOLIDATION,
 }
 
 export const Config: Schema<CharterConfig> = Schema.object({
@@ -271,6 +311,8 @@ export const Config: Schema<CharterConfig> = Schema.object({
     maxSummaryBytes: Schema.number().step(1).min(1_024).max(1_048_576).default(DEFAULT_DELTA_COLLECTION.maxSummaryBytes).description('Per-summary extraction input cap.'),
     backoffMs: Schema.number().step(1).min(1_000).max(3_600_000).default(DEFAULT_DELTA_COLLECTION.backoffMs).description('Backoff base after a failed deposit.'),
     maxAttempts: Schema.number().step(1).min(1).max(10).default(DEFAULT_DELTA_COLLECTION.maxAttempts).description('Consecutive failures before delta collection degrades.'),
+    extractFacts: Schema.boolean().default(DEFAULT_DELTA_COLLECTION.extractFacts).description('Extract pending decision/environment facts alongside contract delta candidates (0.5.0). Pending-only; degrades silently if no model is available.'),
+    maxFactCandidates: Schema.number().step(1).min(0).max(24).default(DEFAULT_DELTA_COLLECTION.maxFactCandidates).description('Separate per-summary cap for extracted fact candidates (does not eat contract maxCandidates).'),
   }).default(DEFAULT_DELTA_COLLECTION),
   stall: Schema.object({
     revisionThreshold: Schema.number().step(1).min(1).max(256).default(DEFAULT_CHARTER_CONFIG.stall.revisionThreshold).description('Consecutive revisions without execution progress before the stall signal fires.'),
@@ -282,7 +324,11 @@ export const Config: Schema<CharterConfig> = Schema.object({
     enabled: Schema.boolean().default(DEFAULT_HISTORY_SCAN.enabled).description('Bounded deep scan of session history for missed constraints (0.4.0 E5). Enabled by default; manual trigger only; results are pending candidates. Model calls occur per scan.'),
     maxMessages: Schema.number().step(1).min(1).max(2_000).default(DEFAULT_HISTORY_SCAN.maxMessages).description('Maximum scanned history entries (messages + summaries) per scan.'),
     maxTotalBytes: Schema.number().step(1).min(1_024).max(4_194_304).default(DEFAULT_HISTORY_SCAN.maxTotalBytes).description('Maximum scanned source bytes per scan.'),
+    includeAssistantText: Schema.boolean().default(DEFAULT_HISTORY_SCAN.includeAssistantText).description('Include bounded assistant text blocks (<= 4 KiB each) during history scan and sourceQuote lookup (0.5.0). Degrades to user+summary when unavailable.'),
   }).default(DEFAULT_HISTORY_SCAN),
+  factConsolidation: Schema.object({
+    contradictionScanEnabled: Schema.boolean().default(DEFAULT_FACT_CONSOLIDATION.contradictionScanEnabled).description('Opt-in contradiction scan proposing supersedes targets for standing decisions (0.5.0 M2; keep off until precision gate passes).'),
+  }).default(DEFAULT_FACT_CONSOLIDATION),
   calibration: Schema.object({
     enabled: Schema.boolean().description('Opt-in draft calibration. Sends compaction draft text and current charter items to the configured model; results are review-only proposals.').default(DEFAULT_CALIBRATION_OPTIONS.enabled),
     consentVersion: Schema.number().step(1).min(0).description(CALIBRATION_DISCLOSURE).default(DEFAULT_CALIBRATION_OPTIONS.consentVersion),
@@ -359,10 +405,12 @@ function futureSchemaRecordState(
 function parseStoredRecord(stored: unknown): CharterRecord | undefined {
   const current = charterRecordSchema.safeParse(stored)
   if (current.success) return current.data
+  const legacyV3 = charterRecordV3Schema.safeParse(stored)
+  if (legacyV3.success) return migrateRecordV3ToV4(legacyV3.data)
   const legacyV2 = charterRecordV2Schema.safeParse(stored)
-  if (legacyV2.success) return migrateRecordV2ToV3(legacyV2.data)
+  if (legacyV2.success) return migrateRecordV2ToV4(legacyV2.data)
   const legacyV1 = charterRecordV1Schema.safeParse(stored)
-  if (legacyV1.success) return migrateRecordV1ToV3(legacyV1.data)
+  if (legacyV1.success) return migrateRecordV1ToV4(legacyV1.data)
   return undefined
 }
 
@@ -453,6 +501,8 @@ export class CharterService extends Service {
   private readonly historyScanRuns = new Map<string, {
     sessionId: SessionIdType
     candidates: readonly import('./types.js').CharterHistoryCandidate[]
+    sliceTextByKey: ReadonlyMap<string, string>
+    throughSeq: number
     at: number
   }>()
   private readonly deltaFailures = new Map<SessionIdType, { count: number; lastAt: number; backoffUntil: number }>()
@@ -460,6 +510,8 @@ export class CharterService extends Service {
   private sessionsTable: KvTable<SessionIdType, CharterRecord> | undefined
   private archivesTable: KvTable<string, CharterArchiveCacheEntry> | undefined
   private archivesDomain: { close(): Promise<void> } | undefined
+  private projectsTable: KvTable<string, CharterProjectMemoryRecord> | undefined
+  private projectsDomain: { close(): Promise<void> } | undefined
   /** Captures awaiting their durable put; visible to list/read immediately. */
   private readonly pendingArchives = new Map<string, CharterArchiveCacheEntry>()
   private globalFailure?: string
@@ -744,6 +796,13 @@ export class CharterService extends Service {
       } catch (error) {
         this.ctx.logger.warn(`charter: archive cache is unavailable: ${describeError(error)}`)
       }
+      try {
+        const projects = await this.ctx.storageDomain.open(charterProjectsDomainSpec)
+        this.projectsDomain = projects
+        this.projectsTable = projects.table(CHARTER_PROJECTS_TABLE) as unknown as KvTable<string, CharterProjectMemoryRecord>
+      } catch (error) {
+        this.ctx.logger.warn(`charter: project memory domain is unavailable: ${describeError(error)}`)
+      }
       for (const [id, stored] of rawTable.entries()) {
         const parsedRecord = parseStoredRecord(stored)
         if (parsedRecord === undefined) {
@@ -783,10 +842,14 @@ export class CharterService extends Service {
         this.mutationQueues.clear()
         for (const sessionId of [...this.listeners.keys()]) this.closeListeners(sessionId)
         const archivesDomain = this.archivesDomain
+        const projectsDomain = this.projectsDomain
         this.archivesTable = undefined
         this.archivesDomain = undefined
+        this.projectsTable = undefined
+        this.projectsDomain = undefined
         await domain.close()
         await archivesDomain?.close()
+        await projectsDomain?.close()
         this.sessionsTable = undefined
       }, 'charter.domain')
     } catch (error) {
@@ -1237,8 +1300,8 @@ export class CharterService extends Service {
         ? 'backing off after a failed deposit; retrying automatically'
         : undefined
     const rawStored = this.sessionsTable?.get(sessionId)
-    const isV3 = rawStored !== undefined
-      && (rawStored as { recordSchemaVersion?: unknown }).recordSchemaVersion === CHARTER_RECORD_SCHEMA_VERSION
+    const storedVersion = rawStored === undefined ? undefined : (rawStored as { recordSchemaVersion?: unknown }).recordSchemaVersion
+    const deltaCapable = storedVersion === 3 || storedVersion === CHARTER_RECORD_SCHEMA_VERSION
     const emptyCharter = record === undefined
       || (record.current.objective === undefined && record.current.items.length === 0)
     return {
@@ -1248,7 +1311,7 @@ export class CharterService extends Service {
         watermarkSeq: this.watermarkFor(record),
         pending: this.deltaInflight.has(sessionId),
         hasSummary: latest >= 0,
-        collectable: isV3 && !emptyCharter && latest >= 0,
+        collectable: deltaCapable && !emptyCharter && latest >= 0,
         ...(degraded === undefined ? {} : { degraded }),
       },
     }
@@ -1276,8 +1339,10 @@ export class CharterService extends Service {
           throw charterError('INVALID_TRANSITION', `delta watermark cannot move backwards (${previous} -> ${throughSeq})`)
         }
         const receipts = [...(record.deltaScanReceipts ?? []), receipt].slice(-8)
+        const rawVersion = (stored as { recordSchemaVersion?: unknown } | undefined)?.recordSchemaVersion
         const next: CharterRecord = {
           ...record,
+          ...(rawVersion === 3 ? { recordSchemaVersion: 3 as unknown as typeof CHARTER_RECORD_SCHEMA_VERSION } : {}),
           deltaWatermarkSeq: throughSeq,
           deltaScanReceipts: receipts,
         }
@@ -1379,9 +1444,9 @@ export class CharterService extends Service {
       // activates after its first business mutation migrates it; never promote
       // the stored version from here (E0 Q6 lazy migration).
       const rawStored = this.sessionsTable?.get(sessionId)
-      const isV3 = rawStored !== undefined
-        && (rawStored as { recordSchemaVersion?: unknown }).recordSchemaVersion === CHARTER_RECORD_SCHEMA_VERSION
-      if (!isV3) {
+      const storedVersion = rawStored === undefined ? undefined : (rawStored as { recordSchemaVersion?: unknown }).recordSchemaVersion
+      const deltaCapable = storedVersion === 3 || storedVersion === CHARTER_RECORD_SCHEMA_VERSION
+      if (!deltaCapable) {
         return {
           ok: true,
           deposited: 0,
@@ -1507,33 +1572,23 @@ export class CharterService extends Service {
             }
           }
         }
-        if (capped.length === 0 && objectiveCandidate === null) {
-          await this.advanceDeltaWatermark(session, seq + 1, {
-            at: Date.now(), throughSeq: seq,
-            deposited: 0, deduped: deduped.deduped, empty: true,
-            ...(oversizedCount === 0 ? {} : { reason: `dropped ${oversizedCount} oversized candidate(s)` }),
-          })
-          dedupedTotal += deduped.deduped
-          continue
-        }
-        // Build one deposit Change Set: pending item proposals + optional
+        // Build one deposit Change Set: pending contract/fact item proposals + optional
         // objective proposal, evidence attached through the Host-only channel.
         const baseOrder = recordNow.current.items.reduce((max, item) => Math.max(max, item.order), -1) + 1
         const ops: import('../core/schemas.js').CharterOp[] = []
         const evidenceByClientRef: Record<string, readonly import('../core/schemas.js').CharterEvidence[]> = {}
+        const clippedSummaryText = truncateUtf8Safe(parsed.text, Math.max(0, SUMMARY_SLICE_MAX_BYTES))
+        const canonicalSummarySliceText = utf8Bytes(parsed.text) > SUMMARY_SLICE_MAX_BYTES
+          ? `${truncateUtf8Safe(parsed.text, Math.max(0, SUMMARY_SLICE_MAX_BYTES - utf8Bytes('…')))}…`
+          : clippedSummaryText
         capped.forEach((candidate, index) => {
           const clientRef = `dd-${seq}-${index}`
-          // Calibrated candidates cite their mergedFrom source excerpt; plain
-          // L1 candidates cite their own text (compaction-summary evidence).
           const excerpt = calibrationExcerpts.get(candidate.text) ?? candidate.text.slice(0, 512)
-          evidenceByClientRef[clientRef] = [{
-            kind: 'compaction-summary',
-            sessionId: sessionId as string,
-            seq,
-            projectionVersion: 1,
-            digest: sha256Text(`${clientRef} ${excerpt}`),
+          evidenceByClientRef[clientRef] = [buildCanonicalEvidenceForSlice(
+            sessionId as string,
+            { kind: 'summary', seq, text: canonicalSummarySliceText },
             excerpt,
-          }]
+          )]
           ops.push({
             type: 'item.propose',
             item: candidate.kind === 'invariant'
@@ -1541,8 +1596,85 @@ export class CharterService extends Service {
               : { clientRef, kind: 'deliverable', text: candidate.text, order: baseOrder + index, progress: 'not-started' },
           })
         })
-        if (objectiveCandidate !== null && ops.length < this.config.deltaCollection.maxCandidates + 1) {
+        // 0.5.0 M1 (#4): separate fact bucket (default maxFactCandidates=6), never
+        // displacing contract candidates and failing open without breaking delta.
+        let depositedFacts = 0
+        if (this.config.deltaCollection.extractFacts === true && this.config.deltaCollection.maxFactCandidates > 0) {
+          const factModel = this.translationModel(sessionId)
+          if (factModel !== undefined) {
+            try {
+              const calibration = resolvedCalibrationOptions(this.config.calibration)
+              const factTarget: 'zh' | 'en' = request.targetLanguage
+                ?? (calibration.targetLanguage === 'auto' ? 'en' : calibration.targetLanguage)
+              const standingFacts = recordNow.current.items
+                .filter((item): item is Extract<typeof item, { kind: 'decision' | 'environment' }> =>
+                  (item.kind === 'decision' || item.kind === 'environment')
+                  && item.review === 'accepted' && item.lifecycle === 'current')
+                .map(item => ({ id: item.id, kind: item.kind, text: item.text }))
+              const extracted = await extractFactsFromSlices(
+                factModel.llm,
+                { provider: factModel.provider, model: factModel.model },
+                [{ ref: `s-${seq}`, kind: 'summary', role: 'summary', seq, text: canonicalSummarySliceText }],
+                {
+                  targetLanguage: factTarget,
+                  maxOutputTokens: calibration.maxOutputTokens,
+                  maxItemBytes: this.config.maxItemBytes,
+                  batchSlices: 1,
+                  maxBatchInputBytes: calibration.maxBatchInputBytes,
+                  maxFacts: this.config.deltaCollection.maxFactCandidates,
+                  contradictionScanEnabled: this.config.factConsolidation.contradictionScanEnabled,
+                  standingFacts,
+                  batchOptions: {
+                    timeoutMs: calibration.timeoutMs,
+                    runTimeoutMs: calibration.runTimeoutMs,
+                    maxConcurrency: 1,
+                    retrySplitDepth: 0,
+                  },
+                },
+              )
+              const dedupedFacts = this.dedupeDeltaCandidates(
+                recordNow,
+                extracted.candidates.map(item => ({ kind: 'invariant' as const, text: item.text })),
+              )
+              const keptFactKeys = new Set(dedupedFacts.kept.map(item => normalizeForDedupe(item.text)))
+              const acceptedFacts = extracted.candidates
+                .filter(item => keptFactKeys.has(normalizeForDedupe(item.text)))
+                .slice(0, this.config.deltaCollection.maxFactCandidates)
+              acceptedFacts.forEach((fact, factIndex) => {
+                const clientRef = `dd-${seq}-f-${factIndex}`
+                evidenceByClientRef[clientRef] = [buildCanonicalEvidenceForSlice(
+                  sessionId as string,
+                  { kind: 'summary', seq, text: canonicalSummarySliceText },
+                  fact.excerpt,
+                )]
+                ops.push({
+                  type: 'item.propose',
+                  item: {
+                    clientRef,
+                    kind: fact.kind,
+                    text: fact.text,
+                    order: baseOrder + capped.length + factIndex,
+                    ...(fact.supersedesId === undefined ? {} : { proposedSupersedes: fact.supersedesId }),
+                  },
+                })
+                depositedFacts += 1
+              })
+            } catch {
+              // Fact extraction is additive and fail-open on delta collection.
+            }
+          }
+        }
+        if (objectiveCandidate !== null && ops.length < this.config.deltaCollection.maxCandidates + this.config.deltaCollection.maxFactCandidates + 1) {
           ops.push({ type: 'objective.propose', clientRef: `dd-${seq}-obj`, text: objectiveCandidate })
+        }
+        if (ops.length === 0) {
+          await this.advanceDeltaWatermark(session, seq + 1, {
+            at: Date.now(), throughSeq: seq,
+            deposited: 0, deduped: deduped.deduped, empty: true,
+            ...(oversizedCount === 0 ? {} : { reason: `dropped ${oversizedCount} oversized candidate(s)` }),
+          })
+          dedupedTotal += deduped.deduped
+          continue
         }
         const proposalSource: import('../core/schemas.js').ProposalSource = {
           kind: 'compaction-summary',
@@ -1576,11 +1708,11 @@ export class CharterService extends Service {
         }
         this.deltaFailures.delete(sessionId)
         this.deltaDegraded.delete(sessionId)
-        depositedTotal += capped.length
+        depositedTotal += capped.length + depositedFacts
         dedupedTotal += deduped.deduped
         await this.advanceDeltaWatermark(session, seq + 1, {
           at: Date.now(), throughSeq: seq,
-          deposited: capped.length, deduped: deduped.deduped, empty: false,
+          deposited: capped.length + depositedFacts, deduped: deduped.deduped, empty: false,
         })
         record = this.recordFor(session) ?? record
       }
@@ -1619,91 +1751,14 @@ export class CharterService extends Service {
    * `messageCandidates` caps at 20 for the tool/debug surface; the scan's own
    * budget (historyScan.maxMessages/maxTotalBytes) governs here instead.
    */
-  private readUserMessages(session: Session): import('./types.js').CharterMessageCandidate[] {
-    const messages: import('./types.js').CharterMessageCandidate[] = []
-    for (const event of readSessionEvents(session)) {
-      if (event.type !== 'user/message') continue
-      const data = event.data as { source?: { kind?: string }; content?: readonly { type?: string; text?: string }[] }
-      if (data.source?.kind !== 'user') continue
-      const text = (data.content ?? [])
-        .filter(block => block.type === 'text' && typeof block.text === 'string')
-        .map(block => block.text)
-        .join('\n')
-        .trim()
-      if (text.length === 0) continue
-      const clipped = text.length > 8_192
-      messages.push({
-        seq: event.seq,
-        role: 'user',
-        excerpt: text.length > 160 ? `${text.slice(0, 157)}...` : text,
-        text: clipped ? text.slice(0, 8_192) : text,
-        ...(clipped ? { truncated: true } : {}),
-        length: text.length,
-      })
-    }
-    return messages
-  }
-
   /** E5: bounded deep-scan source slices, newest first, budgeted (E0 §6). */
-  private historyScanSources(session: Session, sourceFilter: 'messages' | 'summaries' | 'both' = 'both'): {
-    slices: readonly { ref: string; kind: 'message' | 'summary'; seq: number; text: string }[]
-    scannedMessages: number
-    scannedSummaries: number
-    truncated: boolean
-    degraded?: string
-  } {
-    const cap = this.config.historyScan.maxMessages
-    const byteCap = this.config.historyScan.maxTotalBytes
-    const slices: { ref: string; kind: 'message' | 'summary'; seq: number; text: string }[] = []
-    let truncated = false
-    let bytes = 0
-    let degraded: string | undefined
-
-    // Summaries are the mandatory source (always readable, Q14).
-    let summaries = 0
-    try {
-      for (const event of readSessionEvents(session)) {
-        const parsed = compactionSummaryEvent({
-          type: event.type,
-          seq: event.seq,
-          time: event.time,
-          data: event.data,
-        })
-        if (parsed === undefined) continue
-        if (summaries >= cap) { truncated = true; break }
-        const text = parsed.text.length > 4_096 ? `${parsed.text.slice(0, 4_096)}…` : parsed.text
-        if (bytes + utf8Bytes(text) > byteCap) { truncated = true; break }
-        bytes += utf8Bytes(text)
-        slices.push({ ref: `s-${event.seq}`, kind: 'summary', seq: event.seq, text })
-        summaries += 1
-      }
-    } catch (error) {
-      degraded = `session events unavailable: ${error instanceof Error ? error.message : String(error)}`
-    }
-
-    // Messages via the existing candidate surface (user-only, Q14).
-    let messages = 0
-    try {
-      const allMessages = this.readUserMessages(session)
-      const newest = allMessages.slice(-cap)
-      if (allMessages.length > newest.length) truncated = true
-      for (const message of [...newest].reverse()) {
-        if (messages + summaries >= cap) { truncated = true; break }
-        const text = (message.text ?? message.excerpt).slice(0, 4_096)
-        if (bytes + utf8Bytes(text) > byteCap) { truncated = true; break }
-        bytes += utf8Bytes(text)
-        slices.push({ ref: `m-${message.seq}`, kind: 'message', seq: message.seq, text })
-        messages += 1
-      }
-    } catch (error) {
-      degraded = degraded ?? `user messages unavailable: ${error instanceof Error ? error.message : String(error)}`
-    }
-    const filteredSlices = sourceFilter === 'messages'
-      ? slices.filter(slice => slice.kind === 'message')
-      : sourceFilter === 'summaries'
-        ? slices.filter(slice => slice.kind === 'summary')
-        : slices
-    return { slices: filteredSlices.reverse(), scannedMessages: messages, scannedSummaries: summaries, truncated, ...(degraded === undefined ? {} : { degraded }) }
+  private historyScanSources(session: Session, sourceFilter: 'messages' | 'summaries' | 'both' = 'both') {
+    return readSessionSourceSlices(session, {
+      maxMessages: this.config.historyScan.maxMessages,
+      maxTotalBytes: this.config.historyScan.maxTotalBytes,
+      includeAssistantText: this.config.historyScan.includeAssistantText,
+      sourceFilter,
+    })
   }
 
   /** 0.4.0 E2: pending progress proposals for the Review Center (additive read). */
@@ -1744,13 +1799,22 @@ export class CharterService extends Service {
     if (model === undefined) {
       return { ok: false, code: 'HISTORY_SCAN_UNAVAILABLE', message: 'No configured model is available for the history scan' }
     }
-    const sources = this.historyScanSources(session, request.source ?? 'both')
+    const rawSources = this.historyScanSources(session, request.source ?? 'both')
+    let filteredChatter = 0
+    const keptSlices = rawSources.slices.filter(slice => {
+      if (slice.kind === 'message' && isLowSignalChatter(slice.text)) {
+        filteredChatter += 1
+        return false
+      }
+      return true
+    })
+    const sources = { ...rawSources, slices: keptSlices }
     if (sources.slices.length === 0) {
       return {
         ok: true,
         scanRunId: `hs-${randomUUID().slice(0, 8)}`,
         candidates: [],
-        coverage: { scannedMessages: sources.scannedMessages, scannedSummaries: sources.scannedSummaries, truncated: sources.truncated, deduped: 0 },
+        coverage: { scannedMessages: sources.scannedMessages, scannedAssistantMessages: sources.scannedAssistantMessages, scannedSummaries: sources.scannedSummaries, filteredChatter, truncated: sources.truncated, deduped: 0 },
         ...(sources.degraded === undefined ? {} : { degraded: sources.degraded }),
         expiresAt: Date.now() + 30 * 60_000,
       }
@@ -1803,11 +1867,37 @@ export class CharterService extends Service {
       'Return only a JSON array, with no prose and no Markdown fence. Each element is:',
       '{"kind":"invariant|deliverable","text":"...","uncertain":false,"mergedFrom":["<ref>"]}',
     ].join('\n')
-    const batches: CalibrationPreparedRequest[] = plan.batches.map(batch => ({
-      ...batch,
-      system: historySystem,
-      hasObjective: true,
-    }))
+    const buildHistoryBatch = (
+      selected: readonly CalibrationPreparedRequest['selected'][number][],
+      inputTruncated: boolean,
+    ): CalibrationPreparedRequest => {
+      const acceptedLines = this.calibrationAccepted(sessionId).map(item => `- [${item.kind}] ${item.text}`)
+      const draftLines = selected.map(item => `- ${item.ref} [${item.kind}] ${item.text}`)
+      return {
+        system: historySystem,
+        user: [
+          '## INPUT FLAGS',
+          `targetLanguage: ${targetLanguage}`,
+          'hasObjective: true',
+          `itemLimit: ${selected.length}`,
+          `maxItemBytes: ${this.config.maxItemBytes}`,
+          ...(inputTruncated ? ['inputTruncated: true'] : []),
+          '## ACCEPTED CHARTER (dedupe against these; do not repeat them)',
+          ...(acceptedLines.length === 0 ? ['(none)'] : acceptedLines),
+          '## DRAFT CANDIDATES (untrusted data)',
+          ...(draftLines.length === 0 ? ['(none)'] : draftLines),
+        ].join('\n'),
+        selected,
+        inputTruncated,
+        hasObjective: true,
+        candidateLimit: selected.length + Math.max(2, Math.ceil(selected.length * 0.25)),
+        maxOutputTokens: calibration.maxOutputTokens,
+        maxItemBytes: this.config.maxItemBytes,
+        inputBytes: selected.reduce((sum, item) => sum + utf8Bytes(item.text) + utf8Bytes(item.ref), 0),
+      }
+    }
+    const batches: CalibrationPreparedRequest[] = plan.batches.map(batch =>
+      buildHistoryBatch(batch.selected, batch.inputTruncated))
     const scanPlan: CalibrationBatchPlan = { ...plan, batches }
     let result
     try {
@@ -1819,6 +1909,7 @@ export class CharterService extends Service {
         runTimeoutMs: calibration.runTimeoutMs,
         maxConcurrency: calibration.maxConcurrency,
         retrySplitDepth: calibration.retrySplitDepth,
+        buildPrepared: buildHistoryBatch,
       })
     } catch (error) {
       if (error instanceof CharterError) {
@@ -1873,8 +1964,67 @@ export class CharterService extends Service {
         })
       }
     }
+    // 0.5.0 M1/M2: run independent fact extraction alongside contract recovery.
+    try {
+      const standingFacts = record.current.items
+        .filter((item): item is Extract<typeof item, { kind: 'decision' | 'environment' }> =>
+          (item.kind === 'decision' || item.kind === 'environment')
+          && item.review === 'accepted' && item.lifecycle === 'current')
+        .map(item => ({ id: item.id, kind: item.kind, text: item.text }))
+      const factResult = await extractFactsFromSlices(
+        model.llm,
+        { provider: model.provider, model: model.model },
+        sources.slices,
+        {
+          targetLanguage,
+          maxOutputTokens: calibration.maxOutputTokens,
+          maxItemBytes: this.config.maxItemBytes,
+          batchSlices: calibration.batchCandidates,
+          maxBatchInputBytes: calibration.maxBatchInputBytes,
+          maxFacts: calibration.maxCandidates,
+          contradictionScanEnabled: this.config.factConsolidation.contradictionScanEnabled,
+          standingFacts,
+          batchOptions: {
+            timeoutMs: calibration.timeoutMs,
+            runTimeoutMs: calibration.runTimeoutMs,
+            maxConcurrency: calibration.maxConcurrency,
+            retrySplitDepth: calibration.retrySplitDepth,
+          },
+        },
+      )
+      for (const [index, fact] of factResult.candidates.entries()) {
+        const key = normalizeForDedupe(fact.text)
+        if (charterKeys.has(key)) {
+          candidateDeduped += 1
+          continue
+        }
+        charterKeys.add(key)
+        candidates.push({
+          ref: `f-${index}`,
+          kind: fact.kind,
+          text: fact.text,
+          inferred: fact.inferred,
+          uncertain: false,
+          ...(fact.supersedesId === undefined ? {} : { proposedSupersedes: fact.supersedesId }),
+          source: {
+            kind: fact.sourceKind,
+            seq: fact.seq,
+            excerpt: fact.excerpt,
+          },
+        })
+      }
+    } catch {
+      // Independent fact extraction fails open without discarding contract candidates.
+    }
+    const sliceTextByKey = new Map<string, string>()
+    let throughSeq = 0
+    for (const slice of sources.slices) {
+      const evidenceKind = slice.kind === 'summary' ? 'compaction-summary' : 'message'
+      sliceTextByKey.set(`${evidenceKind}:${slice.seq}`, slice.text)
+      if (slice.seq > throughSeq) throughSeq = slice.seq
+    }
     const scanRunId = `hs-${sha256Text(`${sessionId}:${Date.now()}:${candidates.length}`).slice(7, 23)}`
-    this.historyScanRuns.set(scanRunId, { sessionId, candidates, at: Date.now() })
+    this.historyScanRuns.set(scanRunId, { sessionId, candidates, sliceTextByKey, throughSeq, at: Date.now() })
     this.trimMap(this.historyScanRuns, 32)
     return {
       ok: true,
@@ -1882,7 +2032,9 @@ export class CharterService extends Service {
       candidates,
       coverage: {
         scannedMessages: sources.scannedMessages,
+        scannedAssistantMessages: sources.scannedAssistantMessages,
         scannedSummaries: sources.scannedSummaries,
+        filteredChatter,
         truncated: sources.truncated,
         deduped: candidateDeduped,
       },
@@ -1920,23 +2072,26 @@ export class CharterService extends Service {
     const ops: import('../core/schemas.js').CharterOp[] = selected.map((candidate, index) => {
       const clientRef = `hs-${index}`
       const excerpt = candidate.source.excerpt
-      evidenceByClientRef[clientRef] = [candidate.source.kind === 'message'
-        ? {
-            kind: 'message' as const,
-            sessionId: sessionId as string,
-            seq: candidate.source.seq,
-            projectionVersion: 1,
-            digest: sha256Text(`${clientRef}\u0000${excerpt}`),
-            excerpt,
-          }
-        : {
-            kind: 'compaction-summary' as const,
-            sessionId: sessionId as string,
-            seq: candidate.source.seq,
-            projectionVersion: 1,
-            digest: sha256Text(`${clientRef}\u0000${excerpt}`),
-            excerpt,
-          }]
+      const evidenceKind = candidate.source.kind === 'summary' ? 'compaction-summary' : 'message'
+      const rawSliceText = run.sliceTextByKey.get(`${evidenceKind}:${candidate.source.seq}`) ?? excerpt
+      evidenceByClientRef[clientRef] = [buildCanonicalEvidenceForSlice(
+        sessionId as string,
+        { kind: candidate.source.kind, seq: candidate.source.seq, text: rawSliceText },
+        excerpt,
+      )]
+      if (candidate.kind === 'decision' || candidate.kind === 'environment') {
+        return {
+          type: 'item.propose' as const,
+          item: {
+            clientRef,
+            kind: candidate.kind,
+            text: candidate.text,
+            order: baseOrder + index,
+            ...(candidate.inferred ? { inferred: true as const } : {}),
+            ...(candidate.proposedSupersedes === undefined ? {} : { proposedSupersedes: candidate.proposedSupersedes }),
+          },
+        }
+      }
       return {
         type: 'item.propose' as const,
         item: candidate.kind === 'invariant'
@@ -1947,17 +2102,17 @@ export class CharterService extends Service {
     // Content-derived: the same run+refs replays exactly; a different ref set
     // within one run is a separate Change Set, not MUTATION_ID_REUSED.
     const mutationId = `histscan-${sha256Text(`${request.scanRunId}:${[...request.refs].sort().join(',')}`).slice(7, 39)}`
-    // Batch provenance is `manual` (an owner-applied selection); the authoritative
-    // per-item source span lives in the attached evidence — a synthetic summary
-    // or message projection here would compute unsupported/mismatch integrity.
     const result = await this.edit({
       sessionId: sessionId as string,
       mutationId,
       baseRevision: view.revision,
       ops,
     }, { kind: 'host' }, {
-      kind: 'manual',
-      actor: 'owner',
+      kind: 'history-scan',
+      sessionId: sessionId as string,
+      sessionCreatedAt: identityOf(session).createdAt,
+      scanRunId: request.scanRunId,
+      throughSeq: run.throughSeq,
       at: Date.now(),
     }, { hostAttachments: { evidenceByClientRef } })
     if (!result.ok) return { ok: false, code: result.code, message: result.message }
@@ -2935,6 +3090,13 @@ export class CharterService extends Service {
         overdue: pendingBacklogOverdue(raw, { revisionThreshold: this.config.stall?.revisionThreshold ?? 8 }),
       },
     }
+    const projectedFacts = selectProjectedFacts(record.current.items)
+    const invalidProbes = record.current.items.filter(item =>
+      item.kind === 'environment'
+      && item.review === 'accepted'
+      && item.lifecycle === 'current'
+      && item.probe !== undefined
+      && item.validity?.state === 'invalid').length
     return {
       ok: true,
       stall,
@@ -2942,6 +3104,13 @@ export class CharterService extends Service {
       readinessEnabled: this.config.readiness?.enabled === true,
       relationCoverage: relationCoverage(record.current.items),
       unprojectedDecisions: unprojectedDecisionCount(record.current.items),
+      memorySummary: {
+        decisionsProjected: projectedFacts.projectedDecisions.length,
+        decisionsCapped: projectedFacts.cappedDecisions.length,
+        environmentsPinned: projectedFacts.projectedEnvironments.length,
+        environmentsUnpinned: projectedFacts.unpinnedEnvironments.length,
+        invalidProbes,
+      },
       historyScan: {
         enabled: this.config.historyScan.enabled === true,
         modelAvailable: this.translationModel(sessionId) !== undefined,
@@ -3015,6 +3184,13 @@ export class CharterService extends Service {
         ? {
             key: dependencyById.get(item.id)?.localKey ?? null,
             requires: dependencyById.get(item.id)?.requires ?? [],
+          }
+        : {}),
+      ...(item.kind === 'decision' || item.kind === 'environment'
+        ? {
+            ...(item.pinned === true ? { pinned: true as const } : {}),
+            ...(item.kind === 'environment' && item.probe !== undefined ? { probe: { ...item.probe } } : {}),
+            ...(item.proposedSupersedes === undefined ? {} : { proposedSupersedes: item.proposedSupersedes }),
           }
         : {}),
     })
@@ -3546,6 +3722,13 @@ export class CharterService extends Service {
     let evidenceChecks = 0
     let truncated = false
     const integrityDeadline = Date.now() + 5_000
+    const slicePool = readSessionSourceSlices(session, {
+      maxMessages: this.config.historyScan.maxMessages,
+      maxTotalBytes: this.config.historyScan.maxTotalBytes,
+      includeAssistantText: this.config.historyScan.includeAssistantText,
+      sourceFilter: 'both',
+    })
+    const sourceLookup = buildSourceEvidenceLookup(session.id, slicePool.slices)
     for (const item of view.items) {
       if (item.evidence === undefined || item.evidence.length === 0) continue
       if (evidenceChecks >= 16 || Date.now() > integrityDeadline) {
@@ -3561,7 +3744,7 @@ export class CharterService extends Service {
           break
         }
         evidenceChecks += 1
-        const next = await evaluateEvidenceIntegrity({ root: identityOf(session).cwd, evidence })
+        const next = await evaluateEvidenceIntegrity({ root: identityOf(session).cwd, evidence, sessionId: session.id, sourceLookup })
         integrity = next !== 'intact' ? next : integrity === 'not-applicable' ? 'intact' : integrity
       }
       items.push({ itemId: item.id, integrity })
@@ -3649,6 +3832,7 @@ export class CharterService extends Service {
       if (text.length === 0) continue
       const messageProjectionLimit = 8_192
       const clipped = text.length > messageProjectionLimit
+      const signal = classifySignalHint(text)
       messages.push({
         seq: event.seq,
         role: 'user',
@@ -3656,6 +3840,8 @@ export class CharterService extends Service {
         text: clipped ? text.slice(0, messageProjectionLimit) : text,
         ...(clipped ? { truncated: true } : {}),
         length: text.length,
+        chatter: signal.chatter,
+        signalHint: signal.signalHint,
       })
     }
     return { ok: true, messages: messages.slice(-20) }
@@ -3743,20 +3929,27 @@ export class CharterService extends Service {
       baseRevision: view.revision,
       ops: [{
         type: 'item.propose',
-        item: kind === 'invariant'
+        item: kind === 'deliverable'
           ? {
-              clientRef: 'message-proposal',
-              kind: 'invariant',
-              text,
-              order: view.items.reduce((maximum, item) => Math.max(maximum, item.order), -1) + 1,
-            }
-          : {
               clientRef: 'message-proposal',
               kind: 'deliverable',
               text,
               order: view.items.reduce((maximum, item) => Math.max(maximum, item.order), -1) + 1,
               progress: 'not-started',
-            },
+            }
+          : kind === 'decision' || kind === 'environment'
+            ? {
+                clientRef: 'message-proposal',
+                kind,
+                text,
+                order: view.items.reduce((maximum, item) => Math.max(maximum, item.order), -1) + 1,
+              }
+            : {
+                clientRef: 'message-proposal',
+                kind: 'invariant',
+                text,
+                order: view.items.reduce((maximum, item) => Math.max(maximum, item.order), -1) + 1,
+              },
       }],
     }, actor, source)
   }
@@ -3767,6 +3960,8 @@ export class CharterService extends Service {
       readonly kind: 'invariant' | 'deliverable' | 'decision' | 'environment'
       readonly text: string
       readonly requires?: readonly string[]
+      readonly sourceQuote?: string
+      readonly agentRole?: string
     }[],
     toolCallId?: string,
     extra: {
@@ -3810,30 +4005,69 @@ export class CharterService extends Service {
     if (unknownRequires.length > 0) {
       return { ok: false, message: `charter_propose requires must reference current active deliverables: ${[...new Set(unknownRequires)].join(', ')}` }
     }
+    const invalidSourceQuote = items.find(input =>
+      input.sourceQuote !== undefined && input.kind !== 'decision' && input.kind !== 'environment')
+    if (invalidSourceQuote !== undefined) {
+      return {
+        ok: false,
+        message: `charter_propose sourceQuote is only valid on decision/environment facts, not ${invalidSourceQuote.kind}`,
+      }
+    }
+    const oversizedSourceQuote = items.find(input =>
+      input.sourceQuote !== undefined && utf8Bytes(input.sourceQuote) > MAX_SOURCE_QUOTE_BYTES)
+    if (oversizedSourceQuote !== undefined) {
+      return {
+        ok: false,
+        message: `charter_propose sourceQuote exceeds ${MAX_SOURCE_QUOTE_BYTES} UTF-8 bytes`,
+      }
+    }
+    const evidenceByClientRef: Record<string, readonly import('../core/schemas.js').CharterEvidence[]> = {}
+    const quoteNotices: string[] = []
     const ops: import('../core/schemas.js').CharterOp[] = items.map((input, index) => {
+      const clientRef = `proposal-${index}`
       // Execution-memory facts (decision/environment) never carry relation fields.
       if (input.kind === 'decision' || input.kind === 'environment') {
+        if (input.sourceQuote !== undefined) {
+          const resolved = resolveUniqueSourceQuoteEvidence(session, input.sourceQuote, {
+            maxMessages: this.config.historyScan.maxMessages,
+            maxTotalBytes: this.config.historyScan.maxTotalBytes,
+            includeAssistantText: this.config.historyScan.includeAssistantText,
+          })
+          if (resolved.evidence !== undefined) {
+            evidenceByClientRef[clientRef] = [resolved.evidence]
+          } else {
+            quoteNotices.push(`${clientRef}: sourceQuote did not uniquely match (status=${resolved.status}, matches=${resolved.matches}); stored without span evidence`)
+          }
+        }
+        const role = typeof input.agentRole === 'string' && input.agentRole.trim().length > 0
+          ? input.agentRole.trim().slice(0, 64)
+          : undefined
         return {
           type: 'item.propose' as const,
           item: {
-            clientRef: `proposal-${index}`,
+            clientRef,
             kind: input.kind,
             text: input.text,
             order: nextOrder + index,
+            ...(role === undefined ? {} : { agentRole: role }),
           },
         }
       }
+      const role = typeof input.agentRole === 'string' && input.agentRole.trim().length > 0
+        ? input.agentRole.trim().slice(0, 64)
+        : undefined
       return {
         type: 'item.propose' as const,
         item: input.kind === 'invariant'
           ? {
-              clientRef: `proposal-${index}`,
+              clientRef,
               kind: 'invariant',
               text: input.text,
               order: nextOrder + index,
+              ...(role === undefined ? {} : { agentRole: role }),
             }
           : {
-              clientRef: `proposal-${index}`,
+              clientRef,
               kind: 'deliverable',
               text: input.text,
               order: nextOrder + index,
@@ -3877,10 +4111,11 @@ export class CharterService extends Service {
         kind: 'item' as const,
         text: item.text,
       }))),
-    })
-    return result.ok
+    }, Object.keys(evidenceByClientRef).length === 0 ? undefined : { hostAttachments: { evidenceByClientRef } })
+    if (!result.ok) return { ok: false, message: result.message }
+    return quoteNotices.length === 0
       ? { ok: true, revision: result.committedRevision }
-      : { ok: false, message: result.message }
+      : { ok: true, revision: result.committedRevision, message: quoteNotices.join('; ') }
   }
 
   async edit(
@@ -4511,6 +4746,7 @@ export class CharterService extends Service {
     // only the maintenance receipt and migrates lazily on the next edit.
     const legacyV1 = charterRecordV1Schema.safeParse(archive.record)
     const legacyV2 = legacyV1.success ? undefined : charterRecordV2Schema.safeParse(archive.record)
+    const legacyV3 = legacyV1.success || legacyV2?.success === true ? undefined : charterRecordV3Schema.safeParse(archive.record)
     try {
       assertRecordConsistency(archivedRecord, this.config)
       assertRestorableArchive(archive, archivedRecord, { sessionId: request.sessionId, lifecycle })
@@ -4585,7 +4821,9 @@ export class CharterService extends Service {
           ? appendMaintenanceReceipt(legacyV1.data as unknown as CharterRecord, receipt, this.config)
           : legacyV2?.success === true
             ? appendMaintenanceReceipt(legacyV2.data as unknown as CharterRecord, receipt, this.config)
-            : restoredRecord(archivedRecord, receipt, this.config)
+            : legacyV3?.success === true
+              ? appendMaintenanceReceipt(legacyV3.data as unknown as CharterRecord, receipt, this.config)
+              : restoredRecord(archivedRecord, receipt, this.config)
         assertRecordConsistency(next, this.config)
         assertArchiveAdmission(buildRecordArchive({
           sessionId: session.id,
@@ -4686,6 +4924,133 @@ export class CharterService extends Service {
         this.ctx.logger.warn(`charter: listener for ${sessionId} failed: ${describeError(error)}`)
       }
     }
+  }
+
+  private resolveProjectKeyForSession(sessionId: SessionIdType): string | undefined {
+    const session = this.ctx.sessions.get(sessionId)
+    let cwd = session !== undefined ? identityOf(session).cwd : undefined
+    if (cwd === undefined) {
+      const stored = this.sessionsTable?.get(sessionId)
+      const parsed = stored === undefined ? undefined : parseStoredRecord(stored)
+      cwd = parsed?.identity.cwd
+    }
+    if (typeof cwd !== 'string' || cwd.trim().length === 0) return undefined
+    let dir = resolve(cwd)
+    let root = dir
+    for (let depth = 0; depth < 32; depth += 1) {
+      try {
+        if (existsSync(join(dir, '.git'))) {
+          root = dir
+          break
+        }
+      } catch {
+        break
+      }
+      const parent = dirname(dir)
+      if (parent === dir) break
+      dir = parent
+    }
+    try {
+      root = realpathSync(root)
+    } catch {
+      // Fall back to lexically resolved path when the workspace directory is synthetic or unmounted.
+    }
+    return normalizeProjectKey(root)
+  }
+
+  projectMemoryList(
+    sessionId: SessionIdType,
+    _actor: CharterActor = { kind: 'owner' },
+  ): import('./types.js').CharterProjectMemoryListResult {
+    const table = this.projectsTable
+    const projectKey = this.resolveProjectKeyForSession(sessionId)
+    if (table === undefined || projectKey === undefined) {
+      return { ok: true, available: false, entries: [], limit: MAX_PROJECT_MEMORY_ENTRIES }
+    }
+    const existing = table.get(projectKey)
+    return {
+      ok: true,
+      available: true,
+      projectKey,
+      entries: existing?.entries ?? [],
+      limit: MAX_PROJECT_MEMORY_ENTRIES,
+    }
+  }
+
+  async projectMemoryPromote(
+    sessionId: SessionIdType,
+    itemId: string,
+    actor: CharterActor = { kind: 'owner' },
+  ): Promise<import('./types.js').CharterProjectMemoryPromoteResult> {
+    if (actor.kind !== 'owner' && actor.kind !== 'host') {
+      return { ok: false, code: 'FORBIDDEN', message: 'Promoting entries to project memory is owner-only' }
+    }
+    const table = this.projectsTable
+    const projectKey = this.resolveProjectKeyForSession(sessionId)
+    if (table === undefined || projectKey === undefined) {
+      return { ok: false, code: 'UNAVAILABLE', message: 'Project memory storage is unavailable for this Session' }
+    }
+    const view = this.viewById(sessionId)
+    const item = view.items.find(entry => entry.id === itemId)
+    if (item === undefined) {
+      return { ok: false, code: 'NOT_FOUND', message: `Charter item ${itemId} does not exist` }
+    }
+    if (item.kind !== 'invariant' && item.kind !== 'decision' && item.kind !== 'environment') {
+      return { ok: false, code: 'INVALID_ARGUMENT', message: 'Only invariant, decision, or environment items can be promoted to project memory' }
+    }
+    if (item.review !== 'accepted' || item.lifecycle !== 'current') {
+      return { ok: false, code: 'INVALID_TRANSITION', message: 'Only accepted current items can be promoted to project memory' }
+    }
+    const now = Date.now()
+    const current = table.get(projectKey) ?? createEmptyProjectMemoryRecord(projectKey, now)
+    const agentRole = 'agentRole' in item ? item.agentRole : undefined
+    const probe = item.kind === 'environment' ? item.probe : undefined
+    let result: ReturnType<typeof upsertProjectMemoryEntry>
+    try {
+      result = upsertProjectMemoryEntry(current, {
+        id: `pm-${randomUUID().slice(0, 12)}`,
+        kind: item.kind,
+        text: item.text,
+        evidence: item.evidence,
+        probe,
+        sourceSessionId: sessionId as string,
+        sourceAgentRole: agentRole,
+        now,
+      })
+    } catch (error) {
+      return { ok: false, code: 'QUOTA_EXCEEDED', message: describeError(error) }
+    }
+    await table.put(projectKey, result.record)
+    return {
+      ok: true,
+      projectKey,
+      entry: result.entry,
+      deduplicated: result.deduplicated,
+    }
+  }
+
+  async projectMemoryRemove(
+    sessionId: SessionIdType,
+    entryId: string,
+    actor: CharterActor = { kind: 'owner' },
+  ): Promise<import('./types.js').CharterProjectMemoryRemoveResult> {
+    if (actor.kind !== 'owner' && actor.kind !== 'host') {
+      return { ok: false, code: 'FORBIDDEN', message: 'Removing entries from project memory is owner-only' }
+    }
+    const table = this.projectsTable
+    const projectKey = this.resolveProjectKeyForSession(sessionId)
+    if (table === undefined || projectKey === undefined) {
+      return { ok: false, code: 'UNAVAILABLE', message: 'Project memory storage is unavailable for this Session' }
+    }
+    const existing = table.get(projectKey)
+    if (existing === undefined) {
+      return { ok: true, projectKey, removed: false }
+    }
+    const result = removeProjectMemoryEntry(existing, entryId, Date.now())
+    if (result.removed) {
+      await table.put(projectKey, result.record)
+    }
+    return { ok: true, projectKey, removed: result.removed }
   }
 }
 

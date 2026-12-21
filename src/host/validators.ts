@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto'
 import { createReadStream, promises as fs } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { sha256Json } from '../core/digest.js'
+import { canonicalEvidenceDigest } from '../core/evidence-match.js'
 import type { CharterValidity, CharterEvidence } from '../core/schemas.js'
+import type { SourceEvidenceLookup } from './source-evidence.js'
 
 export type ValidatorKind = 'workspace.path-exists' | 'workspace.file-digest' | 'workspace.file-contains'
 
@@ -285,8 +287,29 @@ export type EvidenceIntegrity = 'intact' | 'changed' | 'unavailable' | 'not-appl
 export async function evaluateEvidenceIntegrity(input: {
   readonly root: string | undefined
   readonly evidence: import('../core/schemas.js').CharterEvidence
+  readonly sessionId?: string
+  readonly sourceLookup?: SourceEvidenceLookup
 }): Promise<EvidenceIntegrity> {
-  if (input.evidence.kind !== 'workspace-file') return 'unavailable'
+  if (input.evidence.kind === 'message' || input.evidence.kind === 'compaction-summary') {
+    if (input.sourceLookup === undefined || input.evidence.seq === undefined) return 'unavailable'
+    if (input.sessionId !== undefined && input.evidence.sessionId !== undefined && input.evidence.sessionId !== input.sessionId) {
+      return 'unavailable'
+    }
+    const found = input.sourceLookup(input.evidence.kind, input.evidence.seq)
+    if (found === undefined) return 'unavailable'
+    if (input.evidence.sessionId !== undefined && input.evidence.sessionId !== found.sessionId) {
+      return 'unavailable'
+    }
+    if (input.evidence.projectionVersion !== 1) return 'unavailable'
+    const recomputed = canonicalEvidenceDigest({
+      kind: input.evidence.kind,
+      sessionId: found.sessionId,
+      seq: input.evidence.seq,
+      projectionVersion: 1,
+      text: found.text,
+    })
+    return recomputed === input.evidence.digest ? 'intact' : 'changed'
+  }
   if (input.root === undefined || input.evidence.path === undefined) return 'unavailable'
   try {
     const target = await withTimeout(async () => resolveWorkspaceTarget(input.root!, input.evidence.path!))

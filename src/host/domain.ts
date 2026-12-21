@@ -2,6 +2,7 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { z } from 'zod'
 import { charterRecordArchiveSchema, type CharterRecordArchive } from '../core/schemas.js'
+import { projectMemoryRecordSchema, type CharterProjectMemoryRecord } from '../core/project-memory.js'
 
 export const CHARTER_DOMAIN_NAME = 'dsh_charter_v1'
 export const CHARTER_DOMAIN_VERSION = 1
@@ -57,3 +58,16 @@ export const charterArchivesDomainSpec = defineDomain({
 export function archiveCacheKey(sessionId: string, revision: number): string {
   return `${sessionId}--r${revision}`
 }
+
+export const CHARTER_PROJECTS_DOMAIN_NAME = 'dsh_charter_projects_v1'
+export const CHARTER_PROJECTS_DOMAIN_VERSION = 1
+export const CHARTER_PROJECTS_TABLE = 'projects'
+
+export const charterProjectsDomainSpec = defineDomain({
+  name: CHARTER_PROJECTS_DOMAIN_NAME,
+  version: CHARTER_PROJECTS_DOMAIN_VERSION,
+  layout: 'per-record',
+  tables: {
+    projects: domainTable<string, CharterProjectMemoryRecord>(projectMemoryRecordSchema),
+  },
+})
