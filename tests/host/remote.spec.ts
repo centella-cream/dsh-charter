@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { Context } from '@deepseek-ai/cordis'
+import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
+import { CharterRemoteService } from '../../lib/remote.js'
 import { charterRemoteContribution } from '../../src/remote/contribution.js'
 import { charterEditRequestSchema, charterItemSchema } from '../../src/core/schemas.js'
 import {
@@ -14,6 +17,13 @@ import {
   charterCalibrationResponseSchema,
   charterChangeSetPreviewResultSchema,
   charterErrorCodeSchema,
+  charterExecutionDiagnosticsResultSchema,
+  charterHistoryScanResultSchema,
+  charterMessageListSchema,
+  charterMessageProposeRequestSchema,
+  charterProjectMemoryListResultSchema,
+  charterProjectMemoryPromoteResultSchema,
+  charterProjectMemoryRemoveResultSchema,
 } from '../../src/remote/wire.js'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { requireOwnerCalibration, resolveRemoteActor } from '../../src/remote/actor.js'
@@ -21,9 +31,13 @@ import { requireOwnerCalibration, resolveRemoteActor } from '../../src/remote/ac
 describe('charter Remote contract', () => {
   it('uses create-based strict codecs and validates the 0.2 wire methods', () => {
     expect(charterRemoteContribution.package).toBe('dsh-charter')
-    expect(charterRemoteContribution.descriptors).toHaveLength(28)
+    expect(charterRemoteContribution.descriptors).toHaveLength(31)
     expect(charterRemoteContribution.descriptors.map(descriptor => descriptor.method))
-      .toEqual(['watch', 'watchSummary', 'bootstrap', 'bootstrapDraft', 'scanHistory', 'progressProposals', 'applyHistoryScan', 'executionDiagnostics', 'deltaStatus', 'collectDelta', 'calibrationStatus', 'calibrateBootstrap', 'edit', 'sourceIntegrity', 'runValidators', 'queryMessages', 'listArchives', 'readArchive', 'proposeMessage', 'previewChangeSet', 'applyBootstrap', 'exportRecord', 'initializeRecord', 'restoreRecord', 'summary', 'queryItems', 'queryProposals', 'queryChanges'])
+      .toEqual(['watch', 'watchSummary', 'bootstrap', 'bootstrapDraft', 'scanHistory', 'progressProposals', 'applyHistoryScan', 'executionDiagnostics', 'deltaStatus', 'collectDelta', 'calibrationStatus', 'calibrateBootstrap', 'edit', 'sourceIntegrity', 'runValidators', 'queryMessages', 'listArchives', 'readArchive', 'proposeMessage', 'previewChangeSet', 'applyBootstrap', 'exportRecord', 'initializeRecord', 'restoreRecord', 'summary', 'queryItems', 'queryProposals', 'queryChanges', 'projectMemoryList', 'projectMemoryPromote', 'projectMemoryRemove'])
+    const ctx = new Context()
+    const markers = remoteMethods(new CharterRemoteService(ctx))
+    expect(charterRemoteContribution.descriptors.map(descriptor => descriptor.method).sort())
+      .toEqual(markers.map(marker => marker.method).sort())
     for (const descriptor of charterRemoteContribution.descriptors) {
       expect(descriptor.result.mode).toBe('strict')
       if (descriptor.result.mode === 'strict') expect(typeof descriptor.result.create).toBe('function')
@@ -428,5 +442,120 @@ describe('§6.5 preview wire compatibility', () => {
       ...base,
       dependencyConflicts: { added: [], worsened: [], surprise: 1 },
     })).toThrow()
+  })
+})
+
+describe('0.5.0 redesign wire contracts', () => {
+  it('accepts all four kinds on proposeMessage strict input codec', () => {
+    const desc = charterRemoteContribution.descriptors.find(item => item.method === 'proposeMessage')
+    expect(desc).toBeDefined()
+    for (const kind of ['invariant', 'deliverable', 'decision', 'environment'] as const) {
+      expect(charterMessageProposeRequestSchema.safeParse({
+        sessionId: 's1',
+        seq: 12,
+        kind,
+        text: 'Keep API compatible',
+      }).success).toBe(true)
+    }
+    expect(charterMessageProposeRequestSchema.safeParse({
+      sessionId: 's1',
+      seq: 12,
+      kind: 'unknown',
+    }).success).toBe(false)
+  })
+
+  it('decodes 0.5.0 messageList, scanHistory, executionDiagnostics, and projectMemory payloads', () => {
+    expect(charterMessageListSchema.safeParse({
+      ok: true,
+      messages: [{
+        seq: 7,
+        role: 'user',
+        excerpt: '好的，继续',
+        text: '好的，继续',
+        length: 5,
+        chatter: true,
+        signalHint: 'chatter',
+      }],
+    }).success).toBe(true)
+
+    expect(charterHistoryScanResultSchema.safeParse({
+      ok: true,
+      scanRunId: 'hs-123',
+      candidates: [{
+        ref: 'f-0',
+        kind: 'decision',
+        text: 'Use Node 22',
+        inferred: true,
+        uncertain: false,
+        proposedSupersedes: 'item-old',
+        source: { kind: 'message', seq: 3, excerpt: 'Use Node 22' },
+      }, {
+        ref: 'f-1',
+        kind: 'environment',
+        text: 'macOS arm64',
+        inferred: false,
+        uncertain: false,
+        source: { kind: 'summary', seq: 10, excerpt: 'macOS arm64' },
+      }],
+      coverage: {
+        scannedMessages: 12,
+        scannedAssistantMessages: 4,
+        scannedSummaries: 2,
+        filteredChatter: 5,
+        truncated: false,
+        deduped: 1,
+      },
+      degraded: 'fact extraction failed: timeout',
+      expiresAt: 123456,
+    }).success).toBe(true)
+
+    expect(charterExecutionDiagnosticsResultSchema.safeParse({
+      ok: true,
+      stall: {
+        revision: 2,
+        lastProgressRevision: 1,
+        signals: [],
+        pendingBacklog: { count: 0, oldestCreatedRevision: null, overdue: false },
+      },
+      readyQueueIds: [],
+      unprojectedDecisions: 0,
+      memorySummary: {
+        decisionsProjected: 2,
+        decisionsCapped: 1,
+        environmentsPinned: 1,
+        environmentsUnpinned: 3,
+        invalidProbes: 0,
+      },
+      readinessEnabled: false,
+      historyScan: { enabled: true, modelAvailable: true },
+    }).success).toBe(true)
+
+    const sampleEntry = {
+      id: 'pm-1',
+      kind: 'decision' as const,
+      text: 'Shared choice',
+      sourceSessionId: 's1',
+      sourceAgentRole: 'architect',
+      promotedAt: 1,
+      updatedAt: 2,
+    }
+    expect(charterProjectMemoryListResultSchema.safeParse({
+      ok: true,
+      available: true,
+      projectKey: 'proj-abc',
+      entries: [sampleEntry],
+      limit: 128,
+    }).success).toBe(true)
+    expect(charterProjectMemoryPromoteResultSchema.safeParse({
+      ok: true,
+      projectKey: 'proj-abc',
+      entry: sampleEntry,
+      deduplicated: false,
+    }).success).toBe(true)
+    expect(charterProjectMemoryRemoveResultSchema.safeParse({
+      ok: true,
+      projectKey: 'proj-abc',
+      removed: true,
+    }).success).toBe(true)
   })
 })

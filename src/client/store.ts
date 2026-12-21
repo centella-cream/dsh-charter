@@ -568,12 +568,7 @@ export class CharterSessionSource implements CharterSource {
   }
 
   readonly projectMemoryList = async (): Promise<import('../host/types.js').CharterProjectMemoryListResult> => {
-    const remote = this.remote as unknown as {
-      projectMemoryList?: (request: { readonly sessionId: SessionId }) => Promise<
-        | { readonly ok: true; readonly value: import('../host/types.js').CharterProjectMemoryListResult }
-        | { readonly ok: false; readonly error: unknown }
-      >
-    } | undefined
+    const remote = this.remote
     if (remote === undefined || typeof remote.projectMemoryList !== 'function') {
       return { ok: true, available: false, entries: [], limit: 128 }
     }
@@ -583,12 +578,7 @@ export class CharterSessionSource implements CharterSource {
   }
 
   readonly projectMemoryPromote = async (itemId: string): Promise<import('../host/types.js').CharterProjectMemoryPromoteResult> => {
-    const remote = this.remote as unknown as {
-      projectMemoryPromote?: (request: { readonly sessionId: SessionId; readonly itemId: string }) => Promise<
-        | { readonly ok: true; readonly value: import('../host/types.js').CharterProjectMemoryPromoteResult }
-        | { readonly ok: false; readonly error: unknown }
-      >
-    } | undefined
+    const remote = this.remote
     if (remote === undefined || typeof remote.projectMemoryPromote !== 'function') {
       return { ok: false, code: 'UNAVAILABLE', message: 'Project memory is unavailable on this Host.' }
     }
@@ -598,12 +588,7 @@ export class CharterSessionSource implements CharterSource {
   }
 
   readonly projectMemoryRemove = async (entryId: string): Promise<import('../host/types.js').CharterProjectMemoryRemoveResult> => {
-    const remote = this.remote as unknown as {
-      projectMemoryRemove?: (request: { readonly sessionId: SessionId; readonly entryId: string }) => Promise<
-        | { readonly ok: true; readonly value: import('../host/types.js').CharterProjectMemoryRemoveResult }
-        | { readonly ok: false; readonly error: unknown }
-      >
-    } | undefined
+    const remote = this.remote
     if (remote === undefined || typeof remote.projectMemoryRemove !== 'function') {
       return { ok: false, code: 'UNAVAILABLE', message: 'Project memory is unavailable on this Host.' }
     }

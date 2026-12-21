@@ -43,6 +43,12 @@ import {
   charterProposalQueryResultSchema,
   charterChangeQueryRequestSchema,
   charterChangeQueryResultSchema,
+  charterProjectMemoryListRequestSchema,
+  charterProjectMemoryListResultSchema,
+  charterProjectMemoryPromoteRequestSchema,
+  charterProjectMemoryPromoteResultSchema,
+  charterProjectMemoryRemoveRequestSchema,
+  charterProjectMemoryRemoveResultSchema,
 } from './wire.js'
 
 /** Small outer restore contract: the archive is opaque until the Host gates it. */
@@ -665,6 +671,69 @@ export const charterRemoteContribution: TypertRemoteContribution = {
       mode: 'strict',
       typeSymbol: 'dsh-charter/CharterChangeQueryResult',
       create: () => charterChangeQueryResultSchema,
+    },
+  }, {
+    id: 'dsh-charter#charter/projectMemoryList',
+    service: 'charterRemote',
+    namespace: 'charter',
+    method: 'projectMemoryList',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: {
+        mode: 'strict',
+        typeSymbol: 'dsh-charter/CharterProjectMemoryListRequest',
+        create: () => charterProjectMemoryListRequestSchema,
+      },
+    }],
+    result: {
+      mode: 'strict',
+      typeSymbol: 'dsh-charter/CharterProjectMemoryListResult',
+      create: () => charterProjectMemoryListResultSchema,
+    },
+  }, {
+    id: 'dsh-charter#charter/projectMemoryPromote',
+    service: 'charterRemote',
+    namespace: 'charter',
+    method: 'projectMemoryPromote',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: {
+        mode: 'strict',
+        typeSymbol: 'dsh-charter/CharterProjectMemoryPromoteRequest',
+        create: () => charterProjectMemoryPromoteRequestSchema,
+      },
+    }],
+    result: {
+      mode: 'strict',
+      typeSymbol: 'dsh-charter/CharterProjectMemoryPromoteResult',
+      create: () => charterProjectMemoryPromoteResultSchema,
+    },
+  }, {
+    id: 'dsh-charter#charter/projectMemoryRemove',
+    service: 'charterRemote',
+    namespace: 'charter',
+    method: 'projectMemoryRemove',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: {
+        mode: 'strict',
+        typeSymbol: 'dsh-charter/CharterProjectMemoryRemoveRequest',
+        create: () => charterProjectMemoryRemoveRequestSchema,
+      },
+    }],
+    result: {
+      mode: 'strict',
+      typeSymbol: 'dsh-charter/CharterProjectMemoryRemoveResult',
+      create: () => charterProjectMemoryRemoveResultSchema,
     },
   }],
 }

@@ -15,6 +15,7 @@ import {
   clientRefSchema,
   objectiveProposalSchema,
 } from '../core/schemas.js'
+import { projectMemoryEntrySchema } from '../core/project-memory.js'
 import type {
   CharterEditRequest,
   CharterBootstrapApplyRequest,
@@ -45,6 +46,9 @@ import type {
   CharterValidatorRunResult,
   CharterSourceIntegrityResult,
   CharterMessageListResult,
+  CharterProjectMemoryListResult,
+  CharterProjectMemoryPromoteResult,
+  CharterProjectMemoryRemoveResult,
 } from '../host/types.js'
 
 export const charterErrorCodeSchema = z.enum([
@@ -333,6 +337,8 @@ export const charterMessageListSchema = z.discriminatedUnion('ok', [
       text: z.string().optional(),
       truncated: z.boolean().optional(),
       length: z.number().int().nonnegative(),
+      chatter: z.boolean().optional(),
+      signalHint: z.enum(['constraint', 'decision', 'deliverable', 'environment', 'chatter']).optional(),
     }).strict()),
   }).strict(),
   z.object({ ok: z.literal(false), code: charterErrorCodeSchema, message: z.string() }).strict(),
@@ -341,7 +347,7 @@ export const charterMessageListSchema = z.discriminatedUnion('ok', [
 export const charterMessageProposeRequestSchema = z.object({
   sessionId: z.string().min(1),
   seq: z.number().int().nonnegative().optional(),
-  kind: z.enum(['invariant', 'deliverable']).optional(),
+  kind: z.enum(['invariant', 'deliverable', 'decision', 'environment']).optional(),
   text: z.string().max(65_536).optional(),
   start: z.number().int().nonnegative().optional(),
   end: z.number().int().nonnegative().optional(),
@@ -606,10 +612,11 @@ export const charterProgressProposalsResultSchema = z.object({
 
 export const charterHistoryCandidateSchema = z.object({
   ref: z.string().min(1).max(64),
-  kind: z.enum(['invariant', 'deliverable']),
+  kind: z.enum(['invariant', 'deliverable', 'decision', 'environment']),
   text: z.string(),
   inferred: z.boolean(),
   uncertain: z.boolean(),
+  proposedSupersedes: z.string().optional(),
   source: z.object({
     kind: z.enum(['message', 'summary']),
     seq: z.number().int().nonnegative(),
@@ -629,7 +636,9 @@ export const charterHistoryScanResultSchema = z.discriminatedUnion('ok', [
     candidates: z.array(charterHistoryCandidateSchema),
     coverage: z.object({
       scannedMessages: z.number().int().nonnegative(),
+      scannedAssistantMessages: z.number().int().nonnegative().optional(),
       scannedSummaries: z.number().int().nonnegative(),
+      filteredChatter: z.number().int().nonnegative().optional(),
       truncated: z.boolean(),
       deduped: z.number().int().nonnegative(),
     }).strict(),
@@ -686,6 +695,13 @@ export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok'
       isolated: z.number().int().nonnegative(),
       ratio: z.number(),
     }).strict().optional(),
+    memorySummary: z.object({
+      decisionsProjected: z.number().int().nonnegative(),
+      decisionsCapped: z.number().int().nonnegative(),
+      environmentsPinned: z.number().int().nonnegative(),
+      environmentsUnpinned: z.number().int().nonnegative(),
+      invalidProbes: z.number().int().nonnegative(),
+    }).strict().optional(),
     readinessEnabled: z.boolean(),
     historyScan: z.object({
       enabled: z.boolean(),
@@ -697,6 +713,50 @@ export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok'
     code: z.string(),
     message: z.string(),
   }).strict(),
+])
+
+export const charterProjectMemoryListRequestSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+}).strict()
+
+export const charterProjectMemoryPromoteRequestSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+  itemId: z.string().min(1).max(128),
+}).strict()
+
+export const charterProjectMemoryRemoveRequestSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+  entryId: z.string().min(1).max(128),
+}).strict()
+
+export const charterProjectMemoryListResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    available: z.boolean(),
+    projectKey: z.string().min(1).max(128).optional(),
+    entries: z.array(projectMemoryEntrySchema),
+    limit: z.number().int().positive(),
+  }).strict(),
+  z.object({ ok: z.literal(false), code: charterErrorCodeSchema, message: z.string() }).strict(),
+])
+
+export const charterProjectMemoryPromoteResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    projectKey: z.string().min(1).max(128),
+    entry: projectMemoryEntrySchema,
+    deduplicated: z.boolean(),
+  }).strict(),
+  z.object({ ok: z.literal(false), code: charterErrorCodeSchema, message: z.string() }).strict(),
+])
+
+export const charterProjectMemoryRemoveResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    projectKey: z.string().min(1).max(128),
+    removed: z.boolean(),
+  }).strict(),
+  z.object({ ok: z.literal(false), code: charterErrorCodeSchema, message: z.string() }).strict(),
 ])
 
 export const charterDeltaStatusResultSchema = z.discriminatedUnion('ok', [
@@ -926,6 +986,15 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'charter/restoreRecord': (
       request: CharterRestoreRequest,
     ) => Promise<RemoteResult<CharterRecordOperationResult>>
+    'charter/projectMemoryList': (
+      request: { readonly sessionId: SessionId },
+    ) => Promise<RemoteResult<CharterProjectMemoryListResult>>
+    'charter/projectMemoryPromote': (
+      request: { readonly sessionId: SessionId; readonly itemId: string },
+    ) => Promise<RemoteResult<CharterProjectMemoryPromoteResult>>
+    'charter/projectMemoryRemove': (
+      request: { readonly sessionId: SessionId; readonly entryId: string },
+    ) => Promise<RemoteResult<CharterProjectMemoryRemoveResult>>
   }
 
   interface TypertRemoteNamespaceMap {
@@ -1012,6 +1081,15 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       restoreRecord: (
         request: CharterRestoreRequest,
       ) => Promise<RemoteResult<CharterRecordOperationResult>>
+      projectMemoryList: (
+        request: { readonly sessionId: SessionId },
+      ) => Promise<RemoteResult<CharterProjectMemoryListResult>>
+      projectMemoryPromote: (
+        request: { readonly sessionId: SessionId; readonly itemId: string },
+      ) => Promise<RemoteResult<CharterProjectMemoryPromoteResult>>
+      projectMemoryRemove: (
+        request: { readonly sessionId: SessionId; readonly entryId: string },
+      ) => Promise<RemoteResult<CharterProjectMemoryRemoveResult>>
     }
   }
 }
