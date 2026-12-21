@@ -90,7 +90,7 @@ const gaps = unique(matches(cssNoComments, /(?:^|[;{\s])(?:row-|column-)?gap\s*:
 const important = (cssNoComments.match(/!important/g) ?? []).length
 const hostVars = [...new Set([...cssNoComments.matchAll(/var\((--(?:dsw|ds|dsh)-[a-z0-9-]+)/g)].map(match => match[1]))].sort()
 
-const radiusAllowedRe = /^(?:var\(--dsw-radius-(?:sm|md|lg|panel)\)|999px|50%|0|inherit)$/
+const radiusAllowedRe = /^(?:var\(--dsw-radius-(?:sm|md|lg|panel)\)|var\(--ch-r-(?:sm|md|lg)\)|max\(var\(--dsw-radius-(?:sm|md|lg)\), \d+px\)|999px|50%|0|inherit)$/
 const radiusDisallowed = radii.filter(value => !radiusAllowedRe.test(value))
 const radiusNonPill = radii.filter(value => !['999px', '50%', '0', 'inherit'].includes(value))
 const radiusNonPillExceptPanel = radiusNonPill.filter(value => !value.includes('--dsw-radius-panel'))

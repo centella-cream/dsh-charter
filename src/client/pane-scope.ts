@@ -100,7 +100,7 @@ export interface PaneScope {
   readonly messageCanSave: boolean
   readonly messageCandidates: readonly import("../host/types.js").CharterMessageCandidate[]
   readonly messageDraft: string
-  readonly messageKind: "invariant" | "deliverable"
+  readonly messageKind: "invariant" | "deliverable" | "decision" | "environment"
   readonly messageMenuOpen: boolean
   readonly messageMenuRef: import("react").MutableRefObject<HTMLDivElement | null>
   readonly messageOverBudget: boolean
@@ -113,7 +113,7 @@ export interface PaneScope {
   readonly reviewLimit: number
   readonly selectedMessage: import("../host/types.js").CharterMessageCandidate | undefined
   readonly setMessageDraft: import("react").Dispatch<import("react").SetStateAction<string>>
-  readonly setMessageKind: import("react").Dispatch<import("react").SetStateAction<"invariant" | "deliverable">>
+  readonly setMessageKind: import("react").Dispatch<import("react").SetStateAction<"invariant" | "deliverable" | "decision" | "environment">>
   readonly setMessageMenuOpen: import("react").Dispatch<import("react").SetStateAction<boolean>>
   readonly setMessageSeq: import("react").Dispatch<import("react").SetStateAction<number | undefined>>
   readonly setProposalReasons: import("react").Dispatch<import("react").SetStateAction<Record<string, string>>>
@@ -171,4 +171,9 @@ export interface PaneScope {
   readonly validatorKind: "workspace.path-exists" | "workspace.file-digest" | "workspace.file-contains"
   readonly validatorPath: string
   readonly validatorRunning: boolean
+  readonly projectEntries: readonly import("../core/project-memory.js").CharterProjectMemoryEntry[]
+  readonly projectAvailable: boolean
+  readonly refreshProjectMemory: () => void
+  readonly promoteToProject: (itemId: string) => Promise<{ readonly ok: boolean; readonly deduplicated?: boolean; readonly message?: string }>
+  readonly removeProjectEntry: (entryId: string) => Promise<{ readonly ok: boolean; readonly message?: string }>
 }

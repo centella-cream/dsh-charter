@@ -31,6 +31,16 @@ export function graphTextScale(rootFontPx: number): number {
   return Math.min(2, Math.max(1, rootFontPx / GRAPH_BASE_ROOT_FONT_PX))
 }
 
+function progressPercent(progress: PlacedNode['progress']): number {
+  switch (progress) {
+    case 'done': return 100
+    case 'in-progress': return 55
+    case 'blocked': return 35
+    case 'cancelled': return 0
+    default: return 10
+  }
+}
+
 function nodeName(node: PlacedNode, t: DependencyGraphProps['t']): string {
   if (node.lane === 'execution') {
     const status = t(`deps.status.${node.executionDisplay ?? 'ready'}`)
@@ -48,20 +58,6 @@ function edgeName(edge: PlacedEdge, model: RelationGraphModel, t: DependencyGrap
   if (edge.kind === 'proposed') return t('deps.proposedEdgeAria', { from: left, to: right })
   if (edge.kind === 'supersedes') return t('deps.supersedesEdgeAria', { from: left, to: right })
   return t(edge.state === 'staged-added' ? 'deps.edgeAriaAdded' : edge.state === 'staged-removed' ? 'deps.edgeAriaRemoved' : 'deps.edgeAria', { from: left, to: right })
-}
-
-function nodeClass(node: PlacedNode): string {
-  return [
-    'charter-graph__node',
-    `is-${node.lane}`,
-    node.ghost === true ? 'is-ghost' : '',
-    node.lane === 'execution' ? `is-${node.executionDisplay ?? 'unknown'}` : '',
-    `is-${node.state}`,
-  ].filter(Boolean).join(' ')
-}
-
-function edgeClass(edge: PlacedEdge): string {
-  return `charter-graph__edge is-${edge.kind} is-${edge.state}`
 }
 
 function edgeMarker(edge: PlacedEdge): string {
@@ -108,6 +104,19 @@ function nodeFoot(node: PlacedNode, model: RelationGraphModel, t: DependencyGrap
   return staged ? `${base} · ${t('deps.stagedAdded')}` : base
 }
 
+/** Smooth horizontal cubic Bézier path spanning exact node boundaries. */
+function bezierPathFor(edge: PlacedEdge, byId: ReadonlyMap<string, PlacedNode>): string {
+  const from = byId.get(edge.from)
+  const to = byId.get(edge.to)
+  if (from === undefined || to === undefined) return edge.path
+  const x1 = from.x + from.w
+  const y1 = from.y + from.h / 2
+  const x2 = to.x
+  const y2 = to.y + to.h / 2
+  const dx = Math.max(2.2, Math.abs(x2 - x1) * 0.5)
+  return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
+}
+
 export function DependencyGraph({
   layout, model, focusId, activeKey, showSupersedes, editable,
   onFocus, onActiveKey, onShowSupersedes, onStageRequires, onLocateList, onProposal, t,
@@ -115,12 +124,52 @@ export function DependencyGraph({
   const groupRef = useRef<HTMLDivElement | null>(null)
   const key = activeKey ?? focusId ?? layout.traversal[0]
   const [inspector, setInspector] = useState<string | undefined>(undefined)
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | undefined>(undefined)
   const [zoom, setZoom] = useState(1)
   const [dragError, setDragError] = useState<string | null>(null)
-  const selectedNode = inspector === undefined ? undefined : layout.nodes.find(node => node.id === inspector)
+
+  const nodeById = useMemo(() => new Map(layout.nodes.map(node => [node.id, node])), [layout.nodes])
+  const selectedNode = inspector === undefined ? undefined : nodeById.get(inspector)
   const selectedEdge = inspector === undefined ? undefined : layout.edges.find(edge => edge.key === inspector)
-  const activeNode = key === undefined ? undefined : layout.nodes.find(node => node.id === key)
+  const activeNode = key === undefined ? undefined : nodeById.get(key)
   const activeEdge = key === undefined ? undefined : layout.edges.find(edge => edge.key === key)
+
+  // Highlight connected upstream + downstream subgraph on hover (or keyboard selection).
+  const highlightSeed = hoveredNodeId ?? (selectedNode?.id)
+  const { connectedNodes, connectedEdges } = useMemo(() => {
+    const nodes = new Set<string>()
+    const edges = new Set<string>()
+    if (highlightSeed === undefined) return { connectedNodes: nodes, connectedEdges: edges }
+    nodes.add(highlightSeed)
+    const walk = (direction: 'up' | 'down'): void => {
+      const queue = [highlightSeed]
+      const seen = new Set([highlightSeed])
+      while (queue.length > 0) {
+        const current = queue.shift()!
+        for (const edge of layout.edges) {
+          if (direction === 'up' && edge.to === current) {
+            edges.add(edge.key)
+            nodes.add(edge.from)
+            if (!seen.has(edge.from)) {
+              seen.add(edge.from)
+              queue.push(edge.from)
+            }
+          } else if (direction === 'down' && edge.from === current) {
+            edges.add(edge.key)
+            nodes.add(edge.to)
+            if (!seen.has(edge.to)) {
+              seen.add(edge.to)
+              queue.push(edge.to)
+            }
+          }
+        }
+      }
+    }
+    walk('up')
+    walk('down')
+    return { connectedNodes: nodes, connectedEdges: edges }
+  }, [highlightSeed, layout.edges])
+
   const inspectorLabel = selectedNode === undefined
     ? selectedEdge === undefined ? '' : edgeName(selectedEdge, model, t)
     : selectedNode.localKey ?? selectedNode.text
@@ -177,11 +226,8 @@ export function DependencyGraph({
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
-      if (inspector !== undefined) {
-        setInspector(undefined)
-      } else {
-        document.querySelector<HTMLElement>('.charter-graph__skip')?.focus()
-      }
+      if (inspector !== undefined) setInspector(undefined)
+      else document.querySelector<HTMLElement>('.charter-graph__skip')?.focus()
       return
     }
     if ((event.key === 'Delete' || event.key === 'Backspace') && key !== undefined) {
@@ -193,11 +239,7 @@ export function DependencyGraph({
       }
       return
     }
-    const next = graphNavigationTarget(
-      layout,
-      key ?? '',
-      event.key as Parameters<typeof graphNavigationTarget>[2],
-    )
+    const next = graphNavigationTarget(layout, key ?? '', event.key as Parameters<typeof graphNavigationTarget>[2])
     if (next === null || next === key) return
     event.preventDefault()
     event.stopPropagation()
@@ -206,7 +248,7 @@ export function DependencyGraph({
 
   const handleActivate = (targetKey: string): void => {
     onActiveKey(targetKey)
-    const node = layout.nodes.find(candidate => candidate.id === targetKey)
+    const node = nodeById.get(targetKey)
     if (node !== undefined) {
       onFocus(node.id)
       setInspector(node.id)
@@ -220,17 +262,13 @@ export function DependencyGraph({
     setInspector(targetKey)
   }
 
+  const projectedRequires = (id: string): readonly string[] => [...new Set(model.edges
+    .filter(edge => edge.kind === 'requires' && edge.to === id && edge.state !== 'staged-removed')
+    .map(edge => edge.from))]
+
   const removeRequires = (node: PlacedNode, id: string): void => {
     if (!editable) return
     onStageRequires(node.id, projectedRequires(node.id).filter(value => value !== id))
-  }
-
-  const projectedRequires = (id: string): readonly string[] => {
-    // Use the full semantic model, not the ego-cropped layout: a node at the
-    // depth boundary must still keep its prerequisites outside this view.
-    return [...new Set(model.edges
-      .filter(edge => edge.kind === 'requires' && edge.to === id && edge.state !== 'staged-removed')
-      .map(edge => edge.from))]
   }
 
   const addRequires = (node: PlacedNode, prerequisiteId: string): void => {
@@ -239,6 +277,8 @@ export function DependencyGraph({
     if (current.includes(prerequisiteId)) return
     onStageRequires(node.id, [...current, prerequisiteId])
   }
+
+  const isDimmingActive = highlightSeed !== undefined
 
   return (
     <section className="charter-graph" aria-labelledby="charter-dependency-graph-title">
@@ -270,8 +310,9 @@ export function DependencyGraph({
           </span>
         </div>
       </div>
+
       {dragError !== null && <div className="charter-notice charter-notice--warning" role="alert">{dragError}</div>}
-      {layout.edges.length === 0 && <p className="charter-hint charter-graph__hint">{t('deps.graphEmpty')}</p>}
+      {layout.edges.length === 0 && <p className="charter-hint">{t('deps.graphEmpty')}</p>}
       {layout.degraded.supersedesHidden && showSupersedes && <div className="charter-notice" role="status">{t('deps.graphDegradedSupersedes')}</div>}
       {layout.degraded.isolatedTooMany && <div className="charter-notice" role="status">{t('deps.graphIsolatedTooMany')}</div>}
       {layout.degraded.depthReduced && <div className="charter-notice" role="status">{t('deps.graphDegradedDepth')}</div>}
@@ -281,6 +322,7 @@ export function DependencyGraph({
           {t('deps.graphTooDense', { count: layout.navigables })}
         </div>
       )}
+
       {!layout.degraded.hidden && (
         <>
           <div
@@ -291,6 +333,7 @@ export function DependencyGraph({
             aria-label={t('deps.graphAria')}
             aria-describedby="charter-graph-keys"
             onKeyDown={handleKeyDown}
+            onMouseLeave={() => setHoveredNodeId(undefined)}
             onFocus={event => {
               if (event.target === event.currentTarget && key !== undefined) {
                 groupRef.current?.querySelector<HTMLElement>(`[data-graph-key="${CSS.escape(key)}"]`)?.focus()
@@ -302,141 +345,178 @@ export function DependencyGraph({
               data-graph-text-scale={textScale}
               style={{
                 width: `${(Math.max(layout.width, 1) * PX_PER_EM + GRAPH_PAD * 2) * textScale * zoom}px`,
-                height: `${Math.max(layout.height * PX_PER_EM_Y + GRAPH_PAD * 2, 360) * textScale * zoom}px`,
+                height: `${Math.max(layout.height * PX_PER_EM_Y + GRAPH_PAD * 2, 160) * textScale * zoom}px`,
               }}
             >
-            <div
-              className="charter-graph__canvas"
-              role="img"
-              aria-label={t('deps.graphAria')}
-              style={{
-                width: `${Math.max(layout.width, 1) * PX_PER_EM + GRAPH_PAD * 2}px`,
-                height: `${Math.max(layout.height * PX_PER_EM_Y + GRAPH_PAD * 2, 360)}px`,
-                transform: `scale(${textScale * zoom})`,
-                transformOrigin: 'top left',
-              }}
-            >
-              {lanes.map(lane => (
-                <span key={lane.lane} className="charter-graph__lane" style={{ top: `${lane.top}px` }} aria-hidden="true">
-                  {lane.label} <b>{lane.count}</b>
-                </span>
-              ))}
-              <svg
-                className="charter-graph__svg"
+              <div
+                className="charter-graph__canvas"
+                role="img"
+                aria-label={t('deps.graphAria')}
                 style={{
-                  left: `${GRAPH_PAD}px`,
-                  top: `${GRAPH_PAD}px`,
-                  width: `${Math.max(layout.width, 1) * PX_PER_EM}px`,
-                  height: `${Math.max(layout.height, 1) * PX_PER_EM_Y}px`,
+                  width: `${Math.max(layout.width, 1) * PX_PER_EM + GRAPH_PAD * 2}px`,
+                  height: `${Math.max(layout.height * PX_PER_EM_Y + GRAPH_PAD * 2, 160)}px`,
+                  transform: `scale(${textScale * zoom})`,
+                  transformOrigin: 'top left',
                 }}
-                viewBox={`0 0 ${Math.max(layout.width, 1)} ${Math.max(layout.height, 1)}`}
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                focusable="false"
               >
-                <defs>
-                  <marker id="charter-arrow-committed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--committed" d="M0,0 L8,4 L0,8 z" /></marker>
-                  <marker id="charter-arrow-staged" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--staged" d="M0,0 L8,4 L0,8 z" /></marker>
-                  <marker id="charter-arrow-removed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--removed" d="M0,0 L8,4 L0,8 z" /></marker>
-                  <marker id="charter-arrow-proposed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--proposed" d="M0,0 L8,4 L0,8 z" /></marker>
-                  <marker id="charter-arrow-history" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--history" d="M0,0 L8,4 L0,8 z" /></marker>
-                </defs>
-                {layout.edges.map(edge => (
-                  <g key={edge.key} className={edgeClass(edge)}>
-                    <path d={edge.path} className="charter-graph__edge-line" markerEnd={`url(#${edgeMarker(edge)})`} />
-                    {edge.state === 'staged-removed' && <path d={edge.path} className="charter-graph__edge-removed" />}
-                    <path
-                      d={edge.path}
-                      className="charter-graph__edgehit-path"
-                      onClick={() => handleActivate(edge.key)}
-                    />
-                  </g>
+                {lanes.map(lane => (
+                  <span key={lane.lane} className="charter-graph__lane" style={{ top: `${lane.top}px` }} aria-hidden="true">
+                    {lane.label} <b>{lane.count}</b>
+                  </span>
                 ))}
-              </svg>
-              {layout.nodes.map(node => (
-                <button
-                  key={node.id}
-                  type="button"
-                  className={nodeClass(node)}
-                  data-graph-key={node.id}
-                  tabIndex={-1}
-                  aria-label={nodeName(node, t)}
-                  aria-current={node.id === focusId ? 'true' : undefined}
+                <svg
+                  className="charter-graph__svg"
                   style={{
-                    left: `${GRAPH_PAD + node.x * PX_PER_EM}px`,
-                    top: `${GRAPH_PAD + node.y * PX_PER_EM_Y}px`,
-                    width: '184px',
-                    minHeight: `${GRAPH.touchTargetPx}px`,
+                    left: `${GRAPH_PAD}px`,
+                    top: `${GRAPH_PAD}px`,
+                    width: `${Math.max(layout.width, 1) * PX_PER_EM}px`,
+                    height: `${Math.max(layout.height, 1) * PX_PER_EM_Y}px`,
                   }}
-                  draggable={editable && node.lane === 'execution'}
-                  onDragStart={event => {
-                    if (!editable || node.lane !== 'execution') return
-                    setDragError(null)
-                    event.dataTransfer.setData('text/plain', node.id)
-                    event.dataTransfer.effectAllowed = 'link'
-                  }}
-                  onDragOver={event => {
-                    if (!editable || node.lane !== 'execution') return
-                    event.preventDefault()
-                    event.dataTransfer.dropEffect = 'link'
-                  }}
-                  onDrop={event => {
-                    if (!editable || node.lane !== 'execution') return
-                    event.preventDefault()
-                    const source = event.dataTransfer.getData('text/plain')
-                    if (source === '') return
-                    if (source === node.id) {
-                      setDragError(t('deps.dropInvalidSelf'))
-                      return
-                    }
-                    if (projectedRequires(node.id).includes(source)) {
-                      setDragError(t('deps.dropInvalidDuplicate'))
-                      return
-                    }
-                    addRequires(node, source)
-                  }}
-                  onFocus={() => onActiveKey(node.id)}
-                  onClick={() => handleActivate(node.id)}
+                  viewBox={`0 0 ${Math.max(layout.width, 1)} ${Math.max(layout.height, 1)}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                  focusable="false"
                 >
-                  <span className="charter-graph__nodehead">
-                    <span className="charter-graph__nodekey">
-                      {node.lane === 'execution' ? node.localKey : node.lane === 'history' ? t('deps.historyKicker') : t('deps.candidateKicker')}
-                    </span>
-                    <span className={`charter-tag charter-tag--${nodeChip(node).tone}`}>
-                      {t(nodeChip(node).labelKey as never)}
-                    </span>
-                  </span>
-                  <span className="charter-graph__nodetext" title={node.text}>{node.text}</span>
-                  <span className="charter-graph__nodefoot">
-                    {nodeFoot(node, model, t)}
-                    {node.candidateCycle === true ? ` · ${t('deps.candidateCycle')}` : ''}
-                  </span>
-                </button>
-              ))}
-              {layout.edges.map(edge => (
-                <button
-                  key={`hit-${edge.key}`}
-                  type="button"
-                  className="charter-graph__edgehit"
-                  data-graph-key={edge.key}
-                  tabIndex={-1}
-                  aria-label={edgeName(edge, model, t)}
-                  title={edgeName(edge, model, t)}
-                  style={(() => { const hit = edgeHitStyle(edge, layout); return hit === null ? { left: 0, top: 0, width: 44 } : { left: `${hit.left}px`, top: `${hit.top}px`, width: `${hit.width}px`, transform: `translate(-50%, -50%) rotate(${hit.angle}deg)` } })()}
-                  onClick={() => handleActivate(edge.key)}
-                />
-              ))}
-            </div>
+                  <defs>
+                    <marker id="charter-arrow-committed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--committed" d="M0,0 L8,4 L0,8 z" /></marker>
+                    <marker id="charter-arrow-staged" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--staged" d="M0,0 L8,4 L0,8 z" /></marker>
+                    <marker id="charter-arrow-removed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--removed" d="M0,0 L8,4 L0,8 z" /></marker>
+                    <marker id="charter-arrow-proposed" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--proposed" d="M0,0 L8,4 L0,8 z" /></marker>
+                    <marker id="charter-arrow-history" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path className="charter-graph__arrow charter-graph__arrow--history" d="M0,0 L8,4 L0,8 z" /></marker>
+                  </defs>
+                  {layout.edges.map(edge => {
+                    const bezier = bezierPathFor(edge, nodeById)
+                    const highlighted = isDimmingActive && connectedEdges.has(edge.key)
+                    const dimmed = isDimmingActive && !connectedEdges.has(edge.key)
+                    const classes = [
+                      'charter-graph__edge',
+                      `is-${edge.kind}`,
+                      `is-${edge.state}`,
+                      highlighted ? 'is-highlighted' : '',
+                      dimmed ? 'is-dimmed' : '',
+                    ].filter(Boolean).join(' ')
+                    return (
+                      <g key={edge.key} className={classes}>
+                        <path d={bezier} className="charter-graph__edge-line" markerEnd={`url(#${edgeMarker(edge)})`} />
+                        {edge.state === 'staged-removed' && <path d={bezier} className="charter-graph__edge-removed" />}
+                        <path d={bezier} className="charter-graph__edgehit-path" onClick={() => handleActivate(edge.key)} />
+                      </g>
+                    )
+                  })}
+                </svg>
+
+                {layout.nodes.map(node => {
+                  const pct = progressPercent(node.progress)
+                  const dimmed = isDimmingActive && !connectedNodes.has(node.id)
+                  const classes = [
+                    'charter-graph__node',
+                    `is-${node.lane}`,
+                    node.ghost === true ? 'is-ghost' : '',
+                    node.lane === 'execution' ? `is-${node.executionDisplay ?? 'unknown'}` : '',
+                    `is-${node.state}`,
+                    dimmed ? 'is-dimmed' : '',
+                  ].filter(Boolean).join(' ')
+                  return (
+                    <button
+                      key={node.id}
+                      type="button"
+                      className={classes}
+                      data-graph-key={node.id}
+                      tabIndex={-1}
+                      aria-label={nodeName(node, t)}
+                      aria-current={node.id === focusId ? 'true' : undefined}
+                      style={{
+                        left: `${GRAPH_PAD + node.x * PX_PER_EM}px`,
+                        top: `${GRAPH_PAD + node.y * PX_PER_EM_Y}px`,
+                        width: '188px',
+                        minHeight: `${GRAPH.touchTargetPx}px`,
+                      }}
+                      draggable={editable && node.lane === 'execution'}
+                      onDragStart={event => {
+                        if (!editable || node.lane !== 'execution') return
+                        setDragError(null)
+                        event.dataTransfer.setData('text/plain', node.id)
+                        event.dataTransfer.effectAllowed = 'link'
+                      }}
+                      onDragOver={event => {
+                        if (!editable || node.lane !== 'execution') return
+                        event.preventDefault()
+                        event.dataTransfer.dropEffect = 'link'
+                      }}
+                      onDrop={event => {
+                        if (!editable || node.lane !== 'execution') return
+                        event.preventDefault()
+                        const source = event.dataTransfer.getData('text/plain')
+                        if (source === '') return
+                        if (source === node.id) {
+                          setDragError(t('deps.dropInvalidSelf'))
+                          return
+                        }
+                        if (projectedRequires(node.id).includes(source)) {
+                          setDragError(t('deps.dropInvalidDuplicate'))
+                          return
+                        }
+                        addRequires(node, source)
+                      }}
+                      onMouseEnter={() => setHoveredNodeId(node.id)}
+                      onFocus={() => { onActiveKey(node.id); setHoveredNodeId(node.id) }}
+                      onBlur={() => setHoveredNodeId(undefined)}
+                      onClick={() => handleActivate(node.id)}
+                    >
+                      <span className="charter-graph__nodehead">
+                        <span className="charter-graph__nodekey">
+                          <span className={`charter-graph__nodedot is-${node.executionDisplay ?? 'ready'}`} aria-hidden="true" />
+                          {node.lane === 'execution' ? node.localKey : node.lane === 'history' ? t('deps.historyKicker') : t('deps.candidateKicker')}
+                        </span>
+                        <span className={`charter-tag charter-tag--${nodeChip(node).tone}`}>
+                          {t(nodeChip(node).labelKey as never)}
+                        </span>
+                      </span>
+                      <span className="charter-graph__nodetext" title={node.text}>{node.text}</span>
+                      <span className="charter-graph__nodefoot">
+                        {nodeFoot(node, model, t)}
+                        {node.candidateCycle === true ? ` · ${t('deps.candidateCycle')}` : ''}
+                      </span>
+                      {node.lane === 'execution' && (
+                        <span className={`charter-graph__nodebar${node.progress === 'done' ? ' is-done' : ''}`} aria-hidden="true">
+                          <span style={{ width: `${pct}%` }} />
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+
+                {layout.edges.map(edge => (
+                  <button
+                    key={`hit-${edge.key}`}
+                    type="button"
+                    className="charter-graph__edgehit"
+                    data-graph-key={edge.key}
+                    tabIndex={-1}
+                    aria-label={edgeName(edge, model, t)}
+                    title={edgeName(edge, model, t)}
+                    style={(() => {
+                      const hit = edgeHitStyle(edge, layout)
+                      return hit === null
+                        ? { left: 0, top: 0, width: 44 }
+                        : { left: `${hit.left}px`, top: `${hit.top}px`, width: `${hit.width}px`, transform: `translate(-50%, -50%) rotate(${hit.angle}deg)` }
+                    })()}
+                    onClick={() => handleActivate(edge.key)}
+                  />
+                ))}
+              </div>
             </div>
           </div>
+
           <div className="charter-graph__legend">
-            <span><i className="charter-graph__swatch charter-graph__swatch--committed" aria-hidden="true" />{t('deps.legendCommitted')}</span>
+            <span><i className="charter-graph__swatch" aria-hidden="true" />{t('deps.legendCommitted')}</span>
             <span><i className="charter-graph__swatch charter-graph__swatch--staged" aria-hidden="true" />{t('deps.legendStaged')}</span>
             <span><i className="charter-graph__swatch charter-graph__swatch--proposed" aria-hidden="true" />{t('deps.legendProposed')}</span>
             {layout.edges.some(edge => edge.kind === 'supersedes') && (
               <span><i className="charter-graph__swatch charter-graph__swatch--history" aria-hidden="true" />{t('deps.legendHistory')}</span>
             )}
           </div>
+
           <div className="charter-graph__footer">
             {(selectedNode?.lane === 'execution'
               || (selectedEdge !== undefined && model.nodes.find(node => node.id === selectedEdge.to)?.lane === 'execution')) && (
@@ -446,7 +526,9 @@ export function DependencyGraph({
             )}
             <span role="status" className="charter-sr-only">{liveLabel}</span>
           </div>
+
           <p className="charter-graph__note">{t('deps.graphNote')}</p>
+
           {(selectedNode !== undefined || selectedEdge !== undefined) && (
             <aside className="charter-graph__inspector" aria-label={t('deps.inspectorTitle', { key: inspectorLabel })}>
               {selectedNode !== undefined && (
@@ -462,16 +544,16 @@ export function DependencyGraph({
                     {selectedNode.lane === 'execution' && (
                       <>
                         <span className="charter-graph__inspectorlabel">{t('deps.inspectorRequires')}</span>
-                        {projectedRequires(selectedNode.id).length === 0
-                          ? <span className="charter-graph__inspectormuted">{t('deps.noRequires')}</span>
-                          : projectedRequires(selectedNode.id).map(id => {
-                              const label = model.nodes.find(node => node.id === id)?.localKey ?? id
-                              return (
-                                <button key={id} type="button" className="charter-tag charter-tag--outline" onClick={() => removeRequires(selectedNode, id)} disabled={!editable}>
-                                  {t('deps.removeRequires', { key: label })}
-                                </button>
-                              )
-                            })}
+                        {projectedRequires(selectedNode.id).length === 0 ? (
+                          <span className="charter-graph__inspectormuted">{t('deps.noRequires')}</span>
+                        ) : projectedRequires(selectedNode.id).map(id => {
+                          const label = model.nodes.find(node => node.id === id)?.localKey ?? id
+                          return (
+                            <button key={id} type="button" className="charter-tag charter-tag--outline" onClick={() => removeRequires(selectedNode, id)} disabled={!editable}>
+                              {t('deps.removeRequires', { key: label })}
+                            </button>
+                          )
+                        })}
                       </>
                     )}
                     {selectedNode.state !== 'unchanged' && (

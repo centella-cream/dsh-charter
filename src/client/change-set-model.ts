@@ -162,6 +162,20 @@ export function opDiff(op: CharterOp, context: ChangeSetDiffContext): ChangeSetO
         after: null,
         afterLabel: { key: 'changeset.prerequisites', params: { count: op.requires.length } },
       }
+    case 'item.pin':
+      return {
+        before: beforeItem?.text ?? null,
+        after: null,
+        afterLabel: { key: op.pinned ? 'facts.pinned' : 'facts.unpinned' },
+      }
+    case 'item.probe.set':
+      return {
+        before: beforeItem?.text ?? null,
+        after: null,
+        afterLabel: op.probe === null
+          ? { key: 'facts.probeCleared' }
+          : { key: 'facts.probeBound', params: { path: op.probe.path } },
+      }
     default:
       return { before: null, after: null }
   }

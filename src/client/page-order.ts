@@ -26,6 +26,7 @@ export const PAGE_ORDER = {
   diagnostics: {
     contextPreview: -1,
     execution: 10,
+    memory: 15,
   },
 } as const
 

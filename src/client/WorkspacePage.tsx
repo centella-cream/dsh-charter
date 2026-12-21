@@ -1,12 +1,26 @@
-import { useState } from 'react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import type { CharterItem, ValidatorSpecSchema } from '../core/schemas.js'
+import { validatorSpecSchema } from '../core/schemas.js'
 import type { PaneScope } from './pane-scope.js'
-import { ActionButton, ErrorDetails, TextEditor } from './pane-ui.js'
-import { bootstrapProblemText, normalizedBytes, normalizedNonEmpty } from './pane-format.js'
+import { ActionButton, ErrorDetails, StatusTag, TextEditor } from './pane-ui.js'
+import { bootstrapProblemText, normalizedBytes, normalizedNonEmpty, shortText } from './pane-format.js'
 import { PAGE_ORDER } from './page-order.js'
 import { DependencyGraph } from './DependencyGraph.js'
 import type { CharterLocaleKey } from './locales.js'
-import { shortText } from './pane-format.js'
+
+function factBadge(item: CharterItem): {
+  readonly agentRole?: string
+  readonly originProjectEntryId?: string
+  readonly pinned?: true
+  readonly probe?: ValidatorSpecSchema
+} {
+  return {
+    ...('agentRole' in item && item.agentRole !== undefined ? { agentRole: item.agentRole } : {}),
+    ...('originProjectEntryId' in item && item.originProjectEntryId !== undefined ? { originProjectEntryId: item.originProjectEntryId } : {}),
+    ...((item.kind === 'decision' || item.kind === 'environment') && item.pinned === true ? { pinned: true as const } : {}),
+    ...(item.kind === 'environment' && item.probe !== undefined ? { probe: item.probe } : {}),
+  }
+}
 
 export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNode {
   const {
@@ -47,6 +61,8 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
     planInvalid,
     projectedItems,
     projectedObjective,
+    projectEntries,
+    promoteToProject,
     relationFocusId,
     relationGraph,
     relationGraphAvailable,
@@ -67,28 +83,94 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
     view,
   } = scope
   const [composer, setComposer] = useState<'invariant' | 'deliverable' | null>(null)
+  const [factComposerOpen, setFactComposerOpen] = useState(false)
   const [factKind, setFactKind] = useState<'decision' | 'environment'>('decision')
   const [factText, setFactText] = useState('')
   const [showOriginal, setShowOriginal] = useState(false)
+  const [saveNotice, setSaveNotice] = useState<{ readonly id: string; readonly text: string } | null>(null)
+  const [probeEditorId, setProbeEditorId] = useState<string | null>(null)
+  const [probeKind, setProbeKind] = useState<'workspace.path-exists' | 'workspace.file-digest' | 'workspace.file-contains'>('workspace.path-exists')
+  const [probePath, setProbePath] = useState('')
+  const [probeValue, setProbeValue] = useState('')
+  const [probeError, setProbeError] = useState<string | null>(null)
+
   const invariantSummary = t('counts.summary', { active: activeInvariants.length, pending: pendingInvariants.length })
   const deliverableSummary = t('counts.summary', { active: activeDeliverables.length, pending: pendingDeliverables.length })
   const pathKeys = dependencyPlan
     .map(row => dependencyByItemId.get(row.id)?.localKey)
     .filter((key): key is string => key !== undefined)
 
-  const addComposer = (kind: 'invariant' | 'deliverable'): void => {
-    setComposer(kind)
-  }
-  // 0.4.0 E2: execution-memory facts (decision/environment) with inline edit.
-  const factItems = view.items.filter(item =>
+  const factItems = projectedItems.filter(item =>
     (item.kind === 'decision' || item.kind === 'environment')
     && item.review === 'accepted' && item.lifecycle === 'current')
+
+  const showBootstrapBanner = bootstrapPhase === 'checking'
+    || bootstrapPhase === 'failed'
+    || bootstrapPhase === 'unavailable'
+    || bootstrapPhase === 'not-live'
+    || (bootstrapPhase === 'no-summary' && !showEmpty)
+
+  const handleSaveToProject = async (itemId: string): Promise<void> => {
+    const result = await promoteToProject(itemId)
+    if (result.ok) {
+      setSaveNotice({ id: itemId, text: result.deduplicated ? t('project.updated') : t('project.saved') })
+    } else {
+      setSaveNotice({ id: itemId, text: result.message ?? t('project.unavailable') })
+    }
+  }
+
+  const openProbeEditor = (item: CharterItem): void => {
+    if (item.kind !== 'environment') return
+    if (probeEditorId === item.id) {
+      setProbeEditorId(null)
+      setProbeError(null)
+      return
+    }
+    setProbeEditorId(item.id)
+    setProbeError(null)
+    if (item.probe !== undefined) {
+      setProbeKind(item.probe.kind)
+      setProbePath(item.probe.path)
+      setProbeValue(
+        item.probe.kind === 'workspace.file-digest'
+          ? item.probe.expectedDigest
+          : item.probe.kind === 'workspace.file-contains' ? item.probe.contains : '',
+      )
+    } else {
+      setProbeKind('workspace.path-exists')
+      setProbePath('')
+      setProbeValue('')
+    }
+  }
+
+  const saveProbe = (itemId: string): void => {
+    const trimmedPath = probePath.trim()
+    const trimmedVal = probeValue.trim()
+    const raw = probeKind === 'workspace.path-exists'
+      ? { kind: probeKind, path: trimmedPath }
+      : probeKind === 'workspace.file-digest'
+        ? { kind: probeKind, path: trimmedPath, expectedDigest: trimmedVal }
+        : { kind: probeKind, path: trimmedPath, contains: probeValue }
+    const parsed = validatorSpecSchema.safeParse(raw)
+    if (!parsed.success) {
+      setProbeError(
+        probeKind === 'workspace.file-digest' && !/^sha256:[a-f0-9]{64}$/u.test(trimmedVal)
+          ? t('facts.probeErrDigest')
+          : probeKind === 'workspace.file-contains' && (probeValue.length === 0 || normalizedBytes(probeValue) > 512)
+            ? t('facts.probeErrContains')
+            : t('facts.probeErrPath'),
+      )
+      return
+    }
+    setProbeError(null)
+    draft.stage(view, { type: 'item.probe.set', itemId, probe: parsed.data })
+    setProbeEditorId(null)
+  }
 
   return (
     <>
       {bootstrapPhase === 'checking' && <div className="charter-notice" role="status">{t('bootstrap.loading')}</div>}
-      {(bootstrapPhase === 'failed' || bootstrapPhase === 'unavailable'
-        || bootstrapPhase === 'no-summary' || bootstrapPhase === 'not-live') && (
+      {showBootstrapBanner && bootstrapPhase !== 'checking' && (
         <div className="charter-notice">
           <span role="status">
             {bootstrapProblemText(bootstrapProblem, t)
@@ -112,8 +194,16 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
             <ActionButton variant="primary" disabled={!editable} onClick={() => goSection('objective')}>
               {t('objective.set')}
             </ActionButton>
-            <ActionButton disabled={!editable} onClick={() => goSection('invariants')}>
+            <ActionButton variant="outline" disabled={!editable} onClick={() => goSection('invariants')}>
               {t('composer.addInvariant')}
+            </ActionButton>
+            {projectEntries.length > 0 && (
+              <ActionButton variant="outline" onClick={openHistory}>
+                {t('empty.importProject', { count: projectEntries.length })}
+              </ActionButton>
+            )}
+            <ActionButton variant="ghost" onClick={openHistory}>
+              {t('empty.scanHistory')}
             </ActionButton>
           </div>
         </div>
@@ -195,7 +285,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           </div>
           {currentInvariants.length > 0 && (
             <div className="charter-cardtools">
-              <ActionButton variant="outline" disabled={!editable} onClick={() => addComposer('invariant')}>
+              <ActionButton variant="outline" disabled={!editable} onClick={() => setComposer('invariant')}>
                 + {t('composer.addInvariant')}
               </ActionButton>
             </div>
@@ -204,7 +294,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
         <div className="charter-list">
           {renderItems(currentInvariants, historyInvariants, 'invariants.empty', 'invariants')}
           {currentInvariants.length === 0 && (
-            <button type="button" className="charter-empty-row" disabled={!editable} onClick={() => addComposer('invariant')}>
+            <button type="button" className="charter-empty-row" disabled={!editable} onClick={() => setComposer('invariant')}>
               + {t('composer.addInvariant')}
             </button>
           )}
@@ -251,24 +341,162 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
       <section id="charter-facts" className="charter-section" style={{ order: PAGE_ORDER.workspace.facts }}>
         <div className="charter-cardhead">
           <div className="charter-cardtitle">
-            <span className="charter-kicker">{t('facts.kicker')}</span>
             <h3>{t('facts.title')}</h3>
+            <span className="charter-count">{factItems.length}</span>
           </div>
+          {editable && (
+            <div className="charter-cardtools">
+              <ActionButton variant="outline" onClick={() => setFactComposerOpen(open => !open)}>
+                {factComposerOpen ? t('facts.collapseToggle') : t('facts.addToggle')}
+              </ActionButton>
+            </div>
+          )}
         </div>
-        <p className="charter-hint">{t('facts.body')}</p>
-        {factItems.length > 0 && (<ul className="charter-list">
-          {factItems.map(item => (<li key={item.id} className="charter-row">
-              <span className="charter-row__text">{item.text}</span>
-              <span className="charter-row__meta">{item.kind === 'decision' ? t('facts.addDecision') : t('facts.addEnvironment')}{item.inferred === true ? ` · ${t('history.inferred')}` : ''}</span>
-              <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.openEditor({ kind: 'edit', item }, view)}>
-                {t('facts.edit')}
-              </ActionButton>
-              <ActionButton variant="outline" disabled={!editable || saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'item.archive', itemId: item.id })}>
-                {t('item.archive')}
-              </ActionButton>
-            </li>))}
-        </ul>)}
-        {editable && (
+        <p className="charter-copy">{t('facts.body')}</p>
+        {factItems.length === 0 ? (
+          <p className="charter-empty">{t('facts.empty')}</p>
+        ) : (
+          <ul className="charter-list">
+            {factItems.map(item => {
+              const meta = factBadge(item as unknown as CharterItem)
+              const validityState = item.validity?.state ?? 'unassessed'
+              return (
+                <li key={item.id} className={`charter-row${item.staged ? ' is-staged' : ''}`}>
+                  <div className="charter-row__body">
+                    <span className="charter-row__text">{item.text}</span>
+                    <span className="charter-item__sub">
+                      <StatusTag tone="quiet">
+                        {item.kind === 'decision' ? t('kinds.decision') : t('kinds.environment')}
+                      </StatusTag>
+                      {item.staged && <StatusTag tone="info">{t('tag.staged')}</StatusTag>}
+                      {meta.pinned && <StatusTag tone="info">{t('facts.pinned')}</StatusTag>}
+                      {meta.agentRole !== undefined && (
+                        <span className="charter-agent-pill">{t('project.agentRole', { role: meta.agentRole })}</span>
+                      )}
+                      {meta.originProjectEntryId !== undefined && (
+                        <StatusTag tone="success">{t('project.fromProject')}</StatusTag>
+                      )}
+                      {item.inferred === true && <StatusTag tone="warning">{t('history.inferred')}</StatusTag>}
+                      {meta.probe !== undefined && (
+                        <StatusTag tone={validityState === 'valid' ? 'success' : validityState === 'invalid' ? 'danger' : 'warning'}>
+                          {validityState === 'valid'
+                            ? t('facts.probeValid')
+                            : validityState === 'invalid'
+                              ? t('facts.probeInvalid')
+                              : validityState === 'stale'
+                                ? t('facts.probeStale')
+                                : validityState === 'unknown'
+                                  ? t('facts.probeUnknown')
+                                  : t('facts.probeBound', { path: meta.probe.path })}
+                        </StatusTag>
+                      )}
+                    </span>
+                    {item.evidence !== undefined && item.evidence.length > 0 && item.evidence[0]?.excerpt && (
+                      <details className="charter-evidence-details">
+                        <summary>{t('facts.evidenceToggle')}</summary>
+                        <pre>{item.evidence[0].excerpt}</pre>
+                      </details>
+                    )}
+                    {saveNotice?.id === item.id && (
+                      <span className="charter-hint" role="status">{saveNotice.text}</span>
+                    )}
+                  </div>
+                  <div className="charter-row__actions">
+                    {item.staged && item.unstageTarget !== null && (
+                      <ActionButton
+                        variant="outline"
+                        disabled={!editable || saving || unknownBlocked}
+                        onClick={() => draft.unstage(item.unstageTarget ?? item.id)}
+                      >
+                        {t('item.unstage')}
+                      </ActionButton>
+                    )}
+                    <ActionButton
+                      variant="ghost"
+                      disabled={!editable || saving || unknownBlocked}
+                      onClick={() => draft.stage(view, { type: 'item.pin', itemId: item.id, pinned: meta.pinned !== true })}
+                    >
+                      {meta.pinned ? t('facts.unpin') : t('facts.pin')}
+                    </ActionButton>
+                    {item.kind === 'environment' && (
+                      <ActionButton
+                        variant="ghost"
+                        disabled={!editable || saving || unknownBlocked}
+                        onClick={() => openProbeEditor(item as unknown as CharterItem)}
+                      >
+                        {meta.probe !== undefined ? t('facts.probeEdit') : t('facts.probeBind')}
+                      </ActionButton>
+                    )}
+                    <ActionButton
+                      variant="ghost"
+                      disabled={!editable || saving || unknownBlocked}
+                      onClick={() => { void handleSaveToProject(item.id) }}
+                    >
+                      {t('project.save')}
+                    </ActionButton>
+                    <ActionButton
+                      variant="outline"
+                      disabled={!editable || saving || unknownBlocked}
+                      onClick={() => draft.openEditor({ kind: 'edit', item: item as unknown as CharterItem }, view)}
+                    >
+                      {t('facts.edit')}
+                    </ActionButton>
+                    <ActionButton
+                      variant="ghost"
+                      disabled={!editable || saving || unknownBlocked}
+                      onClick={() => draft.stage(view, { type: 'item.archive', itemId: item.id })}
+                    >
+                      {t('item.archive')}
+                    </ActionButton>
+                  </div>
+                  {probeEditorId === item.id && item.kind === 'environment' && (
+                    <div className="charter-inlineeditor">
+                      <div className="charter-validator__row">
+                        <label className="charter-validator__field">
+                          <span className="charter-fieldlabel">{t('facts.probeKindLabel')}</span>
+                          <select value={probeKind} onChange={event => setProbeKind(event.target.value as typeof probeKind)}>
+                            <option value="workspace.path-exists">{t('validators.kind.path-exists')}</option>
+                            <option value="workspace.file-digest">{t('validators.kind.file-digest')}</option>
+                            <option value="workspace.file-contains">{t('validators.kind.file-contains')}</option>
+                          </select>
+                        </label>
+                        <label className="charter-validator__field">
+                          <span className="charter-fieldlabel">{t('facts.probePath')}</span>
+                          <input value={probePath} placeholder="package.json" onChange={event => setProbePath(event.target.value)} />
+                        </label>
+                      </div>
+                      {probeKind !== 'workspace.path-exists' && (
+                        <label className="charter-validator__field">
+                          <span className="charter-fieldlabel">
+                            {probeKind === 'workspace.file-digest' ? t('facts.probeValueDigest') : t('facts.probeValueContains')}
+                          </span>
+                          <input
+                            value={probeValue}
+                            placeholder={probeKind === 'workspace.file-digest' ? 'sha256:...' : t('facts.probeValue')}
+                            onChange={event => setProbeValue(event.target.value)}
+                          />
+                        </label>
+                      )}
+                      {probeError !== null && <span className="charter-warningline" role="alert">{probeError}</span>}
+                      <div className="charter-editor__actions">
+                        <ActionButton variant="outline" onClick={() => saveProbe(item.id)}>{t('facts.probeSave')}</ActionButton>
+                        {item.probe !== undefined && (
+                          <ActionButton variant="ghost" onClick={() => { draft.stage(view, { type: 'item.probe.set', itemId: item.id, probe: null }); setProbeEditorId(null) }}>
+                            {t('facts.probeClear')}
+                          </ActionButton>
+                        )}
+                        <ActionButton variant="ghost" onClick={() => { setProbeEditorId(null); setProbeError(null) }}>
+                          {t('facts.probeCancel')}
+                        </ActionButton>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+        {editable && factComposerOpen && (
           <div className="charter-add">
             <div className="charter-messageproposal__kind" role="group" aria-label={t('facts.title')}>
               <button type="button" className={`charter-messageproposal__choice${factKind === 'decision' ? ' is-active' : ''}`} aria-pressed={factKind === 'decision'} onClick={() => setFactKind('decision')}>
@@ -287,15 +515,16 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
               onKeyDown={event => {
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault()
-                  draft.addItem(view, factKind, factText, () => setFactText(''))
+                  draft.addItem(view, factKind, factText, () => { setFactText(''); setFactComposerOpen(false) })
                 }
               }}
             />
             {factText.trim().length > 0 && (
               <div className="charter-add__foot">
-                <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.addItem(view, factKind, factText, () => setFactText(''))}>
+                <ActionButton variant="primary" disabled={saving || unknownBlocked} onClick={() => draft.addItem(view, factKind, factText, () => { setFactText(''); setFactComposerOpen(false) })}>
                   {factKind === 'decision' ? t('facts.addDecision') : t('facts.addEnvironment')}
                 </ActionButton>
+                <ActionButton variant="ghost" onClick={() => setFactComposerOpen(false)}>{t('facts.probeCancel')}</ActionButton>
               </div>
             )}
           </div>
@@ -313,7 +542,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
         <section id="charter-execution" className="charter-section" style={{ order: PAGE_ORDER.workspace.execution }}>
           <details className="charter-disclosure">
             <summary>
-              <span className="charter-disclosure__caret" aria-hidden="true">▶</span>
+              <span className="charter-disclosure__caret" aria-hidden="true">▸</span>
               <h3 id="charter-dependency-title">{t('deps.executionPath')}</h3>
               <span className="charter-pathline">
                 {pathKeys.length > 0 ? pathKeys.join(' → ') : t('deps.noRequires')}
@@ -425,7 +654,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           </div>
           {currentDeliverables.length > 0 && (
             <div className="charter-cardtools">
-              <ActionButton variant="outline" disabled={!editable} onClick={() => addComposer('deliverable')}>
+              <ActionButton variant="outline" disabled={!editable} onClick={() => setComposer('deliverable')}>
                 + {t('composer.addDeliverable')}
               </ActionButton>
             </div>
@@ -434,7 +663,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
         <div className="charter-list">
           {renderItems(currentDeliverables, historyDeliverables, 'deliverables.empty', 'deliverables')}
           {currentDeliverables.length === 0 && (
-            <button type="button" className="charter-empty-row" disabled={!editable} onClick={() => addComposer('deliverable')}>
+            <button type="button" className="charter-empty-row" disabled={!editable} onClick={() => setComposer('deliverable')}>
               + {t('composer.addDeliverable')}
             </button>
           )}
@@ -470,7 +699,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
         )}
         {editor !== null && editor.kind !== 'objective' && deliverables.some(item => item.id === editor.item.id) && (
           <div className="charter-inlineeditor">
-            <TextEditor value={editorText} onChange={value => draft.setEditorText(value)} onSave={() => draft.saveEditor(view)} onCancel={() => draft.closeEditor()} maxBytes={view.limits.maxItemBytes} previousBytes={editor.kind === 'edit' ? normalizedBytes(editor.item.text) : undefined} label={t('editor.deliverableAria')} t={t} />
+            <TextEditor value={editorText} onChange={value => draft.setEditorText(value)} onSave={() => draft.saveEditor(view)} onCancel={() => draft.closeEditor()} maxBytes={view.limits.maxItemBytes} previousBytes={editor.kind === 'edit' ? normalizedBytes(editor.item.text) : undefined} label={t('editor.deliverableAria')} t={(key, values) => t(key as CharterLocaleKey, values)} />
           </div>
         )}
       </section>

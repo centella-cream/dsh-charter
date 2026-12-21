@@ -28,7 +28,13 @@ export interface ProjectedItem extends PromptItem {
   readonly progress?: DeliverableProgress
   readonly requires?: readonly string[]
   readonly proposedRequires?: readonly string[]
+  readonly pinned?: true
+  readonly inferred?: true
+  readonly probe?: import('../core/schemas.js').ValidatorSpecSchema
+  readonly proposedSupersedes?: string
   readonly contentModified?: boolean
+  readonly agentRole?: string
+  readonly originProjectEntryId?: string
   readonly origin?: CharterItem['origin']
   readonly createdRevision?: number
 }
@@ -133,7 +139,15 @@ function fromItem(item: CharterItem): ProjectedItem {
       ...(item.requires === undefined ? {} : { requires: item.requires }),
       ...(item.proposedRequires === undefined ? {} : { proposedRequires: item.proposedRequires }),
     } : {}),
+    ...(item.kind === 'decision' || item.kind === 'environment' ? {
+      ...(item.inferred === true ? { inferred: true as const } : {}),
+      ...(item.pinned === true ? { pinned: true as const } : {}),
+      ...(item.kind === 'environment' && item.probe !== undefined ? { probe: { ...item.probe } } : {}),
+      ...(item.proposedSupersedes === undefined ? {} : { proposedSupersedes: item.proposedSupersedes }),
+    } : {}),
     ...(item.contentModified === true ? { contentModified: true } : {}),
+    ...('agentRole' in item && item.agentRole !== undefined ? { agentRole: item.agentRole } : {}),
+    ...('originProjectEntryId' in item && item.originProjectEntryId !== undefined ? { originProjectEntryId: item.originProjectEntryId } : {}),
     staged: false,
     synthetic: false,
   }
@@ -320,6 +334,30 @@ export function projectView(view: CharterView, ops: readonly CharterOp[]): Proje
       }
       case 'item.accept': {
         const item = items.get(op.itemId)
+        if ((item?.kind === 'decision' || item?.kind === 'environment') && item.proposedSupersedes !== undefined) {
+          const targetId = item.proposedSupersedes
+          const target = items.get(targetId)
+          if (target !== undefined) {
+            items.set(target.id, { ...target, lifecycle: 'superseded', supersededBy: item.id, staged: true })
+          }
+          // Mirror Host stripProposedReferencesTo: clear competing pending replacements.
+          for (const [id, other] of items) {
+            if (id === item.id || id === targetId) continue
+            if ((other.kind === 'decision' || other.kind === 'environment') && other.proposedSupersedes === targetId) {
+              const { proposedSupersedes: _stripped, ...rest } = other
+              items.set(id, { ...rest, staged: true })
+            }
+          }
+          const { proposedSupersedes: _resolved, ...accepted } = item
+          items.set(item.id, {
+            ...accepted,
+            review: 'accepted',
+            lifecycle: 'current',
+            supersedes: targetId,
+            staged: true,
+          })
+          break
+        }
         const proposed = item?.proposedRequires
         markStaged(op.itemId, {
           review: 'accepted',
@@ -329,9 +367,16 @@ export function projectView(view: CharterView, ops: readonly CharterOp[]): Proje
         })
         break
       }
-      case 'item.reject':
-        markStaged(op.itemId, { review: 'rejected', verification: { state: 'unchecked' } })
+      case 'item.reject': {
+        const item = items.get(op.itemId)
+        if (item !== undefined && (item.kind === 'decision' || item.kind === 'environment') && item.proposedSupersedes !== undefined) {
+          const { proposedSupersedes: _cleared, ...cleaned } = item
+          items.set(item.id, { ...cleaned, review: 'rejected', verification: { state: 'unchecked' }, staged: true })
+        } else {
+          markStaged(op.itemId, { review: 'rejected', verification: { state: 'unchecked' } })
+        }
         break
+      }
       case 'item.archive':
         markStaged(op.itemId, { lifecycle: 'archived' })
         break
@@ -360,17 +405,48 @@ export function projectView(view: CharterView, ops: readonly CharterOp[]): Proje
       case 'item.purge': {
         const purged = items.get(op.itemId)
         items.delete(op.itemId)
-        // Match the Host's purge semantics: removing a superseded predecessor
-        // detaches its successor's `supersedes` back-link instead of leaving a
-        // dangling reference in the projected view. The detached successor is
-        // a derived staged row: no staged op targets its own id, so it must
-        // not expose an Unstage button that cannot remove anything.
         if (purged !== undefined) {
-          for (const [id, candidate] of items) {
-            if (candidate.supersedes !== purged.id) continue
-            const { supersedes: _detached, ...detached } = candidate
-            items.set(id, { ...detached, staged: true })
+          const pred = purged.supersedes === undefined ? undefined : items.get(purged.supersedes)
+          const succ = purged.supersededBy === undefined ? undefined : items.get(purged.supersededBy)
+          if (pred !== undefined && succ !== undefined) {
+            items.set(pred.id, { ...pred, supersededBy: succ.id, staged: true })
+            items.set(succ.id, { ...succ, supersedes: pred.id, staged: true })
+          } else {
+            for (const [id, candidate] of items) {
+              if (candidate.supersedes !== purged.id) continue
+              const { supersedes: _detached, ...detached } = candidate
+              items.set(id, { ...detached, staged: true })
+            }
           }
+        }
+        break
+      }
+      case 'item.pin': {
+        const item = items.get(op.itemId)
+        if (item !== undefined && (item.kind === 'decision' || item.kind === 'environment')) {
+          if (op.pinned) {
+            items.set(item.id, { ...item, pinned: true, staged: true })
+          } else {
+            const { pinned: _removed, ...unpinned } = item
+            items.set(item.id, { ...unpinned, staged: true })
+          }
+        }
+        break
+      }
+      case 'item.probe.set': {
+        const item = items.get(op.itemId)
+        if (item !== undefined && item.kind === 'environment') {
+          const staleValidity = item.validity !== undefined
+            && (item.validity.state === 'valid' || item.validity.state === 'invalid' || item.validity.state === 'unknown')
+            ? { state: 'stale' as const, previous: item.validity.state, atRevision: view.revision + 1 }
+            : item.validity
+          const { probe: _oldProbe, ...rest } = item
+          items.set(item.id, {
+            ...rest,
+            ...(op.probe === null ? {} : { probe: { ...op.probe } }),
+            ...(staleValidity === undefined ? {} : { validity: staleValidity }),
+            staged: true,
+          })
         }
         break
       }

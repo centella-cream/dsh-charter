@@ -1,5 +1,5 @@
 {
-  "auditDate": "2026-12-20",
+  "auditDate": "2026-12-21",
   "source": {
     "package": "@deepseek-ai/dsh-client-ui-theme",
     "versions": [
@@ -31,13 +31,8 @@
     "--ds-transition-duration",
     "--dsw-alias-bg-base",
     "--dsw-alias-bg-layer-1",
-    "--dsw-alias-bg-layer-2",
-    "--dsw-alias-bg-layer-3",
     "--dsw-alias-bg-skeleton",
-    "--dsw-alias-border-l1",
     "--dsw-alias-border-l2",
-    "--dsw-alias-border-l3",
-    "--dsw-alias-border-l4",
     "--dsw-alias-brand-primary",
     "--dsw-alias-button-primary-fill",
     "--dsw-alias-button-primary-hover",
@@ -59,11 +54,8 @@
     "--dsw-font-family",
     "--dsw-font-l-20-font-size",
     "--dsw-font-s-14-font-size",
-    "--dsw-font-s-14-line-height",
     "--dsw-font-xs-13-font-size",
-    "--dsw-font-xs-13-line-height",
     "--dsw-font-xxs-12-font-size",
-    "--dsw-font-xxxs-11-font-size",
     "--dsw-radius-lg",
     "--dsw-radius-md",
     "--dsw-radius-sm"

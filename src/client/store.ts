@@ -85,6 +85,10 @@ export interface CharterSource {
   readonly initializeRecord: (request: CharterInitializeRequest) => Promise<CharterRecordOperationResult>
   /** Restore a validated archive over an absent/invalid target. */
   readonly restoreRecord: (request: CharterRestoreRequest) => Promise<CharterRecordOperationResult>
+  /** 0.5.0 redesign: project-level cross-session shared memory (owner-only write). */
+  readonly projectMemoryList?: () => Promise<import('../host/types.js').CharterProjectMemoryListResult>
+  readonly projectMemoryPromote?: (itemId: string) => Promise<import('../host/types.js').CharterProjectMemoryPromoteResult>
+  readonly projectMemoryRemove?: (entryId: string) => Promise<import('../host/types.js').CharterProjectMemoryRemoveResult>
 }
 
 type CharterRemote = TypertRemoteNamespaceMap['charter']
@@ -559,6 +563,51 @@ export class CharterSessionSource implements CharterSource {
       return { ok: false, code: 'UNAVAILABLE', message: 'Charter connection is unavailable.' }
     }
     const result = await remote.restoreRecord(request)
+    if (!result.ok) throw result.error
+    return result.value
+  }
+
+  readonly projectMemoryList = async (): Promise<import('../host/types.js').CharterProjectMemoryListResult> => {
+    const remote = this.remote as unknown as {
+      projectMemoryList?: (request: { readonly sessionId: SessionId }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterProjectMemoryListResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    } | undefined
+    if (remote === undefined || typeof remote.projectMemoryList !== 'function') {
+      return { ok: true, available: false, entries: [], limit: 128 }
+    }
+    const result = await remote.projectMemoryList({ sessionId: this.sessionId })
+    if (!result.ok) throw result.error
+    return result.value
+  }
+
+  readonly projectMemoryPromote = async (itemId: string): Promise<import('../host/types.js').CharterProjectMemoryPromoteResult> => {
+    const remote = this.remote as unknown as {
+      projectMemoryPromote?: (request: { readonly sessionId: SessionId; readonly itemId: string }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterProjectMemoryPromoteResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    } | undefined
+    if (remote === undefined || typeof remote.projectMemoryPromote !== 'function') {
+      return { ok: false, code: 'UNAVAILABLE', message: 'Project memory is unavailable on this Host.' }
+    }
+    const result = await remote.projectMemoryPromote({ sessionId: this.sessionId, itemId })
+    if (!result.ok) throw result.error
+    return result.value
+  }
+
+  readonly projectMemoryRemove = async (entryId: string): Promise<import('../host/types.js').CharterProjectMemoryRemoveResult> => {
+    const remote = this.remote as unknown as {
+      projectMemoryRemove?: (request: { readonly sessionId: SessionId; readonly entryId: string }) => Promise<
+        | { readonly ok: true; readonly value: import('../host/types.js').CharterProjectMemoryRemoveResult }
+        | { readonly ok: false; readonly error: unknown }
+      >
+    } | undefined
+    if (remote === undefined || typeof remote.projectMemoryRemove !== 'function') {
+      return { ok: false, code: 'UNAVAILABLE', message: 'Project memory is unavailable on this Host.' }
+    }
+    const result = await remote.projectMemoryRemove({ sessionId: this.sessionId, entryId })
     if (!result.ok) throw result.error
     return result.value
   }

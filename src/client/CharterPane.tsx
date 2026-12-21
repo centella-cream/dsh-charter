@@ -291,12 +291,12 @@ function ItemRow({
                   <button type="button" onClick={() => openInEditor(() => onEdit(item))}>
                     {t('item.edit')}
                   </button>
-                  {item.supersedes === undefined && (
+                  {item.supersededBy === undefined && (
                     <button type="button" onClick={() => openInEditor(() => onSupersede(item))}>
                       {t('item.replace')}
                     </button>
                   )}
-                  {item.supersedes === undefined && (
+                  {item.supersededBy === undefined && (
                     <button
                       type="button"
                       onClick={() => queueFromMenu({ type: 'item.archive', itemId: item.id })}
@@ -419,9 +419,11 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
   const [integrityFeedback, setIntegrityFeedback] = useState<string | null>(null)
   const [messageCandidates, setMessageCandidates] = useState<readonly import('../host/types.js').CharterMessageCandidate[]>([])
   const [messageSeq, setMessageSeq] = useState<number | undefined>(undefined)
-  const [messageKind, setMessageKind] = useState<'invariant' | 'deliverable'>('invariant')
+  const [messageKind, setMessageKind] = useState<'invariant' | 'deliverable' | 'decision' | 'environment'>('invariant')
   const [messageDraft, setMessageDraft] = useState('')
   const [messageMenuOpen, setMessageMenuOpen] = useState(false)
+  const [projectEntries, setProjectEntries] = useState<readonly import('../core/project-memory.js').CharterProjectMemoryEntry[]>([])
+  const [projectAvailable, setProjectAvailable] = useState(false)
   const bootstrapId = useId()
   const applyHintId = useId()
   const [confirmAbandon, setConfirmAbandon] = useState(false)
@@ -799,11 +801,58 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
       if (!active || !result.ok) return
       setMessageCandidates(result.messages)
       const last = result.messages.at(-1)
-      setMessageSeq(last?.seq)
-      setMessageDraft(last?.text ?? '')
+      // Never auto-prefill casual check-in/chatter messages as proposal candidates.
+      if (last !== undefined && last.chatter !== true) {
+        setMessageSeq(last.seq)
+        setMessageDraft(last.text ?? '')
+      } else {
+        setMessageSeq(undefined)
+        setMessageDraft('')
+      }
     }).catch(() => undefined)
     return () => { active = false }
   }, [section, source, view?.sessionId])
+
+  const refreshProjectMemory = (): void => {
+    if (source.projectMemoryList === undefined) {
+      setProjectEntries([])
+      setProjectAvailable(false)
+      return
+    }
+    void source.projectMemoryList().then(result => {
+      if (result.ok && result.available) {
+        setProjectAvailable(true)
+        setProjectEntries(result.entries)
+      } else {
+        setProjectAvailable(false)
+        setProjectEntries([])
+      }
+    }).catch(() => {
+      setProjectAvailable(false)
+      setProjectEntries([])
+    })
+  }
+
+  useEffect(() => {
+    refreshProjectMemory()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, view?.sessionId])
+
+  const promoteToProject = async (itemId: string): Promise<{ readonly ok: boolean; readonly deduplicated?: boolean; readonly message?: string }> => {
+    if (source.projectMemoryPromote === undefined) return { ok: false, message: t('project.unavailable') }
+    const result = await source.projectMemoryPromote(itemId)
+    if (!result.ok) return { ok: false, message: result.message }
+    refreshProjectMemory()
+    return { ok: true, deduplicated: result.deduplicated }
+  }
+
+  const removeProjectEntry = async (entryId: string): Promise<{ readonly ok: boolean; readonly message?: string }> => {
+    if (source.projectMemoryRemove === undefined) return { ok: false, message: t('project.unavailable') }
+    const result = await source.projectMemoryRemove(entryId)
+    if (!result.ok) return { ok: false, message: result.message }
+    refreshProjectMemory()
+    return { ok: true }
+  }
 
 
   useEffect(() => {
@@ -1353,7 +1402,9 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
     const visible = allVisible.slice(0, limit)
     return (
       <>
-        {visible.length === 0 && <p className="charter-empty">{t(emptyKey)}</p>}
+        {visible.length === 0 && windowKey !== 'invariants' && windowKey !== 'deliverables' && (
+          <p className="charter-empty">{t(emptyKey)}</p>
+        )}
         {visible.map(item => (
           <ItemRow
             key={`${view?.sessionId ?? ''}:${view?.lifecycle ?? ''}:${item.id}`}
@@ -1568,6 +1619,11 @@ activeDeliverables,
   validatorKind,
   validatorPath,
   validatorRunning,
+  projectEntries,
+  projectAvailable,
+  refreshProjectMemory,
+  promoteToProject,
+  removeProjectEntry,
   }
 
 
