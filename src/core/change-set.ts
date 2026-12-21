@@ -56,7 +56,9 @@ export function planChangeSet(input: ApplyOpsInput): PlannedChangeSet {
     || change.type === 'item.restored'
     || change.type === 'item.superseded'
     || change.type === 'item.purged'
-    || change.type === 'item.verification.changed')
+    || change.type === 'item.verification.changed'
+    || change.type === 'item.probe.changed'
+    || change.type === 'item.pinned')
     && !promptChanged
   const dependencyConflicts = dependencyConflictDiff(input.snapshot.items, applied.snapshot.items)
   const summaryDigest = sha256Json({

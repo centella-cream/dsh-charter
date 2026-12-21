@@ -40,8 +40,21 @@ export function forkRecord(input: ForkRecordInput): CharterRecord {
       ...(item.supersedes === undefined ? {} : { supersedes: remap(item.supersedes) }),
       ...(item.supersededBy === undefined ? {} : { supersededBy: remap(item.supersededBy) }),
     }
-    if (item.kind === 'invariant' || item.kind === 'decision' || item.kind === 'environment') {
-      return { ...base, kind: item.kind }
+    if (item.kind === 'invariant') {
+      return { ...base, kind: 'invariant' }
+    }
+    if (item.kind === 'decision' || item.kind === 'environment') {
+      const remappedProposedSupersedes = item.proposedSupersedes !== undefined
+        && input.ids[item.proposedSupersedes] !== undefined
+        ? remap(item.proposedSupersedes)
+        : undefined
+      const { proposedSupersedes: _parentProposed, ...factInherited } = base as typeof item
+      return {
+        ...factInherited,
+        kind: item.kind,
+        ...(remappedProposedSupersedes === undefined ? {} : { proposedSupersedes: remappedProposedSupersedes }),
+        ...(item.kind === 'environment' && item.probe !== undefined ? { probe: { ...item.probe } } : {}),
+      } as CharterItem
     }
     return {
       ...base,

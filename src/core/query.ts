@@ -8,11 +8,11 @@ const QUERY_VERSION = 1 as const
 const MAX_QUERY_RESPONSE_BYTES = 256 * 1_024
 
 export interface ItemQueryFilter {
-  readonly kind?: 'invariant' | 'deliverable'
+  readonly kind?: 'invariant' | 'deliverable' | 'decision' | 'environment'
   readonly review?: CharterReview
   readonly lifecycle?: CharterLifecycle
   readonly search?: string
-  readonly sourceKind?: 'manual' | 'message' | 'compaction-summary' | 'agent-tool' | 'fork' | 'legacy-unknown'
+  readonly sourceKind?: 'manual' | 'message' | 'compaction-summary' | 'agent-tool' | 'history-scan' | 'fork' | 'legacy-unknown'
   readonly batchId?: string
   readonly verification?: 'unchecked' | 'verified' | 'failed' | 'unavailable'
   readonly execution?: ExecutionDisplay

@@ -1,6 +1,47 @@
 import { z } from 'zod'
+import { utf8Bytes } from './limits.js'
+
+export const MAX_PROBE_PATH_BYTES = 512
+export const MAX_PROBE_CONTAINS_BYTES = 512
+export const MAX_SUPERSEDE_CHAIN_DEPTH = 8
 
 export const digestSchema = z.string().regex(/^sha256:[a-f0-9]{64}$/u)
+
+function isSafeRelativeProbePath(value: string): boolean {
+  if (value.length === 0 || value.includes('\0')) return false
+  if (utf8Bytes(value) > MAX_PROBE_PATH_BYTES) return false
+  if (value.startsWith('/') || value.startsWith('\\') || /^[A-Za-z]:/u.test(value)) return false
+  const segments = value.split(/[/\\]+/u)
+  return segments.every(segment => segment !== '..')
+}
+
+export const workspaceRelativePathSchema = z.string().refine(
+  isSafeRelativeProbePath,
+  'probe path must be a relative workspace path without null bytes or parent traversal (<= 512 UTF-8 bytes)',
+)
+
+/** Persistent read-only workspace file probe bound to an environment fact (v4). */
+export const validatorSpecSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('workspace.path-exists'),
+    path: workspaceRelativePathSchema,
+  }).strict(),
+  z.object({
+    kind: z.literal('workspace.file-digest'),
+    path: workspaceRelativePathSchema,
+    expectedDigest: digestSchema,
+  }).strict(),
+  z.object({
+    kind: z.literal('workspace.file-contains'),
+    path: workspaceRelativePathSchema,
+    contains: z.string().min(1).refine(
+      value => utf8Bytes(value) <= MAX_PROBE_CONTAINS_BYTES,
+      'probe contains text must be <= 512 UTF-8 bytes',
+    ),
+  }).strict(),
+])
+
+export type ValidatorSpecSchema = z.infer<typeof validatorSpecSchema>
 export const identifierSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u)
 export const clientRefSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/u)
 export const mutationIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u)
@@ -123,6 +164,38 @@ export const environmentItemSchema = z.object({
   ...inferredField,
 }).strict()
 
+export const agentRoleSchema = z.string().trim().min(1).max(64)
+
+/** v4 fact item variants carrying optional user-pinned, probe, proposedSupersedes, agentRole, and originProjectEntryId fields. */
+export const invariantItemV4Schema = z.object({
+  kind: z.literal('invariant'),
+  ...itemBase,
+  inferred: z.literal(true).optional(),
+  agentRole: agentRoleSchema.optional(),
+  originProjectEntryId: identifierSchema.optional(),
+}).strict()
+
+export const decisionItemV4Schema = z.object({
+  kind: z.literal('decision'),
+  ...factItemBase,
+  ...inferredField,
+  pinned: z.literal(true).optional(),
+  proposedSupersedes: identifierSchema.optional(),
+  agentRole: agentRoleSchema.optional(),
+  originProjectEntryId: identifierSchema.optional(),
+}).strict()
+
+export const environmentItemV4Schema = z.object({
+  kind: z.literal('environment'),
+  ...factItemBase,
+  ...inferredField,
+  pinned: z.literal(true).optional(),
+  probe: validatorSpecSchema.optional(),
+  proposedSupersedes: identifierSchema.optional(),
+  agentRole: agentRoleSchema.optional(),
+  originProjectEntryId: identifierSchema.optional(),
+}).strict()
+
 /**
  * v3-only item variants carrying the `inferred` marker. Kept separate from the
  * v2 schemas so a v3 record can never strict-parse as v2 (the 0.3.x fence
@@ -142,11 +215,23 @@ export const deliverableItemV3Schema = z.object({
   requires: z.array(identifierSchema).optional(),
 }).strict()
 
-export const charterItemSchema = z.discriminatedUnion('kind', [
+/**
+ * The v3 strict item union. Kept separate from the v4 union so a v4 record
+ * (`pinned`, `probe`, `proposedSupersedes`) can never strict-parse as v3 —
+ * that exact failure drives the 0.4.x future-schema fence.
+ */
+export const charterItemV3Schema = z.discriminatedUnion('kind', [
   invariantItemV3Schema,
   deliverableItemV3Schema,
   decisionItemSchema,
   environmentItemSchema,
+])
+
+export const charterItemSchema = z.discriminatedUnion('kind', [
+  invariantItemV4Schema,
+  deliverableItemV3Schema,
+  decisionItemV4Schema,
+  environmentItemV4Schema,
 ])
 
 /**
@@ -201,6 +286,8 @@ export const invariantInputSchema = z.object({
   origin: z.enum(['user', 'agent', 'fork']).optional(),
   contentModified: z.boolean().optional(),
   inferred: z.literal(true).optional(),
+  agentRole: agentRoleSchema.optional(),
+  originProjectEntryId: identifierSchema.optional(),
 }).strict()
 
 export const deliverableInputSchema = z.object({
@@ -224,6 +311,9 @@ export const decisionInputSchema = z.object({
   origin: z.enum(['user', 'agent', 'fork']).optional(),
   contentModified: z.boolean().optional(),
   inferred: z.literal(true).optional(),
+  proposedSupersedes: identifierSchema.optional(),
+  agentRole: agentRoleSchema.optional(),
+  originProjectEntryId: identifierSchema.optional(),
 }).strict()
 
 export const environmentInputSchema = z.object({
@@ -234,6 +324,9 @@ export const environmentInputSchema = z.object({
   origin: z.enum(['user', 'agent', 'fork']).optional(),
   contentModified: z.boolean().optional(),
   inferred: z.literal(true).optional(),
+  proposedSupersedes: identifierSchema.optional(),
+  agentRole: agentRoleSchema.optional(),
+  originProjectEntryId: identifierSchema.optional(),
 }).strict()
 
 export const newItemInputSchema = z.discriminatedUnion('kind', [
@@ -372,6 +465,16 @@ export const charterOpSchema = z.discriminatedUnion('type', [
     itemId: identifierSchema,
     accept: z.boolean(),
   }).strict(),
+  z.object({
+    type: z.literal('item.pin'),
+    itemId: identifierSchema,
+    pinned: z.boolean(),
+  }).strict(),
+  z.object({
+    type: z.literal('item.probe.set'),
+    itemId: identifierSchema,
+    probe: validatorSpecSchema.nullable(),
+  }).strict(),
 ])
 
 export const charterEditRequestSchema = z.object({
@@ -462,6 +565,16 @@ export const charterChangeSchema = z.discriminatedUnion('type', [
     itemId: identifierSchema,
     applied: z.boolean(),
   }).strict(),
+  z.object({
+    type: z.literal('item.pinned'),
+    itemId: identifierSchema,
+    pinned: z.boolean(),
+  }).strict(),
+  z.object({
+    type: z.literal('item.probe.changed'),
+    itemId: identifierSchema,
+    bound: z.boolean(),
+  }).strict(),
   z.object({ type: z.literal('forked') }).strict(),
 ])
 
@@ -512,11 +625,12 @@ export const proposalSourceKindSchema = z.enum([
   'message',
   'compaction-summary',
   'agent-tool',
+  'history-scan',
   'fork',
   'legacy-unknown',
 ])
 
-export const proposalSourceSchema = z.discriminatedUnion('kind', [
+const proposalSourceBaseVariants = [
   z.object({
     kind: z.literal('message'),
     sessionId: z.string().min(1).max(256),
@@ -565,6 +679,25 @@ export const proposalSourceSchema = z.discriminatedUnion('kind', [
     digest: digestSchema.optional(),
     at: z.number().int().nonnegative(),
   }).strict(),
+] as const
+
+const historyScanProposalSourceSchema = z.object({
+  kind: z.literal('history-scan'),
+  sessionId: z.string().min(1).max(256),
+  sessionCreatedAt: z.number().int().nonnegative(),
+  scanRunId: identifierSchema,
+  throughSeq: z.number().int().nonnegative(),
+  at: z.number().int().nonnegative(),
+}).strict()
+
+/** Pre-v4 batch source union (without `history-scan`) for strict v2/v3 parsing. */
+export const proposalSourceV3Schema = z.discriminatedUnion('kind', [
+  ...proposalSourceBaseVariants,
+])
+
+export const proposalSourceSchema = z.discriminatedUnion('kind', [
+  ...proposalSourceBaseVariants,
+  historyScanProposalSourceSchema,
 ])
 
 export const proposalCandidateRefSchema = z.discriminatedUnion('kind', [
@@ -579,6 +712,13 @@ export const proposalCandidateRefSchema = z.discriminatedUnion('kind', [
   }).strict(),
 ])
 
+export const proposalBatchV3Schema = z.object({
+  id: identifierSchema,
+  source: proposalSourceV3Schema,
+  capturedAtRevision: z.number().int().positive(),
+  candidates: z.array(proposalCandidateRefSchema),
+})
+
 export const proposalBatchSchema = z.object({
   id: identifierSchema,
   source: proposalSourceSchema,
@@ -589,7 +729,7 @@ export const proposalBatchSchema = z.object({
 export type ProposalSource = z.infer<typeof proposalSourceSchema>
 export type ProposalBatch = z.infer<typeof proposalBatchSchema>
 
-export const CHARTER_RECORD_SCHEMA_VERSION = 3 as const
+export const CHARTER_RECORD_SCHEMA_VERSION = 4 as const
 
 const recordCommon = {
   identity: charterIdentitySchema,
@@ -635,11 +775,38 @@ export const charterRecordV2Schema = z.object({
   ...recordCommon,
   current: charterSnapshotPreV3Schema,
   /** Provenance batches and objective proposals are part of the v2 record. */
-  proposalBatches: z.array(proposalBatchSchema).optional(),
+  proposalBatches: z.array(proposalBatchV3Schema).optional(),
   objectiveProposals: z.array(objectiveProposalSchema).optional(),
 }).strict()
 
 export type CharterRecordV2 = z.infer<typeof charterRecordV2Schema>
+
+const charterSnapshotV3Schema = z.object({
+  revision: z.number().int().nonnegative(),
+  objective: charterObjectiveSchema.optional(),
+  items: z.array(charterItemV3Schema),
+  promptText: z.string(),
+  promptDigest: digestSchema,
+  stateDigest: digestSchema,
+}).strict()
+
+/**
+ * The published 0.4.x strict v3 record. Kept separate from v4 so v4-only
+ * fields (`pinned`, `probe`, `proposedSupersedes`, `history-scan`) fail v3
+ * parsing and trigger the 0.4.x future-schema read-only fence.
+ */
+export const charterRecordV3Schema = z.object({
+  recordSchemaVersion: z.literal(3),
+  ...recordCommon,
+  current: charterSnapshotV3Schema,
+  proposalBatches: z.array(proposalBatchV3Schema).optional(),
+  objectiveProposals: z.array(objectiveProposalSchema).optional(),
+  progressProposals: z.array(progressProposalSchema).max(64).optional(),
+  deltaWatermarkSeq: z.number().int().nonnegative().optional(),
+  deltaScanReceipts: z.array(deltaScanReceiptSchema).max(8).optional(),
+}).strict()
+
+export type CharterRecordV3 = z.infer<typeof charterRecordV3Schema>
 
 export const charterRecordSchema = z.object({
   recordSchemaVersion: z.literal(CHARTER_RECORD_SCHEMA_VERSION),

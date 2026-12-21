@@ -14,6 +14,8 @@ export interface StandingToolItem {
   readonly id?: string
   readonly key?: string | null
   readonly requires?: readonly string[]
+  readonly pinned?: true
+  readonly probe?: import('./schemas.js').ValidatorSpecSchema
 }
 
 export interface StandingToolView {
@@ -53,6 +55,12 @@ export function buildStandingEnvelope(
           id: item.id,
           key: keyById.get(item.id)?.localKey ?? null,
           requires: keyById.get(item.id)?.requires ?? [],
+        }
+      : {}),
+    ...(item.kind === 'decision' || item.kind === 'environment'
+      ? {
+          ...(item.pinned === true ? { pinned: true as const } : {}),
+          ...(item.kind === 'environment' && item.probe !== undefined ? { probe: { ...item.probe } } : {}),
         }
       : {}),
   }))

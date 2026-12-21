@@ -6,6 +6,8 @@ export const CHARTER_PROMPT_PREFIX =
 
 /** Standing decisions are capped in the prompt; the rest stay visible in Diagnostics. */
 export const PROMPT_MAX_DECISIONS = 16
+/** User-explicitly pinned standing environments are capped in the prompt (0.5.0 E0 Q7). */
+export const PROMPT_MAX_PINNED_ENVIRONMENTS = 6
 
 /**
  * The minimum shape needed to render a model-visible charter. `CharterItem`
@@ -20,6 +22,54 @@ export interface PromptItem {
   readonly order: number
   readonly progress?: DeliverableProgress
   readonly requires?: readonly string[] | undefined
+  readonly pinned?: true | undefined
+}
+
+export interface ProjectedFactsSelection<T extends PromptItem = PromptItem> {
+  /** Standing decisions projected into the prompt (pinned first, then order+id, max 16). */
+  readonly projectedDecisions: readonly (T & { kind: 'decision' })[]
+  /** Standing decisions omitted due to the 16-item cap. */
+  readonly cappedDecisions: readonly (T & { kind: 'decision' })[]
+  /** User-pinned standing environments projected into the prompt (order+id, max 6). */
+  readonly projectedEnvironments: readonly (T & { kind: 'environment' })[]
+  /** Pinned standing environments exceeding the 6-item cap. */
+  readonly cappedPinnedEnvironments: readonly (T & { kind: 'environment' })[]
+  /** Standing environments not pinned by the user (excluded from standing prompt). */
+  readonly unpinnedEnvironments: readonly (T & { kind: 'environment' })[]
+}
+
+function isEnvironment(item: PromptItem): item is PromptItem & { kind: 'environment' } {
+  return item.kind === 'environment'
+}
+
+function comparePinnedFirst(left: PromptItem, right: PromptItem): number {
+  const leftRank = left.pinned === true ? 0 : 1
+  const rightRank = right.pinned === true ? 0 : 1
+  return leftRank - rightRank || compareOrderedItems(left, right)
+}
+
+/**
+ * Single source of truth for execution-memory fact prompt projection.
+ * Shared by `renderCharterPrompt`, `unprojectedDecisionCount`, and Diagnostics
+ * grouping so counts and rendered entries can never drift.
+ */
+export function selectProjectedFacts<T extends PromptItem>(items: readonly T[]): ProjectedFactsSelection<T> {
+  const standing = [...items].filter(isStanding)
+  const decisions = standing
+    .filter((item): item is T & { kind: 'decision' } => isDecision(item))
+    .sort(comparePinnedFirst)
+  const environments = standing
+    .filter((item): item is T & { kind: 'environment' } => isEnvironment(item))
+    .sort(compareOrderedItems)
+  const pinnedEnvironments = environments.filter(item => item.pinned === true)
+  const unpinnedEnvironments = environments.filter(item => item.pinned !== true)
+  return {
+    projectedDecisions: decisions.slice(0, PROMPT_MAX_DECISIONS),
+    cappedDecisions: decisions.slice(PROMPT_MAX_DECISIONS),
+    projectedEnvironments: pinnedEnvironments.slice(0, PROMPT_MAX_PINNED_ENVIRONMENTS),
+    cappedPinnedEnvironments: pinnedEnvironments.slice(PROMPT_MAX_PINNED_ENVIRONMENTS),
+    unpinnedEnvironments,
+  }
 }
 
 function isStanding(item: PromptItem): boolean {
@@ -93,11 +143,14 @@ export function renderCharterPrompt<T extends PromptItem>(
       `{"text":${encodePromptText(item.text)},"progress":${JSON.stringify(item.progress)}${renderReady(item)}}`,
     )
 
-  // 0.4.0 Q1/Q8: decisions join the projection only when standing decisions
-  // exist, so charters without execution memory render byte-identical to 0.3.x.
-  const decisions = standing.filter(isDecision).slice(0, PROMPT_MAX_DECISIONS)
-    .map(item => encodePromptText(item.text))
+  // 0.4.0 Q1/Q8 & 0.5.0 E0 Q7: decisions (pinned > order, <=16) and explicitly
+  // pinned environments (order+id, <=6) join the canonical prompt only when
+  // present, preserving byte-identical output for charters without them.
+  const facts = selectProjectedFacts(standing)
+  const decisions = facts.projectedDecisions.map(item => encodePromptText(item.text))
   const decisionsField = decisions.length === 0 ? '' : `,"decisions":[${decisions.join(',')}]`
+  const environments = facts.projectedEnvironments.map(item => encodePromptText(item.text))
+  const environmentField = environments.length === 0 ? '' : `,"environment":[${environments.join(',')}]`
   const readyQueueField = execution === undefined || execution.readyQueueKeys.length === 0
     ? ''
     : `,"readyQueue":[${execution.readyQueueKeys.map(key => JSON.stringify(key)).join(',')}]`
@@ -107,6 +160,7 @@ export function renderCharterPrompt<T extends PromptItem>(
     + `,"invariants":[${invariants.join(',')}]`
     + `,"deliverables":[${rendered.join(',')}]`
     + decisionsField
+    + environmentField
     + readyQueueField
     + '}'
 }

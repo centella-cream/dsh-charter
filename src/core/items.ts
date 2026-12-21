@@ -53,10 +53,34 @@ export function normalizeItemShape(item: CharterItem): CharterItem {
         : { requires: [...item.requires] }),
     }
   }
-  if (item.kind === 'decision' || item.kind === 'environment') {
-    return { kind: item.kind, ...common }
+  if (item.kind === 'decision') {
+    return {
+      kind: 'decision',
+      ...common,
+      ...(item.pinned === true ? { pinned: true as const } : {}),
+      ...(item.proposedSupersedes === undefined ? {} : { proposedSupersedes: item.proposedSupersedes }),
+      ...(item.agentRole === undefined ? {} : { agentRole: item.agentRole }),
+      ...(item.originProjectEntryId === undefined ? {} : { originProjectEntryId: item.originProjectEntryId }),
+    }
   }
-  return { kind: 'invariant', ...common, ...(item.proposedRequires === undefined ? {} : { proposedRequires: [...item.proposedRequires] }) }
+  if (item.kind === 'environment') {
+    return {
+      kind: 'environment',
+      ...common,
+      ...(item.pinned === true ? { pinned: true as const } : {}),
+      ...(item.probe === undefined ? {} : { probe: { ...item.probe } }),
+      ...(item.proposedSupersedes === undefined ? {} : { proposedSupersedes: item.proposedSupersedes }),
+      ...(item.agentRole === undefined ? {} : { agentRole: item.agentRole }),
+      ...(item.originProjectEntryId === undefined ? {} : { originProjectEntryId: item.originProjectEntryId }),
+    }
+  }
+  return {
+    kind: 'invariant',
+    ...common,
+    ...(item.proposedRequires === undefined ? {} : { proposedRequires: [...item.proposedRequires] }),
+    ...(item.agentRole === undefined ? {} : { agentRole: item.agentRole }),
+    ...(item.originProjectEntryId === undefined ? {} : { originProjectEntryId: item.originProjectEntryId }),
+  }
 }
 
 export function canonicalItems<T extends OrderedItem>(items: Iterable<T>): readonly T[] {

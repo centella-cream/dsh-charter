@@ -61,10 +61,21 @@ function normalizeNewItem(input: NewItemInput): NewItemInput {
     ...(input.inferred === true ? { inferred: true as const } : {}),
   }
   if (input.kind === 'invariant') {
-    return { kind: 'invariant', ...base }
+    return {
+      kind: 'invariant',
+      ...base,
+      ...(input.agentRole === undefined ? {} : { agentRole: input.agentRole }),
+      ...(input.originProjectEntryId === undefined ? {} : { originProjectEntryId: input.originProjectEntryId }),
+    }
   }
   if (input.kind === 'decision' || input.kind === 'environment') {
-    return { kind: input.kind, ...base }
+    return {
+      kind: input.kind,
+      ...base,
+      ...(input.proposedSupersedes === undefined ? {} : { proposedSupersedes: input.proposedSupersedes }),
+      ...(input.agentRole === undefined ? {} : { agentRole: input.agentRole }),
+      ...(input.originProjectEntryId === undefined ? {} : { originProjectEntryId: input.originProjectEntryId }),
+    }
   }
   return {
     kind: 'deliverable',
@@ -156,6 +167,8 @@ function normalizeOp(op: CharterOp): CharterOp {
     case 'deliverable.proposeRequires':
       return { type: op.type, itemId: op.itemId, requires: normalizeRequires(op.requires) }
     case 'deliverable.requiresResolve':
+    case 'item.pin':
+    case 'item.probe.set':
       return op
   }
 }

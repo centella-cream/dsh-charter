@@ -11,6 +11,7 @@ import type {
   CharterActor,
   CharterRecordV1,
   CharterRecordV2,
+  CharterRecordV3,
   CharterEditRequest,
   CharterItem,
   CharterMaintenanceReceipt,
@@ -104,7 +105,7 @@ export function legacyValidityFor(item: CharterRecord['current']['items'][number
 export function migrateRecordV1ToV2(record: CharterRecordV1): CharterRecordV2 {
   const current = migratedSnapshot(record.current)
   const pending = current.items.filter(item => item.review === 'pending')
-  const proposalBatches: ProposalBatch[] = pending.length === 0
+  const proposalBatches: NonNullable<CharterRecordV2['proposalBatches']> = pending.length === 0
     ? []
     : [{
         id: `legacy-${record.identity.createdAt}-${record.current.revision}`,
@@ -126,12 +127,32 @@ export function migrateRecordV1ToV2(record: CharterRecordV1): CharterRecordV2 {
  * are unchanged, and the first business mutation commits the v3 bytes (lazy,
  * single CAS). No bytes are written here.
  */
-export function migrateRecordV2ToV3(record: CharterRecordV2): CharterRecord {
+export function migrateRecordV2ToV3(record: CharterRecordV2): CharterRecordV3 {
+  return { ...record, recordSchemaVersion: 3 }
+}
+
+/**
+ * Read-only v3 → v4 projection. Every 0.5.0 record field is optional, so the
+ * migration is a pure version re-stamp: snapshot bytes, digests and the prompt
+ * are unchanged, and the first business mutation commits the v4 bytes (lazy,
+ * single CAS). No bytes are written here.
+ */
+export function migrateRecordV3ToV4(record: CharterRecordV3): CharterRecord {
   return { ...record, recordSchemaVersion: CHARTER_RECORD_SCHEMA_VERSION }
 }
 
+/** Composed read-only v2 → v4 projection; no bytes are written here. */
+export function migrateRecordV2ToV4(record: CharterRecordV2): CharterRecord {
+  return migrateRecordV3ToV4(migrateRecordV2ToV3(record))
+}
+
+/** Composed read-only v1 → v4 projection; no bytes are written here. */
+export function migrateRecordV1ToV4(record: CharterRecordV1): CharterRecord {
+  return migrateRecordV3ToV4(migrateRecordV2ToV3(migrateRecordV1ToV2(record)))
+}
+
 /** Composed read-only v1 → v3 projection; no bytes are written here. */
-export function migrateRecordV1ToV3(record: CharterRecordV1): CharterRecord {
+export function migrateRecordV1ToV3(record: CharterRecordV1): CharterRecordV3 {
   return migrateRecordV2ToV3(migrateRecordV1ToV2(record))
 }
 

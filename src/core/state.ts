@@ -2,10 +2,11 @@ import { charterError } from './errors.js'
 import { utf8Bytes, type CharterLimits } from './limits.js'
 import { normalizeUserText } from './normalize.js'
 import { validateDependencyGraph } from './dependencies.js'
-import type {
-  CharterItem,
-  CharterObjective,
-  CharterSnapshot,
+import {
+  MAX_SUPERSEDE_CHAIN_DEPTH,
+  type CharterItem,
+  type CharterObjective,
+  type CharterSnapshot,
 } from './schemas.js'
 
 export {
@@ -26,6 +27,22 @@ function assertCanonicalText(value: string, field: string): void {
     if (error instanceof Error && 'code' in error && error.code === 'CORRUPT_STATE') throw error
     throw charterError('CORRUPT_STATE', `${field} is not in canonical text form`)
   }
+}
+
+/** Number of predecessor `supersedes` hops behind `itemId` (root = 0). */
+export function supersedeChainDepth(items: ReadonlyMap<string, CharterItem>, itemId: string): number {
+  let depth = 0
+  const seen = new Set<string>([itemId])
+  let cursor = items.get(itemId)
+  while (cursor?.supersedes !== undefined) {
+    if (seen.has(cursor.supersedes)) break
+    seen.add(cursor.supersedes)
+    const predecessor = items.get(cursor.supersedes)
+    if (predecessor === undefined) break
+    depth += 1
+    cursor = predecessor
+  }
+  return depth
 }
 
 export function validateState(
@@ -64,11 +81,19 @@ export function validateState(
     }
 
     // Execution-memory facts never participate in the dependency graph; the
-    // v3 schema omits the fields, this guards in-memory construction too.
+    // v3/v4 schema omits the fields, this guards in-memory construction too.
     if (item.kind === 'decision' || item.kind === 'environment') {
       if ('requires' in item || 'proposedRequires' in item || 'progress' in item) {
         throw charterError('CORRUPT_STATE', `fact item ${item.id} cannot carry relation or progress fields`)
       }
+      if (item.kind === 'decision' && 'probe' in item) {
+        throw charterError('CORRUPT_STATE', `decision item ${item.id} cannot carry a probe binding`)
+      }
+      if (item.proposedSupersedes !== undefined && item.review !== 'pending') {
+        throw charterError('CORRUPT_STATE', `non-pending fact item ${item.id} cannot retain proposedSupersedes`)
+      }
+    } else if ('pinned' in item || 'probe' in item || 'proposedSupersedes' in item) {
+      throw charterError('CORRUPT_STATE', `non-fact item ${item.id} cannot carry fact-only fields`)
     }
 
     if (item.review !== 'accepted') {
@@ -118,8 +143,18 @@ export function validateState(
       if (previous.kind !== item.kind || previous.review !== 'accepted' || item.review !== 'accepted') {
         throw charterError('CORRUPT_STATE', `replacement link ${previous.id} -> ${item.id} is incompatible`)
       }
-      if (item.lifecycle !== 'current') {
-        throw charterError('CORRUPT_STATE', `replacement ${item.id} must be the current successor`)
+    }
+    if ((item.kind === 'decision' || item.kind === 'environment') && item.proposedSupersedes !== undefined) {
+      if (item.proposedSupersedes === item.id) {
+        throw charterError('CORRUPT_STATE', `item ${item.id} cannot propose superseding itself`)
+      }
+      const target = byId.get(item.proposedSupersedes)
+      if (target === undefined || target.kind !== item.kind
+        || target.review !== 'accepted' || target.lifecycle !== 'current') {
+        throw charterError('CORRUPT_STATE', `pending item ${item.id} has an invalid proposedSupersedes target ${item.proposedSupersedes}`)
+      }
+      if (supersedeChainDepth(byId, target.id) >= MAX_SUPERSEDE_CHAIN_DEPTH) {
+        throw charterError('CORRUPT_STATE', `pending item ${item.id} exceeds max supersede chain depth ${MAX_SUPERSEDE_CHAIN_DEPTH}`)
       }
     }
     if (item.supersededBy !== undefined) {
@@ -142,9 +177,14 @@ export function validateState(
   for (const item of items) {
     const seen = new Set<string>([item.id])
     let cursor = item
+    let depth = 0
     while (cursor.supersededBy !== undefined) {
       if (seen.has(cursor.supersededBy)) {
         throw charterError('CORRUPT_STATE', `replacement chain contains a cycle at ${cursor.supersededBy}`)
+      }
+      depth += 1
+      if (depth > MAX_SUPERSEDE_CHAIN_DEPTH) {
+        throw charterError('CORRUPT_STATE', `replacement chain exceeds max depth ${MAX_SUPERSEDE_CHAIN_DEPTH} at ${cursor.supersededBy}`)
       }
       seen.add(cursor.supersededBy)
       const next = byId.get(cursor.supersededBy)

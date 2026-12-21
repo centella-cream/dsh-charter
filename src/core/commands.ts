@@ -1,16 +1,18 @@
 import { charterError } from './errors.js'
-import type {
-  CharterChange,
-  CharterItem,
-  CharterOp,
-  CharterSnapshot,
-  NewItemInput,
-  ObjectiveProposal,
-  ProgressProposal,
-  CharterEvidence,
+import {
+  MAX_SUPERSEDE_CHAIN_DEPTH,
+  type CharterChange,
+  type CharterItem,
+  type CharterOp,
+  type CharterSnapshot,
+  type NewItemInput,
+  type ObjectiveProposal,
+  type ProgressProposal,
+  type CharterEvidence,
 } from './schemas.js'
 import { buildSnapshotUnchecked } from './render.js'
-import { validateState } from './state.js'
+import { PROMPT_MAX_DECISIONS, PROMPT_MAX_PINNED_ENVIRONMENTS } from './prompt.js'
+import { supersedeChainDepth, validateState } from './state.js'
 import { validateDependencyGraph, canonicalRequires } from './dependencies.js'
 import { isStandingItem } from './items.js'
 import type { CharterLimits } from './limits.js'
@@ -70,10 +72,21 @@ function itemFromInput(
     ...(input.inferred === true ? { inferred: true as const } : {}),
   }
   if (input.kind === 'invariant') {
-    return { kind: 'invariant', ...common }
+    return {
+      kind: 'invariant',
+      ...common,
+      ...(input.agentRole === undefined ? {} : { agentRole: input.agentRole }),
+      ...(input.originProjectEntryId === undefined ? {} : { originProjectEntryId: input.originProjectEntryId }),
+    }
   }
   if (input.kind === 'decision' || input.kind === 'environment') {
-    return { kind: input.kind, ...common }
+    return {
+      kind: input.kind,
+      ...common,
+      ...(input.proposedSupersedes === undefined ? {} : { proposedSupersedes: input.proposedSupersedes }),
+      ...(input.agentRole === undefined ? {} : { agentRole: input.agentRole }),
+      ...(input.originProjectEntryId === undefined ? {} : { originProjectEntryId: input.originProjectEntryId }),
+    }
   }
   return {
     kind: 'deliverable',
@@ -112,10 +125,17 @@ function assertEditable(item: CharterItem): void {
  */
 function stripProposedReferencesTo(items: Map<string, CharterItem>, removedId: string): void {
   for (const [id, item] of items) {
-    if (id === removedId || item.kind !== 'deliverable') continue
-    if (item.proposedRequires === undefined || !item.proposedRequires.includes(removedId)) continue
-    const { proposedRequires: _stripped, ...rest } = item
-    items.set(id, rest as CharterItem)
+    if (id === removedId) continue
+    if (item.kind === 'deliverable') {
+      if (item.proposedRequires === undefined || !item.proposedRequires.includes(removedId)) continue
+      const { proposedRequires: _stripped, ...rest } = item
+      items.set(id, rest as CharterItem)
+      continue
+    }
+    if ((item.kind === 'decision' || item.kind === 'environment') && item.proposedSupersedes === removedId) {
+      const { proposedSupersedes: _stripped, ...rest } = item
+      items.set(id, rest as CharterItem)
+    }
   }
 }
 
@@ -174,6 +194,13 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
   const objectiveProposals = new Map((input.objectiveProposals ?? []).map(proposal => [proposal.id, { ...proposal }]))
   const progressProposals = new Map((input.progressProposals ?? []).map(proposal => [proposal.id, { ...proposal }]))
   const items = new Map(input.snapshot.items.map(item => [item.id, copyItem(item)]))
+  const originalProposedSupersedes = new Map<string, string>()
+  for (const item of items.values()) {
+    if ((item.kind === 'decision' || item.kind === 'environment') && item.proposedSupersedes !== undefined) {
+      originalProposedSupersedes.set(item.id, item.proposedSupersedes)
+    }
+  }
+  const acceptedSupersedeTargets = new Set<string>()
   const ops = reorderAccepts(input.ops, items)
   const changes: CharterChange[] = []
   const purgeIds = new Set(
@@ -315,6 +342,9 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         break
       }
       case 'item.add': {
+        if ((op.item.kind === 'decision' || op.item.kind === 'environment') && op.item.proposedSupersedes !== undefined) {
+          throw charterError('INVALID_ARGUMENT', 'proposedSupersedes is only allowed on item.propose')
+        }
         const id = requireMappedId(input.ids, op.item.clientRef)
         if (items.has(id)) throw charterError('INVALID_REFERENCE', `minted item id ${id} already exists`)
         items.set(id, itemFromInput(resolveProposedRequires(op.item, input.ids), id, input.nextRevision, origin, {
@@ -326,6 +356,16 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
       case 'item.propose': {
         const id = requireMappedId(input.ids, op.item.clientRef)
         if (items.has(id)) throw charterError('INVALID_REFERENCE', `minted item id ${id} already exists`)
+        if ((op.item.kind === 'decision' || op.item.kind === 'environment') && op.item.proposedSupersedes !== undefined) {
+          const target = items.get(op.item.proposedSupersedes)
+          if (target === undefined || target.kind !== op.item.kind
+            || target.review !== 'accepted' || target.lifecycle !== 'current') {
+            throw charterError('INVALID_CHANGE_SET', `proposedSupersedes target ${op.item.proposedSupersedes} is not an active same-kind item`)
+          }
+          if (supersedeChainDepth(items, target.id) >= MAX_SUPERSEDE_CHAIN_DEPTH) {
+            throw charterError('INVALID_TRANSITION', `target ${target.id} has reached the max supersede chain depth ${MAX_SUPERSEDE_CHAIN_DEPTH}`)
+          }
+        }
         // A proposal is always pending, even when a user imported it from history.
         items.set(id, itemFromInput(resolveProposedRequires(op.item, input.ids), id, input.nextRevision, 'agent', {
           ...(input.proposalBatchId === undefined ? {} : { proposalBatchId: input.proposalBatchId }),
@@ -362,6 +402,38 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         if (item.review !== 'pending' || item.lifecycle !== 'current') {
           throw charterError('INVALID_TRANSITION', `item ${item.id} is not a pending proposal`)
         }
+        const originalTarget = originalProposedSupersedes.get(item.id)
+        if (originalTarget !== undefined && acceptedSupersedeTargets.has(originalTarget)) {
+          throw charterError(
+            'INVALID_CHANGE_SET',
+            `item ${item.id} competes with another accepted replacement for ${originalTarget} in the same Change Set`,
+          )
+        }
+        if ((item.kind === 'decision' || item.kind === 'environment') && item.proposedSupersedes !== undefined) {
+          const targetId = item.proposedSupersedes
+          const target = items.get(targetId)
+          if (target === undefined || target.kind !== item.kind
+            || target.review !== 'accepted' || target.lifecycle !== 'current') {
+            throw charterError('INVALID_CHANGE_SET', `item ${item.id} proposedSupersedes target ${targetId} is no longer active`)
+          }
+          if (supersedeChainDepth(items, target.id) >= MAX_SUPERSEDE_CHAIN_DEPTH) {
+            throw charterError('INVALID_TRANSITION', `target ${target.id} has reached the max supersede chain depth ${MAX_SUPERSEDE_CHAIN_DEPTH}`)
+          }
+          acceptedSupersedeTargets.add(target.id)
+          items.set(target.id, { ...target, lifecycle: 'superseded', supersededBy: item.id })
+          stripProposedReferencesTo(items, target.id)
+          const { proposedSupersedes: _resolved, ...accepted } = item
+          items.set(item.id, {
+            ...accepted,
+            review: 'accepted',
+            lifecycle: 'current',
+            supersedes: target.id,
+            reviewedAtRevision: input.nextRevision,
+          })
+          changes.push({ type: 'item.accepted', itemId: item.id })
+          changes.push({ type: 'item.superseded', itemId: target.id, replacementId: item.id })
+          break
+        }
         const proposed = item.kind === 'deliverable' ? item.proposedRequires : undefined
         if (proposed !== undefined && proposed.length > 0) {
           for (const prerequisiteId of proposed) {
@@ -390,13 +462,16 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         if (item.review !== 'pending' || item.lifecycle !== 'current') {
           throw charterError('INVALID_TRANSITION', `item ${item.id} is not a pending proposal`)
         }
+        const cleaned = (item.kind === 'decision' || item.kind === 'environment') && item.proposedSupersedes !== undefined
+          ? (({ proposedSupersedes: _cleared, ...rest }) => rest)(item)
+          : item
         items.set(item.id, {
-          ...item,
+          ...cleaned,
           review: 'rejected',
           reviewedAtRevision: input.nextRevision,
           verification: { state: 'unchecked' },
           validity: { state: 'unassessed' },
-        })
+        } as CharterItem)
         stripProposedReferencesTo(items, item.id)
         changes.push({ type: 'item.rejected', itemId: item.id })
         break
@@ -405,12 +480,6 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         const item = requireItem(items, op.itemId)
         if (item.review !== 'accepted' || item.lifecycle !== 'current') {
           throw charterError('INVALID_TRANSITION', `item ${item.id} is not an active accepted item`)
-        }
-        if (item.supersedes !== undefined) {
-          throw charterError(
-            'INVALID_TRANSITION',
-            `item ${item.id} is a replacement; purge its superseded predecessor before archiving it`,
-          )
         }
         items.set(item.id, { ...item, lifecycle: 'archived' })
         stripProposedReferencesTo(items, item.id)
@@ -431,10 +500,14 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         if (item.review !== 'accepted' || item.lifecycle !== 'current') {
           throw charterError('INVALID_TRANSITION', `item ${item.id} is not an active accepted item`)
         }
-        if (item.supersedes !== undefined) {
+        if ((op.replacement.kind === 'decision' || op.replacement.kind === 'environment')
+          && op.replacement.proposedSupersedes !== undefined) {
+          throw charterError('INVALID_ARGUMENT', 'proposedSupersedes is only allowed on item.propose')
+        }
+        if (supersedeChainDepth(items, item.id) >= MAX_SUPERSEDE_CHAIN_DEPTH) {
           throw charterError(
             'INVALID_TRANSITION',
-            `item ${item.id} is a replacement; purge its predecessor before replacing it again`,
+            `item ${item.id} has reached the max supersede chain depth ${MAX_SUPERSEDE_CHAIN_DEPTH}`,
           )
         }
         if (item.kind !== op.replacement.kind) {
@@ -675,6 +748,53 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         changes.push({ type: 'deliverable.requiresResolved', itemId: item.id, applied: true })
         break
       }
+      case 'item.pin': {
+        const item = requireItem(items, op.itemId)
+        if ((item.kind !== 'decision' && item.kind !== 'environment')
+          || item.review !== 'accepted' || item.lifecycle !== 'current') {
+          throw charterError('INVALID_TRANSITION', `item ${op.itemId} is not an active decision or environment fact`)
+        }
+        const alreadyPinned = item.pinned === true
+        if (alreadyPinned === op.pinned) {
+          throw charterError('INVALID_TRANSITION', `item ${item.id} pinned state is unchanged`)
+        }
+        if (op.pinned) {
+          const cap = item.kind === 'decision' ? PROMPT_MAX_DECISIONS : PROMPT_MAX_PINNED_ENVIRONMENTS
+          const currentPinned = [...items.values()].filter(candidate =>
+            candidate.kind === item.kind && isStandingItem(candidate) && candidate.pinned === true).length
+          if (currentPinned >= cap) {
+            throw charterError('QUOTA_EXCEEDED', `at most ${cap} standing ${item.kind} facts may be pinned`)
+          }
+          items.set(item.id, { ...item, pinned: true })
+        } else {
+          const { pinned: _removed, ...unpinned } = item
+          items.set(item.id, unpinned as CharterItem)
+        }
+        changes.push({ type: 'item.pinned', itemId: item.id, pinned: op.pinned })
+        break
+      }
+      case 'item.probe.set': {
+        const item = requireItem(items, op.itemId)
+        if (item.kind !== 'environment' || item.review !== 'accepted' || item.lifecycle !== 'current') {
+          throw charterError('INVALID_TRANSITION', `item ${op.itemId} is not an active environment fact`)
+        }
+        const nextProbe = op.probe ?? undefined
+        if (JSON.stringify(item.probe ?? null) === JSON.stringify(nextProbe ?? null)) {
+          throw charterError('INVALID_TRANSITION', `environment ${item.id} probe binding is unchanged`)
+        }
+        const staleValidity = item.validity !== undefined
+          && (item.validity.state === 'valid' || item.validity.state === 'invalid' || item.validity.state === 'unknown')
+          ? { state: 'stale' as const, previous: item.validity.state, atRevision: input.nextRevision }
+          : item.validity
+        const { probe: _oldProbe, ...rest } = item
+        items.set(item.id, {
+          ...rest,
+          ...(nextProbe === undefined ? {} : { probe: { ...nextProbe } }),
+          ...(staleValidity === undefined ? {} : { validity: staleValidity }),
+        } as CharterItem)
+        changes.push({ type: 'item.probe.changed', itemId: item.id, bound: nextProbe !== undefined })
+        break
+      }
     }
   }
 
@@ -686,16 +806,30 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
       && item.review !== 'rejected') {
       throw charterError('INVALID_TRANSITION', `item ${id} is not purgeable in its current lifecycle`)
     }
-    if (item.supersedes !== undefined && !purgeIds.has(item.supersedes)) {
+    // Walk outward past any co-purged nodes to find the surviving neighbors.
+    let predId = item.supersedes
+    while (predId !== undefined && purgeIds.has(predId)) {
+      predId = items.get(predId)?.supersedes
+    }
+    let succId = item.supersededBy
+    while (succId !== undefined && purgeIds.has(succId)) {
+      succId = items.get(succId)?.supersededBy
+    }
+    if (predId !== undefined && succId === undefined) {
       throw charterError(
         'INVALID_TRANSITION',
-        `cannot purge ${id} while its predecessor ${item.supersedes} still points to it`,
+        `cannot purge ${id} while its predecessor ${predId} has no surviving successor`,
       )
     }
-    if (item.supersededBy !== undefined && !purgeIds.has(item.supersededBy)) {
-      const successor = requireItem(items, item.supersededBy)
-      const { supersedes: _removed, ...detached } = successor
-      items.set(successor.id, detached as CharterItem)
+    if (predId !== undefined && succId !== undefined) {
+      const pred = requireItem(items, predId)
+      const succ = requireItem(items, succId)
+      items.set(pred.id, { ...pred, supersededBy: succ.id })
+      items.set(succ.id, { ...succ, supersedes: pred.id })
+    } else if (predId === undefined && succId !== undefined) {
+      const succ = requireItem(items, succId)
+      const { supersedes: _removed, ...detached } = succ
+      items.set(succ.id, detached as CharterItem)
     }
   }
   for (const id of purgeIds) {

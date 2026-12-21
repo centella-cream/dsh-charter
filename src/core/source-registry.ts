@@ -60,6 +60,12 @@ export const PROPOSAL_SOURCE_REGISTRY: Readonly<Record<SourceKind, SourceRegistr
     requirements: 'complete',
     projectionVersion: 1,
   },
+  'history-scan': {
+    kind: 'history-scan',
+    fields: ['sessionId', 'sessionCreatedAt', 'scanRunId', 'throughSeq', 'at'],
+    requirements: 'not-applicable',
+    projectionVersion: 0,
+  },
   fork: {
     kind: 'fork',
     fields: ['parentBatchId', 'parentSessionId', 'parentRevision', 'sourceRefs', 'at', 'digest'],

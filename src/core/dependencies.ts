@@ -1,5 +1,6 @@
 import { charterError } from './errors.js'
 import { isDeliverable, isStandingItem, compareOrderedItems } from './items.js'
+import { selectProjectedFacts } from './prompt.js'
 import type { CharterItem, DeliverableItem } from './schemas.js'
 
 export type PrerequisiteStatus = 'satisfied' | 'waiting' | 'dependency-conflict'
@@ -213,12 +214,14 @@ export function affectedRelations(
   return { dependents, proposedReferences }
 }
 
-/** Number of standing decisions omitted from the prompt projection (Q1 cap). */
-
+/** Number of standing decisions omitted from the prompt projection (uses shared pinned-first selector). */
 export function unprojectedDecisionCount(items: readonly CharterItem[]): number {
-  const decisions = items.filter(item =>
-    item.kind === 'decision' && isStandingItem(item))
-  return Math.max(0, decisions.length - 16)
+  return selectProjectedFacts(items).cappedDecisions.length
+}
+
+/** Number of user-pinned standing environments exceeding the prompt cap. */
+export function unprojectedPinnedEnvironmentCount(items: readonly CharterItem[]): number {
+  return selectProjectedFacts(items).cappedPinnedEnvironments.length
 }
 
 /**
