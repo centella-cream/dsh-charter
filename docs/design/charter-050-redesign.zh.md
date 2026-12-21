@@ -1,7 +1,7 @@
 # `dsh-charter` 0.5.0 完整重构方案：双层记忆、高信号事实捕获与 GUI 全面焕新
 
-> **Status:** Implemented — pending release acceptance
-> **Version scope:** 0.5.0（`feat/0.5.0-redesign`，基于 `main` / `0.4.3` 重开；旧 `feat/0.5.0` 已归档至 `archive/0.5.0-v1`）
+> **Status:** Development candidate
+> **Version scope:** 0.5.0（`feat/0.5.0-redesign`，基于 `main` / `0.4.3` 重开；旧 `feat/0.5.0` 已归档至 `archive/0.5.0-v1`；源码审查 P0–P3 修复已落实，待 17 版 `compat-matrix` 与 Desktop 人工验收）
 > **Baseline:** 2026-12-21
 > **Authority:** [version-roadmap.zh.md](version-roadmap.zh.md)
 > **Supersedes / Superseded by:** 扩展并替代 [charter-memory-050.zh.md](charter-memory-050.zh.md)（v1 验收未通过部分）与 [charter-memory-050-e0.zh.md](charter-memory-050-e0.zh.md) 中 GUI 与跨会话范围 / 无
@@ -33,7 +33,7 @@
 | **项目记忆（Project Memory）** | `dsh_charter_projects_v1`（per-record，与会话域物理隔离） | 服务端从 `identityOf(session).cwd` 向上定位 `.git` 根目录（无 `.git` 则取规范化 `cwd`），经 `sha256Text` 生成 `projectKey`；客户端不可伪造 | **仅 owner** 可晋升（`projectMemoryPromote`）或移除（`projectMemoryRemove`）；模型永不直写 | 不直接注入 prompt；用户勾选导入后，通过标准原子 `edit` Change Set（`origin: 'user'`）写入当前会话 |
 | **会话契约（Session Charter）** | `dsh_charter_v1`（Record Schema v4） | `sessionId` | 用户经 Change Set 审阅提交；模型仅可调用 `charter_propose` 提交 pending | 严格遵循 `selectProjectedFacts` 单一真源；仅 `decision`（`pinned > order`）与显式 `pinned environment`（≤ 6 条）进入 standing prompt |
 
-项目记忆条目上限：每项目最多 128 条（硬约束 `invariant` / 决策 `decision` / 环境 `environment`），单条保存 `id`、`kind`、`text`、`evidence?`、`probe?`、`sourceSessionId`、`sourceAgentRole?`、`originProjectEntryId?`、`promotedAt`、`updatedAt`。
+项目记忆条目上限：每项目最多 128 条（硬约束 `invariant` / 决策 `decision` / 环境 `environment`），单条保存 `id`、`kind`、`text`、`evidence?`、`probe?`、`sourceSessionId`、`sourceAgentRole?`、`promotedAt`、`updatedAt`（会话条目导入时记录 `originProjectEntryId?` 防止重复导入）。导入行为明确为**文本与角色导入**：`probe` 须在目标会话工作区重新绑定，来源 `evidence` 保留在项目条目中供查阅（避免跨会话引文完整性误报）。
 
 ### 2.2 多源高信号事实捕获与闲聊过滤
 
@@ -65,7 +65,6 @@
 删除 4,617 行历史叠加覆盖表，重写为单一真源、无 `!important`、无颜色字面量的精简样式表：
 
 - **自防护圆角令牌**：
-  `--ch-r-xs: max(var(--dsw-radius-sm), 6px)`
   `--ch-r-sm: max(var(--dsw-radius-sm), 8px)`
   `--ch-r-md: max(var(--dsw-radius-md), 12px)`
   `--ch-r-lg: max(var(--dsw-radius-lg), 16px)`
@@ -74,7 +73,7 @@
 - **彻底修复历史缺陷**：
   - 预算条轨道改为柔和半透明轨道，填充按比例渲染，`0 B / 8.0 KiB` 不再表现为纯黑实条；
   - 移除 `.charter-empty { display: none }` 与隐藏 `.charter-hint` / `.charter-kicker` 的覆盖规则；
-  - 全量兼容宿主 audited 的 41 个静态令牌（零新增未审计宿主变量，零颜色字面量，完整支持 warm-paper / light / dark / `forced-colors` / `prefers-reduced-motion` / 320px 窄屏）。
+  - 全量兼容宿主 audited 的 33 个静态令牌 + 1 个动态变量（零新增未审计宿主变量，零颜色字面量，完整支持 warm-paper / light / dark / `forced-colors` / `prefers-reduced-motion` / 320px 窄屏）。
 
 ### 3.2 三大页面信息架构与人话文案
 
@@ -85,7 +84,7 @@
 - **Review Center（审阅中心）**：
   - 顶部不再重复“无压缩摘要”横幅；
   - 待审提案统一卡片展示（含 `proposedSupersedes` 前后对比、来源与 `agentRole` 胶囊、可折叠原文引文）；
-  - 新增**项目记忆导入**面板（勾选后生成标准原子 Change Set `item.add`）；
+  - 新增**项目记忆导入**面板（勾选后以唯一稳定 `pm-import-${entry.id}` ref 生成标准原子 Change Set `item.add`；显示源 `probe`/`evidence` 提示并说明探针需在目标会话重绑）；
   - 历史扫描明确披露覆盖率/降级与闲聊过滤数，展示原文引文预览；
   - **消息提案**收起至 `<details>`，绝不默认预填最新闲聊，选中低信号消息时给出温和提示；
   - 归档/历史时间线安静折叠在底部。
@@ -98,7 +97,7 @@
 
 ### 3.3 现代贝塞尔依赖关系图（`DependencyGraph.tsx`）
 
-- 圆角柔和节点卡片（`var(--ch-r-md)`）、状态圆点、底部微进度条、标识与可选 `agentRole` 徽标；
+- 圆角柔和节点卡片（`var(--ch-r-md)`）、状态圆点、底部微进度条与标识；
 - 三次贝塞尔曲线（`M … C …`）+ 清晰箭头区分 `requires`、`staged`、`proposed`、`supersedes`；
 - 悬停/聚焦节点时高亮上下游子图并淡化无关节点与连线；
 - 悬浮胶囊工具栏（缩放、历史切换、图例）；保留 `44px` + `non-scaling-stroke` 连线命中区与根字号缩放。

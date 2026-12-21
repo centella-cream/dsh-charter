@@ -133,7 +133,7 @@ DeepSeek API 的前缀缓存（`cacheReadTokens`）对长程任务成本与首 t
 
 | 版本 | 专题方案文档 | 状态 | 开工前置 |
 | --- | --- | --- | --- |
-| `0.5.0` | [charter-memory-050.zh.md](charter-memory-050.zh.md) / [charter-memory-050-e0.zh.md](charter-memory-050-e0.zh.md) | `Proposed`（v3 + E0 v1） | E0 详细设计冻结稿已起草（Q1–Q8 + 评审 9 项细化 + Schema v4 形状），待终审冻结后开工 |
+| `0.5.0` | [charter-050-redesign.zh.md](charter-050-redesign.zh.md)（后端 v4 语义沿用 [charter-memory-050-e0.zh.md](charter-memory-050-e0.zh.md)） | `Development candidate` | `feat/0.5.0-redesign`：双层记忆（项目共享记忆 + 会话 v4）、闲聊过滤、`agentRole`、`charter.css` 重写与贝塞尔依赖图已落实；待 17 版 `compat-matrix` 与 Desktop 人工验收 |
 | `0.5.1` | [charter-guidance-051.zh.md](charter-guidance-051.zh.md) | `Proposed`（v1） | `0.5.0` 发布 + E0 详细设计冻结（Q1–Q7 + A/B 预注册） |
 | `0.5.2` | [charter-compaction-052.zh.md](charter-compaction-052.zh.md) | `Proposed`（v1） | `0.5.1` 发布 + E0 详细设计冻结（含 `compactRegion` 锁语义实测探针 + A/B 预注册） |
 | 全线范围权威 | [version-roadmap.zh.md](version-roadmap.zh.md) / [version-roadmap.md](version-roadmap.md) | `Active` | 已同步 `0.5.0` / `0.5.1` / `0.5.2` / `0.6.0` 边界 |
