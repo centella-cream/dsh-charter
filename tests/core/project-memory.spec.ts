@@ -121,4 +121,67 @@ describe('project-memory', () => {
     expect('agentRole' in item && item.agentRole).toBe('designer')
     expect('originProjectEntryId' in item && item.originProjectEntryId).toBe('pm-design-1')
   })
+
+  it('enforces the record byte budget on deduplicating updates', () => {
+    let record = createEmptyProjectMemoryRecord(normalizeProjectKey('/bytes'), 1)
+    for (let i = 0; i < 120; i += 1) {
+      const padding = `${i}-`.padEnd(850, 'x')
+      record = upsertProjectMemoryEntry(record, {
+        id: `pm-b-${i}`,
+        kind: 'decision',
+        text: padding,
+        sourceSessionId: 's1',
+        now: i + 2,
+      }).record
+    }
+    const existing = record.entries[0]!
+    expect(() => upsertProjectMemoryEntry(record, {
+      id: 'pm-dup-big',
+      kind: existing.kind,
+      text: existing.text,
+      sourceSessionId: 's2',
+      evidence: [
+        { kind: 'message', sessionId: 's2', seq: 1, projectionVersion: 1, digest: `sha256:${'a'.repeat(64)}`, excerpt: 'e'.repeat(1024) },
+        { kind: 'message', sessionId: 's2', seq: 2, projectionVersion: 1, digest: `sha256:${'b'.repeat(64)}`, excerpt: 'e'.repeat(1024) },
+      ] as never,
+      now: 999,
+    })).not.toThrow()
+
+    // Grow until just under 192 KiB, then add evidence that pushes dedupe update past the cap.
+    while (Buffer.byteLength(JSON.stringify(record), 'utf8') < 191_000) {
+      const idx = record.entries.length
+      if (idx >= MAX_PROJECT_MEMORY_ENTRIES) break
+      record = upsertProjectMemoryEntry(record, {
+        id: `pm-fill-${idx}`,
+        kind: 'decision',
+        text: `${idx}-`.padEnd(1000, 'y'),
+        sourceSessionId: 's1',
+        now: idx + 1000,
+      }).record
+    }
+    // Now attach large evidence via a non-dup first? If still room under cap, verify dedupe update rejects oversize.
+    const bigProbe = { kind: 'workspace.file-contains' as const, path: 'a'.repeat(200), contains: 'b'.repeat(500) }
+    const oversizedRecord = {
+      ...record,
+      entries: record.entries.map((entry, idx) => idx === 0 ? { ...entry } : { ...entry, probe: bigProbe }),
+    }
+    const target = oversizedRecord.entries[0]!
+    expect(() => upsertProjectMemoryEntry(oversizedRecord, {
+      id: 'pm-dup-overflow',
+      kind: target.kind,
+      text: target.text,
+      sourceSessionId: 's9',
+      sourceAgentRole: 'r'.repeat(64),
+      probe: undefined,
+      evidence: Array.from({ length: 4 }, (_, i) => ({
+        kind: 'message' as const,
+        sessionId: 's9',
+        seq: i + 1,
+        projectionVersion: 1 as const,
+        digest: `sha256:${String(i).repeat(64)}`,
+        excerpt: 'z'.repeat(1024),
+      })) as never,
+      now: 9999,
+    })).toThrow(/byte budget/)
+  })
 })

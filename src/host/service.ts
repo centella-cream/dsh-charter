@@ -60,10 +60,9 @@ import {
   buildCanonicalEvidenceForSlice,
   buildSourceEvidenceLookup,
   readSessionSourceSlices,
-  resolveUniqueSourceQuoteEvidence,
   SUMMARY_SLICE_MAX_BYTES,
 } from './source-evidence.js'
-import { MAX_SOURCE_QUOTE_BYTES, truncateUtf8Safe } from '../core/evidence-match.js'
+import { locateUniqueSourceQuote, MAX_SOURCE_QUOTE_BYTES, truncateUtf8Safe } from '../core/evidence-match.js'
 import { selectProjectedFacts } from '../core/prompt.js'
 import {
   CHARTER_RECORD_SCHEMA_VERSION,
@@ -498,6 +497,7 @@ export class CharterService extends Service {
   private readonly calibrationJobs = new Map<string, Promise<CharterCalibrationResult>>()
   private readonly calibrationRuns = new Map<string, { readonly result: CharterCalibrationResult; readonly draftHandle: string; readonly at: number }>()
   private readonly deltaInflight = new Set<SessionIdType>()
+  private readonly projectLocks = new Map<string, Promise<unknown>>()
   private readonly historyScanRuns = new Map<string, {
     sessionId: SessionIdType
     candidates: readonly import('./types.js').CharterHistoryCandidate[]
@@ -1965,6 +1965,7 @@ export class CharterService extends Service {
       }
     }
     // 0.5.0 M1/M2: run independent fact extraction alongside contract recovery.
+    let factDegraded: string | undefined
     try {
       const standingFacts = record.current.items
         .filter((item): item is Extract<typeof item, { kind: 'decision' | 'environment' }> =>
@@ -2013,8 +2014,9 @@ export class CharterService extends Service {
           },
         })
       }
-    } catch {
-      // Independent fact extraction fails open without discarding contract candidates.
+    } catch (error) {
+      // Independent fact extraction fails open without discarding contract candidates, while disclosing degradation.
+      factDegraded = `fact extraction failed: ${describeError(error)}`
     }
     const sliceTextByKey = new Map<string, string>()
     let throughSeq = 0
@@ -2038,7 +2040,9 @@ export class CharterService extends Service {
         truncated: sources.truncated,
         deduped: candidateDeduped,
       },
-      ...(sources.degraded === undefined ? {} : { degraded: sources.degraded }),
+      ...((sources.degraded === undefined && factDegraded === undefined)
+        ? {}
+        : { degraded: [sources.degraded, factDegraded].filter((part): part is string => part !== undefined).join('; ') }),
       expiresAt: Date.now() + 30 * 60_000,
     }
   }
@@ -2065,7 +2069,8 @@ export class CharterService extends Service {
     if (unknown.length > 0) {
       return { ok: false, code: 'INVALID_REFERENCE', message: `unknown candidate refs: ${unknown.join(', ')}` }
     }
-    const selected = request.refs.map(ref => byRef.get(ref)!)
+    const sortedRefs = [...request.refs].sort()
+    const selected = sortedRefs.map(ref => byRef.get(ref)!)
     const view = this.view(session)
     const baseOrder = view.items.length === 0 ? 0 : Math.max(...view.items.map(item => item.order)) + 1
     const evidenceByClientRef: Record<string, readonly import('../core/schemas.js').CharterEvidence[]> = {}
@@ -2101,7 +2106,7 @@ export class CharterService extends Service {
     })
     // Content-derived: the same run+refs replays exactly; a different ref set
     // within one run is a separate Change Set, not MUTATION_ID_REUSED.
-    const mutationId = `histscan-${sha256Text(`${request.scanRunId}:${[...request.refs].sort().join(',')}`).slice(7, 39)}`
+    const mutationId = `histscan-${sha256Text(`${request.scanRunId}:${sortedRefs.join(',')}`).slice(7, 39)}`
     const result = await this.edit({
       sessionId: sessionId as string,
       mutationId,
@@ -4023,20 +4028,25 @@ export class CharterService extends Service {
     }
     const evidenceByClientRef: Record<string, readonly import('../core/schemas.js').CharterEvidence[]> = {}
     const quoteNotices: string[] = []
+    const needsSourcePool = items.some(input => (input.kind === 'decision' || input.kind === 'environment') && input.sourceQuote !== undefined)
+    const sourcePool = needsSourcePool
+      ? readSessionSourceSlices(session, {
+          maxMessages: this.config.historyScan.maxMessages,
+          maxTotalBytes: this.config.historyScan.maxTotalBytes,
+          includeAssistantText: this.config.historyScan.includeAssistantText,
+          sourceFilter: 'both',
+        })
+      : undefined
     const ops: import('../core/schemas.js').CharterOp[] = items.map((input, index) => {
       const clientRef = `proposal-${index}`
       // Execution-memory facts (decision/environment) never carry relation fields.
       if (input.kind === 'decision' || input.kind === 'environment') {
-        if (input.sourceQuote !== undefined) {
-          const resolved = resolveUniqueSourceQuoteEvidence(session, input.sourceQuote, {
-            maxMessages: this.config.historyScan.maxMessages,
-            maxTotalBytes: this.config.historyScan.maxTotalBytes,
-            includeAssistantText: this.config.historyScan.includeAssistantText,
-          })
-          if (resolved.evidence !== undefined) {
-            evidenceByClientRef[clientRef] = [resolved.evidence]
+        if (input.sourceQuote !== undefined && sourcePool !== undefined) {
+          const match = locateUniqueSourceQuote(sourcePool.slices, input.sourceQuote)
+          if (match.status === 'matched') {
+            evidenceByClientRef[clientRef] = [buildCanonicalEvidenceForSlice(session.id, match.slice, match.excerpt)]
           } else {
-            quoteNotices.push(`${clientRef}: sourceQuote did not uniquely match (status=${resolved.status}, matches=${resolved.matches}); stored without span evidence`)
+            quoteNotices.push(`${clientRef}: sourceQuote did not uniquely match (status=${match.status}, matches=${match.matches}); stored without span evidence`)
           }
         }
         const role = typeof input.agentRole === 'string' && input.agentRole.trim().length > 0
@@ -4977,12 +4987,29 @@ export class CharterService extends Service {
     }
   }
 
+  private async withProjectLock<T>(projectKey: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.projectLocks.get(projectKey) ?? Promise.resolve()
+    let release!: () => void
+    const current = new Promise<void>(resolve => { release = resolve })
+    const chain = previous.catch(() => undefined).then(() => current)
+    this.projectLocks.set(projectKey, chain)
+    await previous.catch(() => undefined)
+    try {
+      return await task()
+    } finally {
+      release()
+      if (this.projectLocks.get(projectKey) === chain) {
+        this.projectLocks.delete(projectKey)
+      }
+    }
+  }
+
   async projectMemoryPromote(
     sessionId: SessionIdType,
     itemId: string,
     actor: CharterActor = { kind: 'owner' },
   ): Promise<import('./types.js').CharterProjectMemoryPromoteResult> {
-    if (actor.kind !== 'owner' && actor.kind !== 'host') {
+    if (actor.kind !== 'owner') {
       return { ok: false, code: 'FORBIDDEN', message: 'Promoting entries to project memory is owner-only' }
     }
     const table = this.projectsTable
@@ -5001,32 +5028,41 @@ export class CharterService extends Service {
     if (item.review !== 'accepted' || item.lifecycle !== 'current') {
       return { ok: false, code: 'INVALID_TRANSITION', message: 'Only accepted current items can be promoted to project memory' }
     }
-    const now = Date.now()
-    const current = table.get(projectKey) ?? createEmptyProjectMemoryRecord(projectKey, now)
     const agentRole = 'agentRole' in item ? item.agentRole : undefined
     const probe = item.kind === 'environment' ? item.probe : undefined
-    let result: ReturnType<typeof upsertProjectMemoryEntry>
-    try {
-      result = upsertProjectMemoryEntry(current, {
+    return this.withProjectLock(projectKey, async () => {
+      const now = Date.now()
+      const input = {
         id: `pm-${randomUUID().slice(0, 12)}`,
-        kind: item.kind,
+        kind: item.kind as 'invariant' | 'decision' | 'environment',
         text: item.text,
         evidence: item.evidence,
         probe,
         sourceSessionId: sessionId as string,
         sourceAgentRole: agentRole,
         now,
-      })
-    } catch (error) {
-      return { ok: false, code: 'QUOTA_EXCEEDED', message: describeError(error) }
-    }
-    await table.put(projectKey, result.record)
-    return {
-      ok: true,
-      projectKey,
-      entry: result.entry,
-      deduplicated: result.deduplicated,
-    }
+      }
+      let out: ReturnType<typeof upsertProjectMemoryEntry> | undefined
+      try {
+        if (table.get(projectKey) === undefined) {
+          out = upsertProjectMemoryEntry(createEmptyProjectMemoryRecord(projectKey, now), input)
+          await table.put(projectKey, out.record)
+        } else {
+          await table.update(projectKey, current => {
+            out = upsertProjectMemoryEntry(current, input)
+            return out.record
+          })
+        }
+      } catch (error) {
+        return { ok: false as const, code: 'QUOTA_EXCEEDED' as const, message: describeError(error) }
+      }
+      return {
+        ok: true as const,
+        projectKey,
+        entry: out!.entry,
+        deduplicated: out!.deduplicated,
+      }
+    })
   }
 
   async projectMemoryRemove(
@@ -5034,7 +5070,7 @@ export class CharterService extends Service {
     entryId: string,
     actor: CharterActor = { kind: 'owner' },
   ): Promise<import('./types.js').CharterProjectMemoryRemoveResult> {
-    if (actor.kind !== 'owner' && actor.kind !== 'host') {
+    if (actor.kind !== 'owner') {
       return { ok: false, code: 'FORBIDDEN', message: 'Removing entries from project memory is owner-only' }
     }
     const table = this.projectsTable
@@ -5042,15 +5078,18 @@ export class CharterService extends Service {
     if (table === undefined || projectKey === undefined) {
       return { ok: false, code: 'UNAVAILABLE', message: 'Project memory storage is unavailable for this Session' }
     }
-    const existing = table.get(projectKey)
-    if (existing === undefined) {
-      return { ok: true, projectKey, removed: false }
-    }
-    const result = removeProjectMemoryEntry(existing, entryId, Date.now())
-    if (result.removed) {
-      await table.put(projectKey, result.record)
-    }
-    return { ok: true, projectKey, removed: result.removed }
+    return this.withProjectLock(projectKey, async () => {
+      if (table.get(projectKey) === undefined) {
+        return { ok: true as const, projectKey, removed: false }
+      }
+      let removed = false
+      await table.update(projectKey, current => {
+        const result = removeProjectMemoryEntry(current, entryId, Date.now())
+        removed = result.removed
+        return result.removed ? result.record : current
+      })
+      return { ok: true as const, projectKey, removed }
+    })
   }
 }
 

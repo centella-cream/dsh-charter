@@ -168,22 +168,22 @@ describe('0.4.0 E5 gates and coverage', () => {
 
     const append = session as unknown as { append(type: string, data: unknown): unknown }
     append.append('compaction/summary', {
-      summary: [{ type: 'text', text: '## Critical Context\n- Must verify the changelog before publishing\n' }],
+      summary: [{ type: 'text', text: '## Old Context\n- Older summary dropped when capped\n' }],
     })
     append.append('compaction/summary', {
-      summary: [{ type: 'text', text: '## Pending Jobs\n- Publish the artifact\n' }],
+      summary: [{ type: 'text', text: '## Critical Context\n- Must verify the changelog before publishing\n## Pending Jobs\n- Publish the artifact\n' }],
     })
 
     await installFakeLlm(ctx, session, JSON.stringify([
-      { kind: 'invariant', text: 'Must verify the changelog before publishing', uncertain: false, mergedFrom: ['s-0'] },
-      { kind: 'deliverable', text: 'Publish the artifact', uncertain: false, mergedFrom: ['s-0'] },
+      { kind: 'invariant', text: 'Must verify the changelog before publishing', uncertain: false, mergedFrom: ['s-1'] },
+      { kind: 'deliverable', text: 'Publish the artifact', uncertain: false, mergedFrom: ['s-1'] },
     ]))
 
     const scan = await service.scanHistory(session.id, { targetLanguage: 'en' })
     expect(scan).toMatchObject({ ok: true })
     if (!scan.ok) return
-    // Two summaries hit maxMessages=1: the tail source is dropped and the
-    // truncation is declared in coverage.
+    // Two summaries hit maxMessages=1: the oldest summary is dropped while the
+    // latest summary stays searchable, and truncation is declared in coverage.
     expect(scan.coverage.truncated).toBe(true)
     // The echoed deliverable matches the accepted seed at candidate level.
     expect(scan.coverage.deduped).toBeGreaterThanOrEqual(1)

@@ -100,8 +100,9 @@ export function readSessionSourceSlices(
     }
   }
 
-  // Compaction summaries (always readable mandatory source).
+  // Compaction summaries (always readable mandatory source; keep the latest `cap`).
   if (sourceFilter !== 'messages') {
+    const summaryCandidates: { seq: number; text: string }[] = []
     for (const event of events) {
       const parsed = compactionSummaryEvent({
         type: event.type,
@@ -110,20 +111,28 @@ export function readSessionSourceSlices(
         data: event.data,
       })
       if (parsed === undefined) continue
+      summaryCandidates.push({
+        seq: event.seq,
+        text: clipSliceText(parsed.text, SUMMARY_SLICE_MAX_BYTES),
+      })
+    }
+    const keptSummaries: SessionSourceSlice[] = []
+    for (let index = summaryCandidates.length - 1; index >= 0; index -= 1) {
       if (scannedSummaries >= cap) { truncated = true; break }
-      const text = clipSliceText(parsed.text, SUMMARY_SLICE_MAX_BYTES)
-      const size = utf8Bytes(text)
+      const entry = summaryCandidates[index]!
+      const size = utf8Bytes(entry.text)
       if (bytes + size > byteCap) { truncated = true; break }
       bytes += size
-      summarySlices.push({
-        ref: `s-${event.seq}`,
+      keptSummaries.push({
+        ref: `s-${entry.seq}`,
         kind: 'summary',
         role: 'summary',
-        seq: event.seq,
-        text,
+        seq: entry.seq,
+        text: entry.text,
       })
       scannedSummaries += 1
     }
+    summarySlices.push(...keptSummaries.reverse())
   }
 
   // User messages (up to 8 KiB each) and optional bounded assistant text (4 KiB each).

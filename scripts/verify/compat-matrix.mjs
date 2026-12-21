@@ -350,16 +350,44 @@ async function main() {
   for (const version of args.versions) {
     if (args.refresh) {
       // Regenerate the tracked per-version lockfile from the current plugin
-      // dependency set; no typecheck/build/test runs in this mode.
+      // dependency set; verify the resulting lockfile itself does not mask any
+      // @deepseek-ai/dsh-* or zod peer drift before copying it back.
       const { dir, install } = await prepareProject(version, workRoot, args.allowNewRelease, true)
-      const refreshed = install.code === 0
+      let refreshed = install.code === 0
+      let refreshError = refreshed ? null : `pnpm install failed (${install.code})`
+      if (refreshed) {
+        const lockText = await readFile(join(dir, 'pnpm-lock.yaml'), 'utf8')
+        const combinedOutput = `${install.stdout ?? ''}\n${install.stderr ?? ''}`
+        if (/@deepseek-ai\/dsh-[^\n]*unmet peer/iu.test(combinedOutput)) {
+          refreshed = false
+          refreshError = 'refresh output reported unmet @deepseek-ai/dsh-* peer dependency'
+        }
+        if (refreshed) {
+          const zodMatches = [...lockText.matchAll(/^\s*['"]?zod@([^'":\s(]+)/gmu)].map(match => match[1])
+          const unexpectedZod = [...new Set(zodMatches)].filter(v => v !== '4.6.7')
+          if (unexpectedZod.length > 0) {
+            refreshed = false
+            refreshError = `unexpected zod versions in refreshed lockfile: ${unexpectedZod.join(', ')}`
+          }
+        }
+        if (refreshed) {
+          const dshMatches = [...lockText.matchAll(/^\s*['"]?(@deepseek-ai\/dsh-[^@'"]+)@([^'":\s(]+)/gmu)]
+          const badDsh = dshMatches
+            .filter(([, , ver]) => ver !== version)
+            .map(([, pkgName, ver]) => `${pkgName}@${ver} != ${version}`)
+          if (badDsh.length > 0) {
+            refreshed = false
+            refreshError = `refreshed lockfile drifted DSH packages: ${[...new Set(badDsh)].slice(0, 5).join(', ')}`
+          }
+        }
+      }
       if (refreshed) {
         const lockTarget = join(ROOT, 'scripts', 'verify', 'lockfiles', version, 'pnpm-lock.yaml')
         await mkdir(dirname(lockTarget), { recursive: true })
         await cp(join(dir, 'pnpm-lock.yaml'), lockTarget, { force: true })
       }
-      evidence.versions.push({ version, refresh: true, install, passed: refreshed })
-      console.log(`${refreshed ? 'REFRESHED' : 'REFRESH-FAIL'} lockfile DSH ${version}`)
+      evidence.versions.push({ version, refresh: true, install, passed: refreshed, ...(refreshError === null ? {} : { error: refreshError }) })
+      console.log(`${refreshed ? 'REFRESHED' : 'REFRESH-FAIL'} lockfile DSH ${version}${refreshError === null ? '' : ` (${refreshError})`}`)
       if (!refreshed) process.exitCode = 1
       if (!refreshed) break
       await rm(dir, { recursive: true, force: true })

@@ -590,10 +590,20 @@ export function applyOps(input: ApplyOpsInput): ApplyOpsOutput {
         if (item.review !== 'accepted' || item.lifecycle !== 'current') {
           throw charterError('INVALID_TRANSITION', `item ${item.id} is not an active accepted item`)
         }
+        const mergedEvidence = op.evidence === undefined
+          ? undefined
+          : (() => {
+              const preserved = (item.evidence ?? []).filter(ev => ev.kind !== 'workspace-file')
+              const incomingWorkspace = op.evidence.filter(ev => ev.kind === 'workspace-file')
+              const incomingOther = op.evidence.filter(ev =>
+                ev.kind !== 'workspace-file'
+                && !preserved.some(prev => prev.kind === ev.kind && prev.digest === ev.digest))
+              return [...preserved, ...incomingOther, ...incomingWorkspace]
+            })()
         items.set(item.id, {
           ...item,
           validity: op.validity,
-          ...(op.evidence === undefined ? {} : { evidence: [...op.evidence] }),
+          ...(mergedEvidence === undefined ? {} : { evidence: mergedEvidence }),
         })
         changes.push({ type: 'item.validity.changed', itemId: item.id, state: op.validity.state })
         break

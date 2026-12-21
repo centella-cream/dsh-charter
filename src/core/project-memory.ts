@@ -122,12 +122,16 @@ export function upsertProjectMemoryEntry(
     }
     const nextEntries = [...record.entries]
     nextEntries[existingIndex] = updated
+    const nextRecord: CharterProjectMemoryRecord = {
+      ...record,
+      entries: nextEntries,
+      updatedAt: input.now,
+    }
+    if (utf8Bytes(JSON.stringify(nextRecord)) > MAX_PROJECT_MEMORY_RECORD_BYTES) {
+      throw new Error('project memory record exceeds byte budget')
+    }
     return {
-      record: {
-        ...record,
-        entries: nextEntries,
-        updatedAt: input.now,
-      },
+      record: nextRecord,
       entry: updated,
       deduplicated: true,
     }

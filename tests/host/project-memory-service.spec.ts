@@ -13,6 +13,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
 import { mountSessionStore } from '../helpers/session-store.js'
 import { CharterService } from '../../src/host/service.js'
+import { readSessionSourceSlices } from '../../src/host/source-evidence.js'
 
 const roots: string[] = []
 const contexts: Context[] = []
@@ -133,5 +134,131 @@ describe('host project memory & chatter integration', () => {
       const after = service.projectMemoryList(s1.id, { kind: 'owner' })
       if (after.ok) expect(after.entries).toHaveLength(0)
     }
+  })
+
+  it('denies host actor writes, preserves entries under concurrent promotes, and preserves source evidence when probes run', async () => {
+    const base = await mkdtemp(join(tmpdir(), 'charter-pm-seam-'))
+    roots.push(base)
+    const repo = join(base, 'repo')
+    await mkdir(join(repo, '.git'), { recursive: true })
+
+    const { ctx, service } = await mount(base)
+    const s1 = ctx.sessions.create(SessionId('pm-c1'), { meta: { cwd: repo } })
+    const s2 = ctx.sessions.create(SessionId('pm-c2'), { meta: { cwd: repo } })
+    await Promise.all([waitForReady(service, s1), waitForReady(service, s2)])
+
+    // Add one item in each session
+    const add1 = await service.edit({
+      sessionId: s1.id,
+      mutationId: 'm-c1',
+      baseRevision: 0,
+      ops: [{ type: 'item.add', item: { clientRef: 'e1', kind: 'environment', text: 'Env A runtime', order: 0 } }],
+    }, { kind: 'owner' })
+    const add2 = await service.edit({
+      sessionId: s2.id,
+      mutationId: 'm-c2',
+      baseRevision: 0,
+      ops: [{ type: 'item.add', item: { clientRef: 'd2', kind: 'decision', text: 'Decision B rule', order: 0 } }],
+    }, { kind: 'owner' })
+    expect(add1.ok && add2.ok).toBe(true)
+
+    const id1 = service.view(s1).items[0]!.id
+    const id2 = service.view(s2).items[0]!.id
+
+    // Host actor is forbidden (owner-only write)
+    const hostPromote = await service.projectMemoryPromote(s1.id, id1, { kind: 'host' })
+    expect(hostPromote.ok).toBe(false)
+    if (!hostPromote.ok) expect(hostPromote.code).toBe('FORBIDDEN')
+    const hostRemove = await service.projectMemoryRemove(s1.id, 'pm-any', { kind: 'host' })
+    expect(hostRemove.ok).toBe(false)
+    if (!hostRemove.ok) expect(hostRemove.code).toBe('FORBIDDEN')
+
+    // Concurrent promotes from two sessions must not drop either entry
+    const [p1, p2] = await Promise.all([
+      service.projectMemoryPromote(s1.id, id1, { kind: 'owner' }),
+      service.projectMemoryPromote(s2.id, id2, { kind: 'owner' }),
+    ])
+    expect(p1.ok && p2.ok).toBe(true)
+    const listed = service.projectMemoryList(s1.id, { kind: 'owner' })
+    expect(listed.ok).toBe(true)
+    if (listed.ok) {
+      expect(listed.entries.map(e => e.text).sort()).toEqual(['Decision B rule', 'Env A runtime'])
+    }
+
+    // Running a workspace probe must preserve existing message source evidence
+    s1.append('user/message', {
+      id: 'u-env',
+      role: 'user',
+      source: { kind: 'user' },
+      content: [{ type: 'text', text: 'Runtime environment is Node 22 LTS on arm64' }],
+    } as never, { surfaceOp: 'append' })
+    const proposed = await service.proposeFromAgent(s1, [{
+      kind: 'environment',
+      text: 'Node 22 LTS on arm64',
+      sourceQuote: 'Runtime environment is Node 22 LTS on arm64',
+    }], 'tc-env-probe')
+    expect(proposed.ok).toBe(true)
+    const pendingEnv = service.view(s1).items.find(item => item.review === 'pending')!
+    expect(pendingEnv.evidence?.[0]?.kind).toBe('message')
+    const accepted = await service.edit({
+      sessionId: s1.id,
+      mutationId: 'm-accept-env',
+      baseRevision: service.view(s1).revision,
+      ops: [{ type: 'item.accept', itemId: pendingEnv.id }],
+    }, { kind: 'owner' })
+    expect(accepted.ok).toBe(true)
+
+    const validityRes = await service.edit({
+      sessionId: s1.id,
+      mutationId: 'm-validity-probe',
+      baseRevision: service.view(s1).revision,
+      ops: [{
+        type: 'item.validity.set',
+        itemId: pendingEnv.id,
+        validity: {
+          state: 'valid',
+          validator: 'workspace.path-exists',
+          inputDigest: `sha256:${'e'.repeat(64)}`,
+          checkedAtRevision: service.view(s1).revision + 1,
+        },
+        evidence: [{
+          kind: 'workspace-file',
+          path: 'package.json',
+          projectionVersion: 1,
+          digest: `sha256:${'f'.repeat(64)}`,
+        }],
+      }],
+    }, { kind: 'host' })
+    expect(validityRes.ok).toBe(true)
+    const updatedEnv = service.view(s1).items.find(item => item.id === pendingEnv.id)!
+    expect(updatedEnv.evidence?.some(ev => ev.kind === 'message')).toBe(true)
+    expect(updatedEnv.evidence?.some(ev => ev.kind === 'workspace-file')).toBe(true)
+
+    // readSessionSourceSlices must retain the latest `cap` compaction summaries
+    const appendSummary = (compactionId: string, text: string): void => {
+      ;(s2.append as (...args: unknown[]) => unknown)('compaction/summary', {
+        compactionId,
+        summary: [{ type: 'text', text }],
+        shadowedRange: { start: 0, end: 0 },
+        shadowedSeqs: [],
+        shadowedTokenCount: 10,
+        provider: 'fake',
+        model: 'fake',
+      })
+    }
+    appendSummary('cmp-1', 'Old compaction summary one')
+    appendSummary('cmp-2', 'Middle compaction summary two')
+    appendSummary('cmp-3', 'Newest compaction summary three')
+    const latestPool = readSessionSourceSlices(s2, {
+      maxMessages: 2,
+      maxTotalBytes: 16_384,
+      includeAssistantText: false,
+      sourceFilter: 'summaries',
+    })
+    expect(latestPool.truncated).toBe(true)
+    expect(latestPool.slices.map(slice => slice.text)).toEqual([
+      'Middle compaction summary two',
+      'Newest compaction summary three',
+    ])
   })
 })
