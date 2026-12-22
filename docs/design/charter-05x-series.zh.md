@@ -57,7 +57,8 @@
        └─ M3 确定性事实引导投影（decision pinned > order + 受控 pinned environment 进 prompt + Diagnostics 分组）
   │
   ▼
-0.5.1  目标引导强化、长程尾锚重注与有界防提前终止 【零 Schema 变更】
+0.5.1  两主栏 IA 收口 + 目标引导强化、长程尾锚重注与有界防提前终止 【零 Schema 变更】
+       ├─ W0 两主栏 IA（当前契约 / 项目记忆与提取 + 维护工具入口）
        ├─ G1 静态插件执行协议（systemPrompt.section，零用户字节、零缓存击穿）
        ├─ G2 readiness / readyQueue 过 A/B 转正默认开启 + 提示引导头优化
        ├─ G3 长对话防沉底尾锚重注（agent/pre-step，尾部 user-role 提醒）
@@ -134,6 +135,6 @@ DeepSeek API 的前缀缓存（`cacheReadTokens`）对长程任务成本与首 t
 | 版本 | 专题方案文档 | 状态 | 开工前置 |
 | --- | --- | --- | --- |
 | `0.5.0` | [2026-12-22-charter-050-redesign.zh.md](../history/2026-12-22-charter-050-redesign.zh.md)（后端 v4 语义沿用 [charter-memory-050-e0.zh.md](charter-memory-050-e0.zh.md)） | `Historical`（0.5.0 已发布） | `feat/0.5.0-redesign`：双层记忆（项目共享记忆 + 会话 v4）、闲聊过滤、`agentRole`、`charter.css` 重写与贝塞尔依赖图已落实；17 版 `compat-matrix` 与 Desktop 人工验收通过，2026-12-22 已发布 |
-| `0.5.1` | [charter-guidance-051.zh.md](charter-guidance-051.zh.md) | `Proposed`（v1） | `0.5.0` 发布 + E0 详细设计冻结（Q1–Q7 + A/B 预注册） |
+| `0.5.1` | [charter-guidance-051.zh.md](charter-guidance-051.zh.md) | `Development candidate`（v2，排布 B） | `0.5.0` 已发布；E0 Q1–Q7 已冻结、A/B 已预注册；W0 两主栏 IA 收口并入本版，G1–G4 实施中，模型可见开关 A/B 前默认关闭 |
 | `0.5.2` | [charter-compaction-052.zh.md](charter-compaction-052.zh.md) | `Proposed`（v1） | `0.5.1` 发布 + E0 详细设计冻结（含 `compactRegion` 锁语义实测探针 + A/B 预注册） |
 | 全线范围权威 | [version-roadmap.zh.md](version-roadmap.zh.md) / [version-roadmap.md](version-roadmap.md) | `Active` | 已同步 `0.5.0` / `0.5.1` / `0.5.2` / `0.6.0` 边界 |
