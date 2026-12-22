@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Session charter",
-    "description": "Version 0.5.0. A durable, user-owned session charter with dual-layer memory: project-level shared memory and a per-session contract. Captures decisions, environment facts, invariants, deliverables, evidence, and read-only probes; filters low-signal chatter; supports pinned facts (including a bounded pinned-environment prompt subset), agent role attribution, supersede chains, history scans, consent-gated calibration, automatic zh/en language following, a redesigned Pane, and a modern dependency graph. Calibration sends compaction draft text and current charter items to the configured model only after opt-in.",
+    "description": "Version 0.5.1. A durable, user-owned session charter with dual-layer memory: project-level shared memory and a per-session contract. Captures decisions, environment facts, invariants, deliverables, evidence, and read-only probes; filters low-signal chatter; supports pinned facts (including a bounded pinned-environment prompt subset), agent role attribution, supersede chains, history scans, consent-gated calibration, automatic zh/en language following, a two-tab Pane (Contract / Memory & Extract) with a modern dependency graph, and opt-in goal guidance (static execution protocol, long-run tail re-anchoring, and a bounded, pausable completion guard; all off by default). Calibration sends compaction draft text and current charter items to the configured model only after opt-in.",
     "detail": "README.md"
   }
 }
