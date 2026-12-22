@@ -424,6 +424,9 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
   const [messageMenuOpen, setMessageMenuOpen] = useState(false)
   const [projectEntries, setProjectEntries] = useState<readonly import('../core/project-memory.js').CharterProjectMemoryEntry[]>([])
   const [projectAvailable, setProjectAvailable] = useState(false)
+  const [progressRows, setProgressRows] = useState<readonly import('../core/schemas.js').ProgressProposal[]>([])
+  const [progressError, setProgressError] = useState<string | undefined>(undefined)
+  const [integrityByItem, setIntegrityByItem] = useState<Readonly<Record<string, 'intact' | 'changed' | 'unavailable' | 'none'>> | null>(null)
   const bootstrapId = useId()
   const applyHintId = useId()
   const [confirmAbandon, setConfirmAbandon] = useState(false)
@@ -500,6 +503,9 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
     setValidatorExpectation('')
     setValidatorFeedback(null)
     setIntegrityFeedback(null)
+    setIntegrityByItem(null)
+    setProgressRows([])
+    setProgressError(undefined)
     if (archiveInputRef.current !== null) archiveInputRef.current.value = ''
   }, [source, view?.sessionId, view?.lifecycle, draftState.lifecycle])
 
@@ -536,7 +542,11 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
   const closedObjectiveProposals = (projected?.objectiveProposals ?? []).filter(proposal => proposal.review !== 'pending')
   const inactiveItems = projectedItems.filter(item =>
     item.lifecycle !== 'current' || item.review === 'rejected')
-  const totalPending = pendingInvariants.length + pendingDeliverables.length + pendingFacts.length + pendingObjectiveProposals.length
+  const pendingRelationCount = (view?.items ?? []).filter(item =>
+    item.kind === 'deliverable' && item.review === 'accepted' && item.lifecycle === 'current'
+    && ((item as { proposedRequires?: readonly string[] }).proposedRequires?.length ?? 0) > 0).length
+  const totalPending = pendingInvariants.length + pendingDeliverables.length + pendingFacts.length
+    + pendingObjectiveProposals.length + progressRows.length + pendingRelationCount
   const pendingItemProposals = [...pendingInvariants, ...pendingDeliverables, ...pendingFacts]
     .filter(item => !item.synthetic && (view?.items ?? []).some(committed => committed.id === item.id))
   const batchByItem = new Map<string, { readonly batchId: string; readonly sourceKind: string }>()
@@ -774,7 +784,7 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
   }, [view?.sessionId, view?.lifecycle, view?.revision, baseRevision, conflictTotal, draftState.ops, draftState.editor, draftState.editorText, draftState.newInvariant, draftState.newDeliverable])
 
   useEffect(() => {
-    if (!maintenanceEnabled || (section !== 'context' && section !== 'recovery' && section !== 'diagnostics') || source.listArchives === undefined) return
+    if (!maintenanceEnabled || (section !== 'recovery' && section !== 'diagnostics') || source.listArchives === undefined) return
     let active = true
     setArchiveCacheProblem(null)
     void source.listArchives().then(result => {
@@ -827,10 +837,27 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
     })
   }
 
+  const loadProgressProposals = (): void => {
+    if (source.progressProposals === undefined) {
+      setProgressRows([])
+      setProgressError(undefined)
+      return
+    }
+    void source.progressProposals().then(rows => {
+      setProgressRows(rows)
+      setProgressError(undefined)
+    }).catch(() => setProgressError('load-failed'))
+  }
+
   useEffect(() => {
     refreshProjectMemory()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, view?.sessionId])
+
+  useEffect(() => {
+    loadProgressProposals()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, view?.sessionId, view?.revision])
 
   const promoteToProject = async (itemId: string): Promise<{ readonly ok: boolean; readonly deduplicated?: boolean; readonly message?: string }> => {
     if (source.projectMemoryPromote === undefined) return { ok: false, message: t('project.unavailable') }
@@ -864,7 +891,7 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
   }, [pendingListFocusId, dependencyVisibleCount, dependencyPlan.length, section])
 
   useEffect(() => {
-    if (pendingProposalFocusId === null || section !== 'history') return
+    if (pendingProposalFocusId === null || section === 'history' || section === 'diagnostics' || section === 'recovery') return
     const index = pendingItemProposals.findIndex(item => item.id === pendingProposalFocusId)
     if (index < 0) {
       setPendingProposalFocusId(null)
@@ -996,6 +1023,7 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
   const showEmpty = !overBudget
     && projectedObjective === null
     && projectedItems.length === 0
+    && totalPending === 0
     && bootstrapPhase !== 'draft'
     && bootstrapPhase !== 'checking'
   const draftOpen = bootstrapPhase === 'draft'
@@ -1074,7 +1102,7 @@ export function CharterPane({ source, draft, release, t }: CharterPaneProps) {
 
   const area = section === 'history'
     ? 'review'
-    : section === 'context' || section === 'recovery' || section === 'diagnostics'
+    : section === 'recovery' || section === 'diagnostics'
       ? 'diagnostics'
       : 'workspace'
   const goSection = (next: CharterSection): void => {
@@ -1618,6 +1646,11 @@ activeDeliverables,
   refreshProjectMemory,
   promoteToProject,
   removeProjectEntry,
+  progressRows,
+  progressError,
+  loadProgressProposals,
+  integrityByItem,
+  setIntegrityByItem,
   }
 
 
@@ -1798,7 +1831,13 @@ activeDeliverables,
             </div>
           </header>
             <div className="charter-headrule" />
-            <SectionNav t={t} area={area} totalPending={totalPending} onNavigate={goSection} />
+            <SectionNav
+              t={t}
+              area={area}
+              totalPending={totalPending}
+              maintenanceAlert={overBudget || maintenanceReplay || unknownBlocked || (recordState?.kind !== undefined && recordState.kind !== 'healthy')}
+              onNavigate={goSection}
+            />
             {paneNotice !== null && (
           <div className={`charter-notice${paneNotice.tone === 'danger'
             ? ' charter-notice--danger'

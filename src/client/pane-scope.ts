@@ -176,4 +176,9 @@ export interface PaneScope {
   readonly refreshProjectMemory: () => void
   readonly promoteToProject: (itemId: string) => Promise<{ readonly ok: boolean; readonly deduplicated?: boolean; readonly message?: string }>
   readonly removeProjectEntry: (entryId: string) => Promise<{ readonly ok: boolean; readonly message?: string }>
+  readonly progressRows: readonly import("../core/schemas.js").ProgressProposal[]
+  readonly progressError: string | undefined
+  readonly loadProgressProposals: () => void
+  readonly integrityByItem: Readonly<Record<string, "intact" | "changed" | "unavailable" | "none">> | null
+  readonly setIntegrityByItem: import("react").Dispatch<import("react").SetStateAction<Readonly<Record<string, "intact" | "changed" | "unavailable" | "none">> | null>>
 }

@@ -10,19 +10,32 @@ export interface SectionNavProps {
   readonly t: Translate
   readonly area: CharterArea
   readonly totalPending: number
+  readonly maintenanceAlert?: boolean
   readonly onNavigate: (section: CharterSection) => void
 }
 
-/** Underline tabs for the three real Pane routes. */
-export function SectionNav({ t, area, totalPending, onNavigate }: SectionNavProps): ReactNode {
-  const items = [
-    { id: 'workspace' as const, target: 'overview' as const, label: t('nav.workspace'), help: t('nav.workspaceHelp') },
-    { id: 'review' as const, target: 'history' as const, label: t('nav.review'), help: t('nav.reviewHelp'), badge: totalPending },
-    { id: 'diagnostics' as const, target: 'diagnostics' as const, label: t('nav.diagnostics'), help: t('nav.diagnosticsHelp') },
+function MaintenanceIcon(): ReactNode {
+  return (
+    <svg className="charter-tabs__icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <line x1="2.5" y1="4.5" x2="13.5" y2="4.5" />
+      <circle cx="5.5" cy="4.5" r="1.5" fill="currentColor" />
+      <line x1="2.5" y1="8" x2="13.5" y2="8" />
+      <circle cx="10.5" cy="8" r="1.5" fill="currentColor" />
+      <line x1="2.5" y1="11.5" x2="13.5" y2="11.5" />
+      <circle cx="6.5" cy="11.5" r="1.5" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** Two primary tabs (Contract / Memory & Extract) + a quiet right-aligned Maintenance utility toggle. */
+export function SectionNav({ t, area, totalPending, maintenanceAlert = false, onNavigate }: SectionNavProps): ReactNode {
+  const primaryTabs = [
+    { id: 'workspace' as const, target: 'overview' as const, label: t('nav.workspace'), help: t('nav.workspaceHelp'), badge: totalPending },
+    { id: 'review' as const, target: 'history' as const, label: t('nav.review'), help: t('nav.reviewHelp') },
   ]
   return (
     <nav className="charter-tabs" aria-label={t('nav.label')}>
-      {items.map(item => (
+      {primaryTabs.map(item => (
         <Fragment key={item.id}>
           <button
             type="button"
@@ -39,6 +52,18 @@ export function SectionNav({ t, area, totalPending, onNavigate }: SectionNavProp
           <span id={`charter-tab-help-${item.id}`} className="charter-sr-only">{item.help}</span>
         </Fragment>
       ))}
+      <button
+        type="button"
+        className="charter-tabs__util"
+        aria-current={area === 'diagnostics' ? 'page' : undefined}
+        aria-describedby="charter-tab-help-diagnostics"
+        onClick={() => onNavigate(area === 'diagnostics' ? 'overview' : 'diagnostics')}
+      >
+        <MaintenanceIcon />
+        <span>{t('nav.diagnostics')}</span>
+        {maintenanceAlert && <span className="charter-tabs__dot" aria-hidden="true" />}
+      </button>
+      <span id="charter-tab-help-diagnostics" className="charter-sr-only">{t('nav.diagnosticsHelp')}</span>
     </nav>
   )
 }

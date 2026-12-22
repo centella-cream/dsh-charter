@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { selectProjectedFacts } from '../core/prompt.js'
 import type { CharterItem, ValidatorSpecSchema } from '../core/schemas.js'
 import { validatorSpecSchema } from '../core/schemas.js'
 import type { PaneScope } from './pane-scope.js'
 import { ActionButton, ErrorDetails, StatusTag, TextEditor } from './pane-ui.js'
-import { bootstrapProblemText, normalizedBytes, normalizedNonEmpty, shortText } from './pane-format.js'
+import { bootstrapProblemText, errorLabel, formatBytes, normalizedBytes, normalizedNonEmpty, shortText } from './pane-format.js'
 import { PAGE_ORDER } from './page-order.js'
 import { DependencyGraph } from './DependencyGraph.js'
 import type { CharterLocaleKey } from './locales.js'
@@ -26,8 +27,10 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
   const {
     activeDeliverables,
     activeInvariants,
+    batchByItem,
     bootstrapPhase,
     bootstrapProblem,
+    bootstrapReplay,
     currentDeliverables,
     currentInvariants,
     deliverables,
@@ -40,35 +43,49 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
     dependencyPlan,
     dependencyVisibleCount,
     draft,
+    draftOpen,
     editable,
     editor,
     editorNeedsReason,
     editorReason,
     editorText,
     focusStatus,
-    goSection,
+    formattedPreview,
     historyDeliverables,
     historyInvariants,
+    integrityByItem,
     invariants,
+    loadProgressProposals,
     locateGraphNodeInList,
     newDeliverable,
     newInvariant,
     objectiveStaged,
     openEditor,
     openHistory,
+    ops,
     pendingDeliverables,
     pendingInvariants,
+    pendingItemProposals,
+    pendingObjectiveProposals,
     planInvalid,
+    preview,
+    previewBytes,
+    previewMode,
+    progressError,
+    progressRows,
     projectedItems,
     projectedObjective,
     projectEntries,
     promoteToProject,
+    proposalReasons,
     relationFocusId,
     relationGraph,
     relationGraphAvailable,
     relationLayout,
     renderItems,
+    reviewLimit,
     saving,
+    section,
     setDependencyEditorId,
     setDependencyGraphActiveKey,
     setDependencyGraphDepth,
@@ -76,7 +93,11 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
     setDependencyGraphSupersedes,
     setDependencyVisibleCount,
     setPendingProposalFocusId,
+    setPreviewMode,
+    setProposalReasons,
+    setReviewLimit,
     showEmpty,
+    source,
     stageGraphRequires,
     t,
     unknownBlocked,
@@ -94,6 +115,19 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
   const [probePath, setProbePath] = useState('')
   const [probeValue, setProbeValue] = useState('')
   const [probeError, setProbeError] = useState<string | null>(null)
+  const [probeBatchBusy, setProbeBatchBusy] = useState(false)
+  const [probeBatchFeedback, setProbeBatchFeedback] = useState<string | null>(null)
+  const [contextPreviewOpen, setContextPreviewOpen] = useState(section === 'context')
+
+  useEffect(() => {
+    if (section === 'context') setContextPreviewOpen(true)
+  }, [section])
+
+  const kindLabel = (kind: CharterItem['kind']): string =>
+    kind === 'invariant' ? t('invariants.kicker')
+      : kind === 'deliverable' ? t('deliverables.kicker')
+        : kind === 'decision' ? t('kinds.decision')
+          : t('kinds.environment')
 
   const invariantSummary = t('counts.summary', { active: activeInvariants.length, pending: pendingInvariants.length })
   const deliverableSummary = t('counts.summary', { active: activeDeliverables.length, pending: pendingDeliverables.length })
@@ -105,7 +139,27 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
     (item.kind === 'decision' || item.kind === 'environment')
     && item.review === 'accepted' && item.lifecycle === 'current')
 
+  const projectedFacts = useMemo(() => selectProjectedFacts(view.items), [view.items])
+  const projectedDecisionIds = useMemo(() => new Set(projectedFacts.projectedDecisions.map(item => item.id)), [projectedFacts])
+  const projectedEnvIds = useMemo(() => new Set(projectedFacts.projectedEnvironments.map(item => item.id)), [projectedFacts])
+  const envWithProbes = useMemo(() => view.items.filter(item =>
+    item.kind === 'environment' && item.review === 'accepted' && item.lifecycle === 'current' && item.probe !== undefined), [view.items])
+
+  const relationRows = useMemo(() => view.items.filter(item =>
+    item.kind === 'deliverable' && item.review === 'accepted' && item.lifecycle === 'current'
+    && ((item as { proposedRequires?: readonly string[] }).proposedRequires?.length ?? 0) > 0), [view.items])
+
+  const itemById = useMemo(() => new Map(view.items.map(item => [item.id, item])), [view.items])
+
+  const inboxCount = pendingItemProposals.length + pendingObjectiveProposals.length + progressRows.length + relationRows.length
+  const showInbox = inboxCount > 0 || progressError !== undefined
+  const inboxCategories = (pendingItemProposals.length > 0 ? 1 : 0)
+    + (pendingObjectiveProposals.length > 0 ? 1 : 0)
+    + (progressRows.length > 0 || progressError !== undefined ? 1 : 0)
+    + (relationRows.length > 0 ? 1 : 0)
+
   const collapseEmptySections = (showEmpty || (bootstrapPhase === 'checking' && projectedObjective === null && projectedItems.length === 0 && !view.overBudget))
+    && !showInbox
     && welcomeReveal === null
     && editor === null
     && composer === null
@@ -123,6 +177,31 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
       setSaveNotice({ id: itemId, text: result.deduplicated ? t('project.updated') : t('project.saved') })
     } else {
       setSaveNotice({ id: itemId, text: result.message ?? t('project.unavailable') })
+    }
+  }
+
+  const runBoundProbes = async (): Promise<void> => {
+    if (source.runValidators === undefined || envWithProbes.length === 0) return
+    setProbeBatchBusy(true)
+    setProbeBatchFeedback(null)
+    try {
+      const requests = envWithProbes.flatMap(item =>
+        item.kind === 'environment' && item.probe !== undefined
+          ? [{ itemId: item.id, validator: item.probe }]
+          : [])
+      const result = await source.runValidators(requests)
+      if (!result.ok) {
+        setProbeBatchFeedback(errorLabel(result.code, t))
+      } else {
+        const valid = result.results.filter(row => row.state === 'valid').length
+        const invalid = result.results.filter(row => row.state === 'invalid').length
+        const unknown = result.results.filter(row => row.state === 'unknown').length
+        setProbeBatchFeedback(t('facts.probeRunSummary', { valid, invalid, unknown }))
+      }
+    } catch {
+      setProbeBatchFeedback(t('validators.failed'))
+    } finally {
+      setProbeBatchBusy(false)
     }
   }
 
@@ -193,7 +272,192 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
         </div>
       )}
 
-      {showEmpty && (
+      {showInbox && (
+        <details
+          id="charter-inbox"
+          className="charter-card charter-disclosure charter-inbox"
+          open
+          style={{ order: PAGE_ORDER.workspace.inbox }}
+        >
+          <summary>
+            <span className="charter-disclosure__caret" aria-hidden="true">▸</span>
+            <h3 id="charter-inbox-title">{t('inbox.title')}</h3>
+            <span className="charter-count">{inboxCount}</span>
+            <span className="charter-hint">{t('inbox.hint')}</span>
+          </summary>
+
+          <div className="charter-inbox__body">
+            {pendingItemProposals.length > 0 && (
+              <div className="charter-inbox__group">
+                {inboxCategories > 1 && <h4 className="charter-inbox__subtitle">{t('review.itemProposals')} ({pendingItemProposals.length})</h4>}
+                <ul className="charter-proposal-list">
+                  {pendingItemProposals.slice(0, reviewLimit).map(item => {
+                    const batch = batchByItem.get(item.id)
+                    const supersedesTargetId = (item.kind === 'decision' || item.kind === 'environment') ? item.proposedSupersedes : undefined
+                    const supersedesTarget = supersedesTargetId === undefined ? undefined : itemById.get(supersedesTargetId)
+                    const role = 'agentRole' in item ? item.agentRole : undefined
+                    return (
+                      <li key={item.id} className="charter-proposal" data-proposal-id={item.id} tabIndex={-1}>
+                        <p className="charter-proposal__text">{item.text}</p>
+                        {supersedesTargetId !== undefined && (
+                          <div className="charter-diff">
+                            <div className="charter-diff__row">
+                              <span className="charter-diff__label">{t('facts.supersedeCurrent')}:</span>
+                              <span>{supersedesTarget?.text ?? t('facts.supersedeUnknownTarget', { id: supersedesTargetId })}</span>
+                            </div>
+                            <div className="charter-diff__row">
+                              <span className="charter-diff__label">{t('facts.supersedeProposed')}:</span>
+                              <span>{item.text}</span>
+                            </div>
+                          </div>
+                        )}
+                        <span className="charter-proposal__meta">
+                          <StatusTag tone="quiet">{kindLabel(item.kind)}</StatusTag>
+                          {batch !== undefined && <span>{t(`review.source.${batch.sourceKind}` as never)}</span>}
+                          {role !== undefined && <span className="charter-agent-pill">{t('project.agentRole', { role })}</span>}
+                          {item.inferred === true && <StatusTag tone="warning">{t('history.inferred')}</StatusTag>}
+                          {item.contentModified === true && <StatusTag tone="warning">{t('review.contentModified')}</StatusTag>}
+                        </span>
+                        {item.evidence !== undefined && item.evidence.length > 0 && item.evidence[0]?.excerpt && (
+                          <details className="charter-evidence-details">
+                            <summary>{t('facts.evidenceToggle')}</summary>
+                            <pre>{item.evidence[0].excerpt}</pre>
+                          </details>
+                        )}
+                        <div className="charter-proposal__actions">
+                          <ActionButton variant="primary" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'item.accept', itemId: item.id })}>
+                            {t('item.accept')}
+                          </ActionButton>
+                          <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'item.reject', itemId: item.id })}>
+                            {t('item.reject')}
+                          </ActionButton>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {pendingObjectiveProposals.length > 0 && (
+              <div className="charter-inbox__group">
+                {inboxCategories > 1 && <h4 className="charter-inbox__subtitle">{t('review.objectiveProposals')} ({pendingObjectiveProposals.length})</h4>}
+                <ul className="charter-proposal-list">
+                  {pendingObjectiveProposals.slice(0, reviewLimit).map(proposal => {
+                    const reason = proposalReasons[proposal.id] ?? ''
+                    const needsReason = view.objective !== null
+                    return (
+                      <li key={proposal.id} className="charter-proposal">
+                        <p className="charter-proposal__text">{proposal.text}</p>
+                        <span className="charter-proposal__meta">
+                          <StatusTag tone="quiet">{t('objective.kicker')}</StatusTag>
+                          <span>{t('review.proposalRevision', { revision: proposal.createdRevision })}</span>
+                        </span>
+                        {needsReason && (
+                          <input
+                            value={reason}
+                            placeholder={t('review.objectiveReason')}
+                            aria-label={t('review.objectiveReason')}
+                            onChange={event => setProposalReasons(previous => ({ ...previous, [proposal.id]: event.target.value }))}
+                          />
+                        )}
+                        <div className="charter-proposal__actions">
+                          <ActionButton
+                            variant="primary"
+                            disabled={saving || unknownBlocked || (needsReason && reason.trim().length === 0)}
+                            onClick={() => draft.stage(view, {
+                              type: 'objective.accept',
+                              proposalId: proposal.id,
+                              ...(needsReason ? { reason } : {}),
+                            })}
+                          >
+                            {t('review.acceptObjective')}
+                          </ActionButton>
+                          <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'objective.reject', proposalId: proposal.id })}>
+                            {t('review.rejectObjective')}
+                          </ActionButton>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {(progressRows.length > 0 || progressError !== undefined) && (
+              <div className="charter-inbox__group">
+                {inboxCategories > 1 && <h4 className="charter-inbox__subtitle">{t('progress.title')} ({progressRows.length})</h4>}
+                {progressError !== undefined && (
+                  <div className="charter-notice charter-notice--warning" role="status">
+                    <span>{t('progress.loadFailed')}</span>
+                    <ActionButton variant="outline" onClick={loadProgressProposals}>{t('button.retry')}</ActionButton>
+                  </div>
+                )}
+                <ul className="charter-proposal-list">
+                  {progressRows.map(proposal => {
+                    const item = itemById.get(proposal.itemId)
+                    return (
+                      <li key={proposal.id} className="charter-proposal">
+                        <p className="charter-proposal__text">{item?.text ?? proposal.itemId}</p>
+                        <span className="charter-proposal__meta">
+                          {t('progress.meta', { progress: t(`progress.state.${proposal.progress}` as never) })}
+                          {` · ${proposal.origin === 'agent' ? t('progress.fromAgent') : t('progress.fromUser')}`}
+                        </span>
+                        <div className="charter-proposal__actions">
+                          <ActionButton variant="primary" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'deliverable.progressAccept', proposalId: proposal.id })}>
+                            {t('progress.accept')}
+                          </ActionButton>
+                          <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'deliverable.progressReject', proposalId: proposal.id })}>
+                            {t('progress.reject')}
+                          </ActionButton>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {relationRows.length > 0 && (
+              <div className="charter-inbox__group">
+                {inboxCategories > 1 && <h4 className="charter-inbox__subtitle">{t('relation.title')} ({relationRows.length})</h4>}
+                <ul className="charter-proposal-list">
+                  {relationRows.map(item => {
+                    const proposed = (item as { proposedRequires?: readonly string[] }).proposedRequires ?? []
+                    return (
+                      <li key={item.id} className="charter-proposal">
+                        <p className="charter-proposal__text">{item.text}</p>
+                        <span className="charter-proposal__meta">
+                          {t('relation.meta', { count: String(proposed.length) })}
+                          {` · ${proposed.join(', ')}`}
+                        </span>
+                        <div className="charter-proposal__actions">
+                          <ActionButton variant="primary" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'deliverable.requiresResolve', itemId: item.id, accept: true })}>
+                            {t('relation.accept')}
+                          </ActionButton>
+                          <ActionButton variant="outline" disabled={saving || unknownBlocked} onClick={() => draft.stage(view, { type: 'deliverable.requiresResolve', itemId: item.id, accept: false })}>
+                            {t('relation.reject')}
+                          </ActionButton>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {(pendingItemProposals.length > reviewLimit || pendingObjectiveProposals.length > reviewLimit) && (
+              <div className="charter-recovery__actions">
+                <ActionButton variant="outline" onClick={() => setReviewLimit(current => current + 50)}>
+                  {t('history.showMore', { count: 50 })}
+                </ActionButton>
+              </div>
+            )}
+          </div>
+        </details>
+      )}
+
+      {showEmpty && !showInbox && (
         <div className="charter-empty-state" role="note">
           <h3>{t('empty.title')}</h3>
           <p>{t('empty.body')}</p>
@@ -458,7 +722,7 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
                     onShowSupersedes={setDependencyGraphSupersedes}
                     onStageRequires={stageGraphRequires}
                     onLocateList={locateGraphNodeInList}
-                    onProposal={id => { setPendingProposalFocusId(id); goSection('history') }}
+                    onProposal={id => { setPendingProposalFocusId(id) }}
                     t={(key, values) => t(key as CharterLocaleKey, values)}
                   />
                 </div>
@@ -541,15 +805,37 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
             <h3>{t('facts.title')}</h3>
             <span className="charter-count">{factItems.length}</span>
           </div>
-          {editable && (
-            <div className="charter-cardtools">
+          <div className="charter-cardtools">
+            {source.runValidators !== undefined && envWithProbes.length > 0 && (
+              <ActionButton variant="ghost" disabled={probeBatchBusy || saving || unknownBlocked} busy={probeBatchBusy} onClick={() => { void runBoundProbes() }}>
+                {t('facts.probeRun')} ({envWithProbes.length})
+              </ActionButton>
+            )}
+            {editable && (
               <ActionButton variant="outline" onClick={() => setFactComposerOpen(open => !open)}>
                 {factComposerOpen ? t('facts.collapseToggle') : t('facts.addToggle')}
               </ActionButton>
-            </div>
-          )}
+            )}
+          </div>
         </div>
         <p className="charter-copy">{t('facts.body')}</p>
+        {factItems.length > 0 && (
+          <div className="charter-memory__meta">
+            <span className="charter-hint">
+              {t('diagnostics.memoryDecisions', {
+                projected: String(projectedFacts.projectedDecisions.length),
+                capped: String(projectedFacts.cappedDecisions.length),
+              })}
+            </span>
+            <span className="charter-hint">
+              {t('diagnostics.memoryEnvironments', {
+                pinned: String(projectedFacts.projectedEnvironments.length + projectedFacts.cappedPinnedEnvironments.length),
+                unpinned: String(projectedFacts.unpinnedEnvironments.length),
+              })}
+            </span>
+            {probeBatchFeedback !== null && <span className="charter-hint" role="status">{probeBatchFeedback}</span>}
+          </div>
+        )}
         {factItems.length === 0 ? (
           <p className="charter-empty">{t('facts.empty')}</p>
         ) : (
@@ -557,6 +843,16 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
             {factItems.map(item => {
               const meta = factBadge(item as unknown as CharterItem)
               const validityState = item.validity?.state ?? 'unassessed'
+              const isProjected = item.kind === 'decision'
+                ? projectedDecisionIds.has(item.id)
+                : projectedEnvIds.has(item.id)
+              const projectionLabel = item.kind === 'decision'
+                ? isProjected ? t('facts.projected') : t('facts.capped')
+                : meta.pinned ? (isProjected ? t('facts.projected') : t('facts.capped')) : t('facts.notPinned')
+              const hasEvidence = item.evidence !== undefined && item.evidence.length > 0
+              const integrityState = integrityByItem === null
+                ? null
+                : !hasEvidence ? 'none' : (integrityByItem[item.id] ?? 'unavailable')
               return (
                 <li key={item.id} className={`charter-row${item.staged ? ' is-staged' : ''}`}>
                   <div className="charter-row__body">
@@ -565,6 +861,11 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
                       <StatusTag tone="quiet">
                         {item.kind === 'decision' ? t('kinds.decision') : t('kinds.environment')}
                       </StatusTag>
+                      {!item.staged && (
+                        <StatusTag tone={isProjected ? 'success' : item.kind === 'decision' || meta.pinned ? 'warning' : 'quiet'}>
+                          {projectionLabel}
+                        </StatusTag>
+                      )}
                       {item.staged && <StatusTag tone="info">{t('tag.staged')}</StatusTag>}
                       {meta.pinned && <StatusTag tone="info">{t('facts.pinned')}</StatusTag>}
                       {meta.agentRole !== undefined && (
@@ -574,6 +875,11 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
                         <StatusTag tone="success">{t('project.fromProject')}</StatusTag>
                       )}
                       {item.inferred === true && <StatusTag tone="warning">{t('history.inferred')}</StatusTag>}
+                      {integrityState !== null && (
+                        <StatusTag tone={integrityState === 'intact' ? 'success' : integrityState === 'none' ? 'quiet' : 'warning'}>
+                          {t(`integrity.state.${integrityState}` as never)}
+                        </StatusTag>
+                      )}
                       {meta.probe !== undefined && (
                         <StatusTag tone={validityState === 'valid' ? 'success' : validityState === 'invalid' ? 'danger' : 'warning'}>
                           {validityState === 'valid'
@@ -734,7 +1040,59 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
       </section>
       )}
 
-
+      {(!collapseEmptySections || section === 'context') && (
+        <details
+          id="charter-context-preview"
+          className="charter-card charter-disclosure charter-preview"
+          style={{ order: PAGE_ORDER.workspace.contextPreview }}
+          open={contextPreviewOpen}
+          onToggle={event => setContextPreviewOpen((event.currentTarget as HTMLDetailsElement).open)}
+        >
+          <summary>
+            <span className="charter-disclosure__caret" aria-hidden="true">▸</span>
+            <h3>{t('preview.title')}</h3>
+            <StatusTag tone="info">{formatBytes(t, previewBytes)} / {formatBytes(t, view.limits.maxPromptBytes)}</StatusTag>
+          </summary>
+          <p className="charter-copy">{t('preview.subtitle')}</p>
+          {(draftOpen || bootstrapReplay) && ops.length === 0 && (
+            <div className="charter-notice" role="note">{t('footer.draftStatus')}</div>
+          )}
+          <div className="charter-preview__toolbar" role="group" aria-label={t('preview.viewLabel')}>
+            <button
+              type="button"
+              className={`charter-preview__view${previewMode === 'formatted' ? ' is-active' : ''}`}
+              aria-pressed={previewMode === 'formatted'}
+              disabled={preview === '' || formattedPreview === null}
+              onClick={() => setPreviewMode('formatted')}
+            >
+              {t('preview.formatted')}
+            </button>
+            <button
+              type="button"
+              className={`charter-preview__view${previewMode === 'exact' ? ' is-active' : ''}`}
+              aria-pressed={previewMode === 'exact'}
+              onClick={() => setPreviewMode('exact')}
+            >
+              {t('preview.exact')}
+            </button>
+            <span className="charter-hint">
+              {preview === ''
+                ? t('preview.emptyHint')
+                : previewMode === 'formatted'
+                  ? formattedPreview === null ? t('preview.formattedUnavailable') : t('preview.formattedHint')
+                  : t('preview.exactHint')}
+            </span>
+          </div>
+          <pre>
+            {preview === ''
+              ? t('preview.empty')
+              : previewMode === 'formatted' && formattedPreview !== null
+                ? formattedPreview
+                : preview}
+          </pre>
+          <p className="charter-hint">{t('budget.recordLimit', { limit: formatBytes(t, view.limits.maxRecordBytes) })}</p>
+        </details>
+      )}
     </>
   )
 }

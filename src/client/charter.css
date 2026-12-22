@@ -257,6 +257,87 @@
   line-height: 1.25;
 }
 
+.charter-tabs__util {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  align-self: center;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--ch-r-sm);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font-family: inherit;
+  font-size: var(--dsw-font-xs-13-font-size);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--ch-dur) var(--ch-ease), background var(--ch-dur) var(--ch-ease), border-color var(--ch-dur) var(--ch-ease);
+}
+
+.charter-tabs__util:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.charter-tabs__util[aria-current="page"] {
+  background: var(--ch-surface-2);
+  border-color: var(--ch-line-strong);
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.charter-tabs__icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.charter-tabs__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-state-warn-primary);
+  flex-shrink: 0;
+}
+
+.charter-utilbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.charter-inbox {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
+}
+
+.charter-inbox__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.charter-inbox__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.charter-inbox__subtitle {
+  margin: 0;
+  font-size: var(--dsw-font-xs-13-font-size);
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.charter-bootstrap-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
 /* ── Typography helpers ── */
 
 .charter-kicker {
