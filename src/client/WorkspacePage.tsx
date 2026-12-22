@@ -8,6 +8,7 @@ import { bootstrapProblemText, errorLabel, formatBytes, normalizedBytes, normali
 import { PAGE_ORDER } from './page-order.js'
 import { DependencyGraph } from './DependencyGraph.js'
 import type { CharterLocaleKey } from './locales.js'
+import { GuidanceStrip } from './GuidanceStrip.js'
 
 function factBadge(item: CharterItem): {
   readonly agentRole?: string
@@ -271,6 +272,8 @@ export function WorkspacePage({ scope }: { readonly scope: PaneScope }): ReactNo
           <ActionButton variant="outline" onClick={openHistory}>{t('nav.open')}</ActionButton>
         </div>
       )}
+
+      <GuidanceStrip scope={scope} />
 
       {showInbox && (
         <details

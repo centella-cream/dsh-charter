@@ -6,6 +6,7 @@ import type { PaneScope } from './pane-scope.js'
 import { ActionButton, ErrorDetails, StatusTag } from './pane-ui.js'
 import { archiveHealthLabel, errorLabel, formatBytes, formatTimestamp, lifecycleLabel, shortText } from './pane-format.js'
 import { PAGE_ORDER } from './page-order.js'
+import { guidanceStateLabel } from './GuidanceStrip.js'
 
 /** Lightweight Maintenance & Recovery utility view (opened from the header utility toggle, not a primary tab). */
 export function DiagnosticsPage({ scope }: { readonly scope: PaneScope }): ReactNode {
@@ -197,6 +198,11 @@ export function DiagnosticsPage({ scope }: { readonly scope: PaneScope }): React
             rev {view.revision}
             {execDiag?.ok === true && execDiag.stall.signals.length > 0 ? ` · ${execDiag.stall.signals[0]!.detail}` : ''}
           </span>
+          {execDiag?.ok === true && execDiag.guidance !== undefined && (
+            <span className="charter-health-tile__sub">
+              {t('guidance.title')}: {t('guidance.protocol')} {guidanceStateLabel(execDiag.guidance.protocol, t)} · {t('guidance.reanchor')} {guidanceStateLabel(execDiag.guidance.reanchor.state, t)} · {t('guidance.guard')} {guidanceStateLabel(execDiag.guidance.completionGuard.state, t)}
+            </span>
+          )}
           {execDiag?.ok === true
             && execDiag.relationCoverage !== undefined
             && execDiag.relationCoverage.connected + execDiag.relationCoverage.isolated > 0 && (

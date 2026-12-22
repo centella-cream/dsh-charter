@@ -302,6 +302,10 @@
   flex-shrink: 0;
 }
 
+.charter-guidance {
+  flex-wrap: wrap;
+}
+
 .charter-utilbar {
   display: flex;
   align-items: center;

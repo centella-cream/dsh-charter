@@ -5,6 +5,7 @@
  */
 export const PAGE_ORDER = {
   workspace: {
+    guidance: 3,
     inbox: 5,
     objective: 10,
     deliverables: 20,
