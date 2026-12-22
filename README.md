@@ -12,9 +12,9 @@ English | [中文](README.zh.md)
 
 `dsh-charter` is a durable, user-owned **dual-layer memory and session contract** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). A project-level shared memory and a per-session contract (record schema v4) keep goals, hard constraints, deliverables, decisions, environment facts, evidence, read-only probes, and dependency relationships alive across compaction. The 0.5.0 release also introduces a redesigned Pane and a modern Bézier dependency graph.
 
-![Charter Pane](docs/assets/charter-pane-0.5.0.png)
+![Charter Pane](docs/assets/charter-pane-0.5.1.png)
 
-The 0.5.0 Pane is a from-scratch visual rewrite: self-guarded radii, tonal elevation instead of nested heavy borders, plain-language copy, a single calm empty-state guide card, and humanized Diagnostics. This synthetic English demo screenshot crops `.charter-root` at a 1440×1500 CSS Web viewport (device scale factor 2), follows the system light theme, and shows version chip `v0.5.0`.
+The 0.5.1 Pane keeps the 0.5.0 visual system and consolidates it into two primary tabs — **Contract** and **Memory & Extract** — with Maintenance as a utility view; pending proposals surface at the top of the Contract tab. This synthetic English demo shows the Contract tab of the built 0.5.1 Pane components rendered with the shipped `charter.css` and a light host-token stub (static render harness, headless Chrome, 1153×1148 CSS at device scale factor 2 → 2306×2296 px; version chip `v0.5.1`), not a live Web-host capture.
 
 ![Dependency map](docs/assets/charter-graph-0.5.0.png)
 
@@ -22,6 +22,7 @@ The redesigned Bézier dependency map supports focus, history, zoom, edge kinds,
 
 ## Status
 
+- **Release candidate:** `0.5.1` — two-tab Pane (Contract / Memory & Extract + Maintenance utility) and opt-in goal guidance (static execution protocol, tail re-anchor, bounded pausable completion guard). Zero record-schema change. **The execution A/B has not been run, so every guidance switch defaults off.** Pending local acceptance; not yet published.
 - **Current published release:** `0.5.0` — dual-layer memory (project-level shared memory + session contract schema v4), high-signal fact capture with chatter filtering, `agentRole` attribution, read-only probes, chain supersede, a redesigned Pane, and a modern Bézier dependency graph; 17-version DSH matrix includes `0.3.0-rc.4`; published 2026-12-22.
 - **Previous release:** `0.4.3` — W6 GUI tier-1 visual revision, agent fact-proposal channel, and E3 relation-diagnostics wrap-up; published 2026-12-20.
 - **Previous releases:** `0.4.2` (bounded compatibility ranges), `0.4.1` (DSH `0.3.0-rc.2` compatibility patch), `0.4.0` (full contract-capability upgrade), `0.3.5`, `0.3.4` (opt-in calibration), `0.3.3`–`0.3.0`.
@@ -34,6 +35,7 @@ The redesigned Bézier dependency map supports focus, history, zoom, edge kinds,
 - **Record schema v4 with lazy migration.** v1–v3 records are read through a zero-write projection; the first 0.5.0 mutation lands as v4 in one CAS write. Schema v4 adds pinned facts, read-only probes, chain supersede (`proposedSupersedes`), and optional `agentRole` / `originProjectEntryId` attribution. Published 0.4.x opens a v4 record under its read-only future-schema fence (diagnostics/export only; no edit/init/restore overwrite).
 - **High-signal fact capture.** A deterministic Chinese/English chatter filter drops greetings, acknowledgements, and progress questions from fact candidates. Message proposals never auto-prefill a chat message; the Review Center discloses scan coverage/degradation. `charter_propose` accepts pending decision/environment facts with optional `sourceQuote` (the Host attaches span evidence only on a unique match) and `agentRole`; the history scan also reads bounded assistant text blocks (≤ 4 KiB each) with graceful degradation on older DSH graphs.
 - **Pinned guidance and fact consolidation.** Standing prompt projection is deterministic: decisions sort `pinned > order` and only user-pinned environment facts (bounded to six) enter the prompt. Chain supersede proposals (opt-in contradiction scan, default off) and read-only workspace probes (`sha256:`/contains checks, manual trigger only) help keep facts trustworthy; facts never join the dependency graph.
+- **Opt-in goal guidance (0.5.1, default off).** A static execution-protocol system section (zero user bytes, no KV-cache churn), a bounded tail re-anchor that re-states the objective and ready deliverables after long stretches (steps or UTF-8-byte-estimated tokens), and a completion guard that steers at most `maxNudgesPerTurn` times when the model stops with ready deliverables left — halting on no progress and yielding to cancellation, external steering, done/blocked proposals, and a per-Session pause. Guidance messages (`source.kind = "charter"`) are never re-ingested as user facts.
 - **Review Center and drafts.** Compaction summaries become review-only candidates with sentence-boundary splitting, oversized/truncated markers, duplicate folding, stable `d-*` refs, and review-only Apply. The redesigned Review Center adds project-memory import, source excerpts, agent-role pills, and scan disclosures; low-signal messages are flagged and never pre-selected.
 - **Optional smart calibration and language following.** Opt-in, consent-gated Host model calls aggregate/rewrite draft candidates (`c-*`) using the shared batch runner, with uncertain/merged/split provenance and “use original”. Language following translates drafts in bounded background batches; a dedicated route can be configured.
 - **Execution contract, diagnostics and graph.** Ready/waiting/blocked projection, stall diagnostics, progress proposals, relation diagnostics/coverage, and a redesigned human-readable Diagnostics page. The modern Bézier dependency graph supports focus, history, zoom, edge states, and subgraph highlighting; the semantic list remains authoritative.
@@ -65,10 +67,10 @@ Update with the exact version or local tarball. The client bundle can hot-swap t
 ## Quick start
 
 1. Open a Session in DSH and switch to **Charter / 会话契约**.
-2. Workspace leads with the objective, deliverables (and next steps), invariants, execution path, and execution facts. Empty sessions show one guide card: set an objective, import project memory, or scan history.
-3. Promote accepted decisions/environment facts to project memory when other sessions in the repository should reuse them; import project entries through the Review Center Change Set and rebind probes in the target workspace.
+2. The **Contract** tab leads with any pending proposals, then the objective, deliverables, invariants, execution path, and execution facts; **Memory & Extract** holds project memory, message proposals, and the history scan; **Maintenance** (header button) holds storage, recovery, and validators. Empty sessions show one guide card.
+3. Promote accepted decisions/environment facts to project memory when other sessions in the repository should reuse them; import project entries through the Memory & Extract Change Set and rebind probes in the target workspace.
 4. Review the Change Set, then Apply atomically. Pin facts you want prioritized in the standing prompt (decisions `pinned > order`; up to six pinned environment facts).
-5. For a compacted Session, review drafts and scan coverage in the Review Center. Accept/apply only what you intend to keep.
+5. For a compacted Session, review drafts and scan coverage in Memory & Extract. Accept/apply only what you intend to keep.
 
 ## Configuration
 
@@ -92,6 +94,16 @@ Defaults live in `cordis.patch.yml`; override the same keys in the profile confi
       includeAssistantText: true
     factConsolidation:
       contradictionScanEnabled: false
+    guidance:                   # 0.5.1, opt-in (A/B not yet run)
+      protocolEnabled: false
+      reanchor:
+        enabled: false
+        minSteps: 8
+        minTokens: 16000
+    completionGuard:
+      enabled: false
+      maxNudgesPerTurn: 2
+      maxNoProgressNudges: 1
     readiness:
       enabled: false
     # optional dedicated translation route:
@@ -130,6 +142,11 @@ Defaults live in `cordis.patch.yml`; override the same keys in the profile confi
 | `deltaCollection.maxFactCandidates` | 6 | separate per-summary fact-candidate cap |
 | `historyScan.includeAssistantText` | true | include bounded assistant text blocks (≤ 4 KiB each) in scans and sourceQuote lookup; degrades to user+summary |
 | `factConsolidation.contradictionScanEnabled` | false | opt-in contradiction scan proposing supersede targets; keep off until its precision gate passes |
+| `guidance.protocolEnabled` | false | 0.5.1 static execution-protocol system-prompt section (zero user bytes); opt-in until the A/B runs |
+| `guidance.reanchor.enabled` | false | 0.5.1 tail re-anchor notice at `agent/pre-step` |
+| `guidance.reanchor.minSteps` / `.minTokens` | 8 / 16000 | re-anchor thresholds (floors 3 / 4000; tokens ≈ UTF-8 payload bytes ÷ 4) |
+| `completionGuard.enabled` | false | 0.5.1 bounded completion guard at `agent/turn-stopping`; pausable per Session |
+| `completionGuard.maxNudgesPerTurn` / `.maxNoProgressNudges` | 2 / 1 | per-turn steer cap (1..5) / no-progress breaker (1..2) |
 
 Calibration sends compaction draft text and current charter items to the configured provider/model in bounded batches; model usage is charged, including reasoning tokens. Results are pending proposals only and never enter the standing prompt before you accept them. The cache is memory-only. Never enable calibration without reading the disclosure in Review Center.
 

@@ -12,9 +12,9 @@
 
 `dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的**双层记忆与会话契约**插件。项目级共享记忆、每会话契约（record schema v4）与执行记忆，让目标、硬约束、交付物、决策、环境事实、证据、只读探针与依赖关系跨压缩保留。0.5.0 还带来全面重写的 Pane 与现代贝塞尔依赖关系图。
 
-![会话契约 Pane](docs/assets/charter-pane-0.5.0.zh.png)
+![会话契约 Pane](docs/assets/charter-pane-0.5.1.zh.png)
 
-0.5.0 的 Pane 为从零重写的视觉系统：自防护圆角、层阶底色取代重框嵌套、人话文案、宁静的单引导空态卡，以及人话化诊断页。这张合成中文演示截图裁剪 `.charter-root`，使用 1440×1500 CSS Web viewport（device scale factor 2）、跟随系统浅色主题，版本芯片 `v0.5.0`。
+0.5.1 的 Pane 沿用 0.5.0 视觉系统并收敛为「当前契约」「项目记忆与提取」两个主栏，「维护」为工具视图；待审提议置顶于当前契约页。这张合成中文演示图为已构建的 0.5.1 Pane 组件配合发布版 `charter.css` 与浅色宿主 token 桩的静态渲染（headless Chrome，1153×1148 CSS、device scale factor 2 → 2306×2296 px；版本芯片 `v0.5.1`），并非真实 Web 宿主截图。
 
 ![依赖关系图](docs/assets/charter-graph-0.5.0.zh.png)
 
@@ -22,6 +22,7 @@
 
 ## 状态
 
+- **发布候选：**`0.5.1` — 两主栏 Pane（当前契约 / 项目记忆与提取 + 维护工具视图）与 opt-in 目标引导（静态执行协议、尾锚重注、有界可暂停的收工复核护栏）；零 record schema 变更。**执行类 A/B 尚未运行，因此全部引导开关默认关闭。** 待本地验收，尚未发布。
 - **当前已发布：**`0.5.0` — 双层记忆（项目级共享记忆 + 会话契约 schema v4）、高信号事实捕获与闲聊过滤、`agentRole` 归属、只读探针、链式替代、全面重写的 Pane 与现代贝塞尔依赖关系图；17 版本 DSH 矩阵含 `0.3.0-rc.4`；2026-12-22 发布。
 - **上一发布：**`0.4.3` — W6 GUI tier-1 视觉修订、模型事实提案通道与 E3 关系诊断收口；2026-12-20 发布。
 - **更早版本：**`0.4.2`（恢复有界兼容范围策略）、`0.4.1`（DSH `0.3.0-rc.2` 兼容补丁）、`0.4.0`（完整契约功能升级）、`0.3.5`、`0.3.4`（opt-in 校准）、`0.3.3`–`0.3.0`。
@@ -34,6 +35,7 @@
 - **Record schema v4 与惰性迁移。** v1–v3 记录以零写入投影读取，首次 0.5.0 mutation 单次 CAS 落盘 v4。v4 新增置顶事实、只读探针、链式替代（`proposedSupersedes`），以及可选 `agentRole` / `originProjectEntryId` 归属。已发布的 0.4.x 打开 v4 记录时进入只读 `future-schema` 围栏（允许诊断/导出，禁止 edit/初始化/restore 覆盖）。
 - **高信号事实捕获。** 确定性的中英文闲聊过滤器剔除寒暄、确认词与进度问句；消息提案不再自动预填聊天消息；Review Center 披露扫描覆盖率与降级。`charter_propose` 接受仅 pending 的 decision/environment 事实，支持可选 `sourceQuote`（Host 仅在精确唯一命中时附着 span 证据）与 `agentRole`；历史扫描还读取有界 assistant 文本块（每条 ≤ 4 KiB），在旧 DSH 图上优雅降级。
 - **确定性置顶引导与事实收敛。** Standing prompt 投影保持确定性：decision 按 `pinned > order` 排序，仅用户显式置顶的 environment 事实（上限 6 条）进入 prompt。链式 supersede 提案（contradiction scan 为 opt-in，默认关闭）与只读工作区探针（`sha256:`/包含文本检查，仅手动触发）帮助维持事实可信；事实永不进入依赖图。
+- **Opt-in 目标引导（0.5.1，默认关闭）。** 静态执行协议 system 段（零用户字节、不击穿 KV 缓存）；长程尾锚重注在累计步数或按 UTF-8 字节估算的 token 达阈值后重述目标与就绪交付物；收工复核护栏在模型带着就绪交付物停下时至多续跑 `maxNudgesPerTurn` 次，无进展即熔断，并对取消、外部 steering、done/blocked 提案与会话级暂停退让。引导消息（`source.kind = "charter"`）永不被当作用户事实回收。
 - **Review Center 与草案。** 压缩摘要成为只读候选：句边界切分、oversized/truncated 标记、重复折叠、稳定 `d-*` ref 与只读 Apply。重设计的 Review Center 新增项目记忆导入、原文摘录、agent 角色胶囊与扫描披露；低信号消息会被标注且永不默认选中。
 - **可选智能校准与语言跟随。** opt-in、consent 门禁的 Host 模型调用通过共享批执行底座聚合/改写候选（`c-*`），显示 uncertain/merged/split 来源与“用原文”。语言跟随在后台有界分批翻译；可配置专用路由。
 - **执行契约、诊断与关系图。** ready/waiting/blocked 投影、停滞诊断、进度提案、关系诊断/覆盖度，以及人话化重设计的诊断页。现代贝塞尔依赖关系图支持焦点、历史、缩放、边状态与子图高亮；语义列表仍是权威操作面。
@@ -65,10 +67,10 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
 ## 快速开始
 
 1. 在 DSH 打开 Session，切到「会话契约」。
-2. 工作区按目标、交付物与下一步、硬约束、执行路径、执行事实的顺序呈现；空会话显示单张引导卡：设置目标、导入项目记忆或扫描历史。
-3. 当同一仓库的其他会话需要复用已接受的决策/环境事实时，可将其晋升到项目记忆；在 Review Center 通过 Change Set 导入项目条目，并在目标工作区重新绑定探针。
+2. 「当前契约」先列待审提议，再按目标、交付物、硬约束、执行路径、执行事实呈现；「项目记忆与提取」承载项目记忆、消息提案与历史扫描；「维护」（顶部按钮）承载存储、恢复与验证器。空会话显示单张引导卡。
+3. 当同一仓库的其他会话需要复用已接受的决策/环境事实时，可将其晋升到项目记忆；在「项目记忆与提取」通过 Change Set 导入项目条目，并在目标工作区重新绑定探针。
 4. 检查 Change Set 后原子 Apply。可将需要优先进入 standing prompt 的事实置顶（decision 按 `pinned > order`；置顶 environment 上限 6 条）。
-5. 压缩后的 Session 在 Review Center 审阅草案与扫描覆盖度；只接受/应用你确认的内容。
+5. 压缩后的 Session 在「项目记忆与提取」审阅草案与扫描覆盖度；只接受/应用你确认的内容。
 
 ## 配置
 
@@ -92,6 +94,16 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
       includeAssistantText: true
     factConsolidation:
       contradictionScanEnabled: false
+    guidance:                   # 0.5.1 opt-in；A/B 尚未执行
+      protocolEnabled: false
+      reanchor:
+        enabled: false
+        minSteps: 8
+        minTokens: 16000
+    completionGuard:
+      enabled: false
+      maxNudgesPerTurn: 2
+      maxNoProgressNudges: 1
     readiness:
       enabled: false
     # 可选专用翻译路由：
@@ -130,6 +142,11 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
 | `deltaCollection.maxFactCandidates` | 6 | 单份摘要独立事实候选上限 |
 | `historyScan.includeAssistantText` | true | 扫描与 sourceQuote 反查包含有界 assistant 文本块（每条 ≤ 4 KiB）；不可用时降级为 user+summary |
 | `factConsolidation.contradictionScanEnabled` | false | opt-in 矛盾扫描以提案 supersede 目标；precision gate 通过前保持关闭 |
+| `guidance.protocolEnabled` | false | 0.5.1 静态执行协议 system-prompt 段（零用户字节）；A/B 前为 opt-in |
+| `guidance.reanchor.enabled` | false | 0.5.1 在 `agent/pre-step` 追加尾锚提示 |
+| `guidance.reanchor.minSteps` / `.minTokens` | 8 / 16000 | 尾锚阈值（下限 3 / 4000；token ≈ UTF-8 载荷字节 ÷ 4） |
+| `completionGuard.enabled` | false | 0.5.1 在 `agent/turn-stopping` 的有界收工复核护栏；可按会话暂停 |
+| `completionGuard.maxNudgesPerTurn` / `.maxNoProgressNudges` | 2 / 1 | 单回合续跑上限（1..5）/ 无进展熔断（1..2） |
 
 校准按有界批次把压缩草案文本与当前契约条目发送到配置的 provider/model；调用计入模型用量（含 reasoning tokens）。结果始终是待审提案，接受前不进入 standing prompt；缓存仅在内存。启用前必须在审阅中心阅读披露。
 
