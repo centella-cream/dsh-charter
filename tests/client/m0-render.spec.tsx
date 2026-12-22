@@ -246,7 +246,7 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
       && op.item.originProjectEntryId === 'pm-shared')).toBe(true)
   })
 
-  it('renders Review Center four-kind pending items, delta collect button, and history scan flow with filteredChatter disclosure', async () => {
+  it('surfaces four-kind pending items in the Contract inbox and delta/history scan in Memory & Extract', async () => {
     const pendingItems = [
       { id: 'p-inv', kind: 'invariant', text: 'Keep core pure', review: 'pending', lifecycle: 'current', verification: { state: 'unchecked' }, origin: 'agent', order: 0, createdRevision: 2 },
       { id: 'p-del', kind: 'deliverable', text: 'Ship tests', review: 'pending', lifecycle: 'current', verification: { state: 'unchecked' }, origin: 'agent', order: 1, createdRevision: 2, progress: 'not-started' },
@@ -254,15 +254,18 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
       { id: 'p-env', kind: 'environment', text: 'macOS CI runner', review: 'pending', lifecycle: 'current', verification: { state: 'unchecked' }, origin: 'agent', order: 3, createdRevision: 2 },
     ] as unknown as CharterItem[]
     const { source } = mountPane(makeView({ items: pendingItems }))
-    fireEvent.click(screen.getByRole('button', { name: /nav\.review/ }))
 
+    // Pending proposals are immediately actionable at the top of Tab 1 (Contract)
     await waitFor(() => {
+      expect(screen.getByText('inbox.title')).toBeTruthy()
       expect(screen.getByText('Keep core pure')).toBeTruthy()
       expect(screen.getByText('Ship tests')).toBeTruthy()
       expect(screen.getByText('Pin via canonical prompt')).toBeTruthy()
       expect(screen.getByText('macOS CI runner')).toBeTruthy()
     })
 
+    // Extraction (history scan + delta) lives on Tab 2 (Memory & Extract)
+    fireEvent.click(screen.getByRole('button', { name: /nav\.review/ }))
     fireEvent.click(screen.getByRole('button', { name: 'history.scan' }))
     await waitFor(() => {
       expect(source.scanHistory).toHaveBeenCalledTimes(1)
@@ -301,15 +304,20 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
     expect(screen.getByText(/D2/)).toBeTruthy()
   })
 
-  it('renders Diagnostics health tiles, visible empty memory inventory, and populated execution memory with probes', async () => {
+  it('shows authoritative fact projection/probes on Contract and slim Maintenance utility view without duplicate memory list', async () => {
     const emptyPane = mountPane(makeView({ items: [] }))
     fireEvent.click(screen.getByRole('button', { name: /nav\.diagnostics/ }))
     await waitFor(() => {
+      expect(screen.getByText('maintenance.title')).toBeTruthy()
       expect(screen.getByText('diagnostics.overviewContext')).toBeTruthy()
-      expect(screen.getByText('diagnostics.memoryEmpty')).toBeTruthy()
+      expect(emptyPane.container.querySelector('#charter-memory-inventory')).toBeNull()
+    })
+    // Clicking Maintenance back returns cleanly to Contract
+    fireEvent.click(screen.getByRole('button', { name: /maintenance\.back/ }))
+    await waitFor(() => {
+      expect(screen.queryByText('maintenance.title')).toBeNull()
     })
     cleanup()
-    void emptyPane
 
     const decPinned = {
       id: 'dec-pin', kind: 'decision', text: 'Pinned arch choice', review: 'accepted', lifecycle: 'current',
@@ -334,6 +342,10 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
     }))
     const { draft } = mountPane(makeView({ items: [decPinned, envUnpinned] }), { runValidators, sourceIntegrity })
 
+    // Fact projection status, evidence excerpt, and direct Run Probes action live in Contract
+    expect(screen.getByText('Pinned arch choice')).toBeTruthy()
+    expect(screen.getByText('macOS arm64 runner')).toBeTruthy()
+    expect(screen.getByText('We chose this architecture.', { exact: false })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'facts.unpin' }))
     expect(draft.getSnapshot().ops.some(op => op.type === 'item.pin' && op.itemId === 'dec-pin' && op.pinned === false)).toBe(true)
     expect(screen.getByRole('button', { name: 'item.unstage' })).toBeTruthy()
@@ -344,11 +356,7 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
     fireEvent.click(screen.getByRole('button', { name: /nav\.diagnostics/ }))
     await waitFor(() => {
       expect(screen.getByText(/diagnostics\.relationCoverage/)).toBeTruthy()
-      expect(screen.getByText('diagnostics.memoryTitle')).toBeTruthy()
-      expect(screen.getByText('Pinned arch choice')).toBeTruthy()
-      expect(screen.getByText('macOS arm64 runner')).toBeTruthy()
-      expect(screen.getByText(/diagnostics\.memoryInvalidProbes/)).toBeTruthy()
-      expect(screen.getByText('We chose this architecture.', { exact: false })).toBeTruthy()
+      expect(screen.getByText(/diagnostics\.overviewMemorySub/)).toBeTruthy()
     })
     fireEvent.click(screen.getByRole('button', { name: 'integrity.check' }))
     await waitFor(() => {
@@ -451,13 +459,15 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
         expiresAt: Date.now() + 60_000,
       })),
     })
-    fireEvent.click(screen.getByRole('button', { name: /nav\.review/ }))
+    // Supersede diff and batch source render right in the Contract inbox
     await waitFor(() => {
       expect(screen.getByText(/facts\.supersedeCurrent/)).toBeTruthy()
       expect(screen.getByText(/facts\.supersedeProposed/)).toBeTruthy()
       expect(screen.getByText(/facts\.evidenceToggle/)).toBeTruthy()
       expect(screen.getAllByText(/review\.source\.history-scan/).length).toBeGreaterThan(0)
     })
+    // History scan lives on Tab 2 (Memory & Extract)
+    fireEvent.click(screen.getByRole('button', { name: /nav\.review/ }))
     fireEvent.click(screen.getByRole('button', { name: 'history.scan' }))
     await waitFor(() => {
       expect(screen.getByText(/history\.scanDegraded/)).toBeTruthy()
@@ -526,11 +536,13 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
       })),
     })
 
+    // Pending inferred fact shows directly in Contract inbox
+    expect(screen.getByText('history.inferred')).toBeTruthy()
+
     fireEvent.click(screen.getByRole('button', { name: /nav\.review/ }))
     await waitFor(() => {
       expect(screen.getByText('First shared rule')).toBeTruthy()
       expect(screen.getByText('Second shared env')).toBeTruthy()
-      expect(screen.getByText('history.inferred')).toBeTruthy()
       expect(screen.getByText(/project\.probeBadge/)).toBeTruthy()
       expect(screen.getByText('project.rebindProbeHint')).toBeTruthy()
       const textarea = screen.getByLabelText('message.textLabel') as HTMLTextAreaElement
@@ -551,12 +563,13 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
     })
   })
 
-  it('hides redundant empty sections on empty Workspace and displays per-item integrity states in Diagnostics', async () => {
+  it('hides redundant empty sections on empty Contract, folds prompt preview, and propagates integrity pills to Contract facts', async () => {
     const empty = mountPane(makeView({ objective: null, items: [], revision: 0 }))
     expect(empty.container.querySelector('#charter-objective')).toBeNull()
     expect(empty.container.querySelector('#charter-invariants')).toBeNull()
     expect(empty.container.querySelector('#charter-deliverables')).toBeNull()
     expect(empty.container.querySelector('#charter-facts')).toBeNull()
+    expect(empty.container.querySelector('#charter-context-preview')).toBeNull()
     cleanup()
 
     const withEv = {
@@ -574,16 +587,19 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
       items: [{ itemId: 'dec-ev', integrity: 'intact' as const }],
       batches: [],
     }))
-    mountPane(makeView({ items: [withEv, noEv] }), { sourceIntegrity })
+    const rendered = mountPane(makeView({ items: [withEv, noEv] }), { sourceIntegrity })
+    // Bottom prompt preview disclosure exists on Contract when non-empty
+    expect(rendered.container.querySelector('#charter-context-preview')).toBeTruthy()
+    // Run integrity check from Maintenance, then verify badges propagate to Contract facts
     fireEvent.click(screen.getByRole('button', { name: /nav\.diagnostics/ }))
-    await waitFor(() => {
-      expect(screen.getByText('integrity.state.unchecked')).toBeTruthy()
-      expect(screen.getByText('integrity.state.none')).toBeTruthy()
-    })
     fireEvent.click(screen.getByRole('button', { name: 'integrity.check' }))
     await waitFor(() => {
       expect(sourceIntegrity).toHaveBeenCalledTimes(1)
+    })
+    fireEvent.click(screen.getByRole('button', { name: /maintenance\.back/ }))
+    await waitFor(() => {
       expect(screen.getByText('integrity.state.intact')).toBeTruthy()
+      expect(screen.getByText('integrity.state.none')).toBeTruthy()
     })
   })
 })

@@ -42,20 +42,24 @@ describe('section routing (W5 Pane split)', () => {
 
 import { PAGE_ORDER } from '../../src/client/page-order.js'
 
-describe('page reading order (W5 page split)', () => {
-  it('puts pending review work before older sources', () => {
-    expect(PAGE_ORDER.review.batches).toBeLessThan(PAGE_ORDER.review.itemProposals)
-    expect(PAGE_ORDER.review.itemProposals).toBeLessThan(PAGE_ORDER.review.messageProposal)
-    expect(PAGE_ORDER.review.messageProposal).toBeLessThan(PAGE_ORDER.review.objectiveHistory)
-    expect(PAGE_ORDER.review.objectiveHistory).toBeLessThan(PAGE_ORDER.review.inactive)
-    expect(PAGE_ORDER.review.inactive).toBeLessThan(PAGE_ORDER.review.historyScan)
-    expect(PAGE_ORDER.diagnostics.contextPreview).toBeLessThan(0)
+describe('page reading order (two-tab + maintenance IA)', () => {
+  it('orders Tab 2 as projectMemory -> extract -> bootstrap -> messageProposal -> archiveHistory', () => {
+    expect(PAGE_ORDER.review.projectMemory).toBeLessThan(PAGE_ORDER.review.extract)
+    expect(PAGE_ORDER.review.extract).toBeLessThan(PAGE_ORDER.review.bootstrap)
+    expect(PAGE_ORDER.review.bootstrap).toBeLessThan(PAGE_ORDER.review.messageProposal)
+    expect(PAGE_ORDER.review.messageProposal).toBeLessThan(PAGE_ORDER.review.archiveHistory)
+    expect(PAGE_ORDER.diagnostics.header).toBeLessThan(PAGE_ORDER.diagnostics.health)
+    expect(PAGE_ORDER.diagnostics.health).toBeLessThan(PAGE_ORDER.diagnostics.contextPreview)
+    expect(PAGE_ORDER.diagnostics.contextPreview).toBeLessThan(PAGE_ORDER.diagnostics.recovery)
+    expect(PAGE_ORDER.diagnostics.recovery).toBeLessThan(PAGE_ORDER.diagnostics.tools)
   })
 
-  it('keeps workspace order objective -> deliverables -> invariants -> execution -> facts', () => {
+  it('keeps Tab 1 order inbox -> objective -> deliverables -> invariants -> execution -> facts -> contextPreview', () => {
+    expect(PAGE_ORDER.workspace.inbox).toBeLessThan(PAGE_ORDER.workspace.objective)
     expect(PAGE_ORDER.workspace.objective).toBeLessThan(PAGE_ORDER.workspace.deliverables)
     expect(PAGE_ORDER.workspace.deliverables).toBeLessThan(PAGE_ORDER.workspace.invariants)
     expect(PAGE_ORDER.workspace.invariants).toBeLessThan(PAGE_ORDER.workspace.execution)
     expect(PAGE_ORDER.workspace.execution).toBeLessThan(PAGE_ORDER.workspace.facts)
+    expect(PAGE_ORDER.workspace.facts).toBeLessThan(PAGE_ORDER.workspace.contextPreview)
   })
 })

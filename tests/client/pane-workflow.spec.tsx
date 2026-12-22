@@ -205,7 +205,7 @@ describe('0.2 workspace and dependency plan', () => {
     expect(checkboxes.some(node => node.props.checked === true)).toBe(true)
   })
 
-  it('stages objective proposal acceptance from Review Center', () => {
+  it('stages objective proposal acceptance from the Contract inbox', () => {
     const ready = view({
       revision: 0,
       objectiveProposals: [{
@@ -220,7 +220,6 @@ describe('0.2 workspace and dependency plan', () => {
     const draft = new CharterDraft(sessionId, () => src)
     draft.bindLifecycle(lifecycle)
     const tree = mount(src, draft)
-    act(() => tree.root.findAll(node => node.type === 'button' && textOf(node).includes('nav.review'))[0]!.props.onClick())
     const accept = tree.root.findAll(node => node.type === 'button' && textOf(node) === 'review.acceptObjective')[0]
     expect(accept).toBeDefined()
     act(() => accept!.props.onClick())
@@ -323,7 +322,7 @@ describe('0.2 workspace and dependency plan', () => {
     })
   })
 
-  it('keeps pending item proposals out of Workspace and reviewable in Review Center', () => {
+  it('surfaces pending item proposals in the Contract inbox for direct acceptance', () => {
     const pending = {
       id: 'item-p', kind: 'invariant', text: 'Pending only', review: 'pending', lifecycle: 'current',
       verification: { state: 'unchecked' }, origin: 'agent', order: 0, createdRevision: 1,
@@ -341,9 +340,7 @@ describe('0.2 workspace and dependency plan', () => {
     const draft = new CharterDraft(sessionId, () => src)
     draft.bindLifecycle(lifecycle)
     const tree = mount(src, draft)
-    expect(textOf(tree.root)).not.toContain('Pending only')
-    act(() => tree.root.findAll(node => node.type === 'button' && textOf(node).includes('nav.review'))[0]!.props.onClick())
-    expect(textOf(tree.root)).toContain('review.itemProposals')
+    expect(textOf(tree.root)).toContain('inbox.title')
     expect(textOf(tree.root)).toContain('Pending only')
     const accept = tree.root.findAll(node => node.type === 'button' && textOf(node) === 'item.accept')[0]
     act(() => accept!.props.onClick())
@@ -561,15 +558,17 @@ describe('rc.5 pane workflow Apply/objective acceptance', () => {
 })
 
 describe('rc.6 pane help and formatted preview', () => {
-  it('gives every navigation section a help affordance', () => {
+  it('gives both primary tabs and the maintenance utility button a help affordance', () => {
     const ready = view({ revision: 0 })
     const src = source(ready)
     const draft = new CharterDraft(sessionId, () => src)
     draft.bindLifecycle(lifecycle)
     const tree = mount(src, draft)
-    const tabs = tree.root.findAll(node => node.type === 'button' && typeof node.props.className === 'string' && node.props.className === 'charter-tabs__tab')
-    expect(tabs).toHaveLength(3)
-    expect(tabs.map(node => node.props['aria-describedby'])).toEqual([
+    const tabs = tree.root.findAll(node => node.type === 'button' && node.props.className === 'charter-tabs__tab')
+    const util = tree.root.findAll(node => node.type === 'button' && node.props.className === 'charter-tabs__util')
+    expect(tabs).toHaveLength(2)
+    expect(util).toHaveLength(1)
+    expect([...tabs, ...util].map(node => node.props['aria-describedby'])).toEqual([
       'charter-tab-help-workspace',
       'charter-tab-help-review',
       'charter-tab-help-diagnostics',
@@ -753,7 +752,7 @@ describe('dependency graph pane surface', () => {
     expect(textOf(tree.root)).not.toContain('deps.graphTooDense')
   })
 
-  it('marks proposal rows as focusable for graph-to-proposal navigation', () => {
+  it('marks proposal rows as focusable for graph-to-proposal navigation in the Contract inbox', () => {
     const pending = {
       id: 'pending-a', kind: 'deliverable', text: 'Pending A', review: 'pending', lifecycle: 'current',
       verification: { state: 'unchecked' }, origin: 'user', order: 0, createdRevision: 1, progress: 'not-started',
@@ -762,7 +761,6 @@ describe('dependency graph pane surface', () => {
     const src = source(initial)
     const draft = new CharterDraft(sessionId, () => src)
     draft.bindLifecycle(lifecycle)
-    draft.setSection('history')
     const tree = mount(src, draft)
     const row = tree.root.findAll(node => node.props['data-proposal-id'] === 'pending-a')[0]
     expect(row?.props.tabIndex).toBe(-1)
@@ -921,7 +919,6 @@ describe('0.4.3 reviewable fact proposals and relation diagnostics', () => {
     const src = source(initial)
     const draft = new CharterDraft(sessionId, () => src)
     draft.bindLifecycle(lifecycle)
-    draft.setSection('history')
     const tree = mount(src, draft)
 
     const tabCount = tree.root.findAll(node => node.props.className === 'charter-tabs__count')
