@@ -102,8 +102,7 @@ describe.skipIf(loaded === undefined)('0.5.1 guidance on a real AgentLoop (DSH 0
     ;(ctx as unknown as { on(n: string, f: (p: { error: unknown }) => void): void }).on('agent/error', payload => { errors.push(payload.error) })
     agent.followup({ id: 'u-1', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: 'Start.' }] })
     await agent.whenIdle()
-
-    if (calls !== 2) console.log('DEBUG', errors.map(e => String((e as Error)?.stack ?? e)), (agent.session.snapshotEvents() as unknown as { type: string; data?: unknown }[]).map(e => e.type + ' ' + JSON.stringify(e.data).slice(0, 300)))
+    expect(errors).toEqual([])
     expect(calls).toBe(2)
     const events = agent.session.snapshotEvents() as unknown as readonly { type: string; data?: { source?: { kind?: string }; content?: { text?: string }[] } }[]
     const guards = events.filter(event => event.type === 'user/message' && event.data?.source?.kind === 'charter')
