@@ -49,6 +49,8 @@ import {
   charterProjectMemoryPromoteResultSchema,
   charterProjectMemoryRemoveRequestSchema,
   charterProjectMemoryRemoveResultSchema,
+  charterGuidanceControlRequestSchema,
+  charterGuidanceControlResultSchema,
 } from './wire.js'
 
 /** Small outer restore contract: the archive is opaque until the Host gates it. */
@@ -734,6 +736,27 @@ export const charterRemoteContribution: TypertRemoteContribution = {
       mode: 'strict',
       typeSymbol: 'dsh-charter/CharterProjectMemoryRemoveResult',
       create: () => charterProjectMemoryRemoveResultSchema,
+    },
+  }, {
+    id: 'dsh-charter#charter/setGuidanceControl',
+    service: 'charterRemote',
+    namespace: 'charter',
+    method: 'setGuidanceControl',
+    invocation: { kind: 'direct' },
+    parameters: [{
+      name: 'request',
+      wire: 'request',
+      source: 'json',
+      codec: {
+        mode: 'strict',
+        typeSymbol: 'dsh-charter/CharterGuidanceControlRequest',
+        create: () => charterGuidanceControlRequestSchema,
+      },
+    }],
+    result: {
+      mode: 'strict',
+      typeSymbol: 'dsh-charter/CharterGuidanceControlResult',
+      create: () => charterGuidanceControlResultSchema,
     },
   }],
 }

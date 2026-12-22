@@ -89,6 +89,8 @@ export interface CharterSource {
   readonly projectMemoryList?: () => Promise<import('../host/types.js').CharterProjectMemoryListResult>
   readonly projectMemoryPromote?: (itemId: string) => Promise<import('../host/types.js').CharterProjectMemoryPromoteResult>
   readonly projectMemoryRemove?: (entryId: string) => Promise<import('../host/types.js').CharterProjectMemoryRemoveResult>
+  /** 0.5.1 session-scoped guidance runtime control (pause/resume completion guard). */
+  readonly setGuidanceControl?: (paused: boolean) => Promise<import('../host/types.js').CharterGuidanceControlResult>
 }
 
 type CharterRemote = TypertRemoteNamespaceMap['charter']
@@ -593,6 +595,16 @@ export class CharterSessionSource implements CharterSource {
       return { ok: false, code: 'UNAVAILABLE', message: 'Project memory is unavailable on this Host.' }
     }
     const result = await remote.projectMemoryRemove({ sessionId: this.sessionId, entryId })
+    if (!result.ok) throw result.error
+    return result.value
+  }
+
+  readonly setGuidanceControl = async (paused: boolean): Promise<import('../host/types.js').CharterGuidanceControlResult> => {
+    const remote = this.remote
+    if (remote === undefined || typeof remote.setGuidanceControl !== 'function') {
+      return { ok: false, code: 'UNAVAILABLE', message: 'Guidance control is unavailable on this Host.' }
+    }
+    const result = await remote.setGuidanceControl({ sessionId: this.sessionId, paused })
     if (!result.ok) throw result.error
     return result.value
   }

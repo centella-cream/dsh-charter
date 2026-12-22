@@ -580,6 +580,27 @@ export class CharterRemoteService extends TypertRemoteService {
     return this.ctx.charter.projectMemoryRemove(request.sessionId, request.entryId, actor)
   }
 
+  @remoteMethod({
+    resources: {
+      session: (request: { readonly sessionId: SessionId; readonly paused: boolean }): SessionId => request.sessionId,
+    },
+  })
+  setGuidanceControl(request: {
+    readonly sessionId: SessionId
+    readonly paused: boolean
+  }): Promise<import('../host/types.js').CharterGuidanceControlResult> {
+    let actor: CharterActor
+    try {
+      actor = resolveRemoteActor(this.ctx)
+    } catch (error) {
+      if (error instanceof CharterError) {
+        return Promise.resolve({ ok: false, code: error.code, message: error.message })
+      }
+      throw error
+    }
+    return Promise.resolve(this.ctx.charter.setGuidanceControl(request.sessionId, { paused: request.paused }, actor))
+  }
+
   private maintenanceActor():
     | { readonly actor: CharterActor }
     | { readonly ok: false; readonly code: 'FORBIDDEN'; readonly message: string } {

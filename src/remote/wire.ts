@@ -49,6 +49,7 @@ import type {
   CharterProjectMemoryListResult,
   CharterProjectMemoryPromoteResult,
   CharterProjectMemoryRemoveResult,
+  CharterGuidanceControlResult,
 } from '../host/types.js'
 
 export const charterErrorCodeSchema = z.enum([
@@ -695,6 +696,7 @@ export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok'
       isolated: z.number().int().nonnegative(),
       ratio: z.number(),
     }).strict().optional(),
+    guidance: z.lazy(() => charterGuidanceStatusSchema).optional(),
     memorySummary: z.object({
       decisionsProjected: z.number().int().nonnegative(),
       decisionsCapped: z.number().int().nonnegative(),
@@ -713,6 +715,34 @@ export const charterExecutionDiagnosticsResultSchema = z.discriminatedUnion('ok'
     code: z.string(),
     message: z.string(),
   }).strict(),
+])
+
+export const charterGuidanceStatusSchema = z.object({
+  protocol: z.enum(['active', 'off', 'unsupported']),
+  reanchor: z.object({
+    state: z.enum(['active', 'off', 'unsupported']),
+    anchors: z.number().int().nonnegative(),
+    stepsSinceAnchor: z.number().int().nonnegative(),
+    minSteps: z.number().int().positive(),
+    minTokens: z.number().int().positive(),
+  }).strict(),
+  completionGuard: z.object({
+    state: z.enum(['active', 'paused', 'off', 'unsupported']),
+    turnNudges: z.number().int().nonnegative(),
+    maxNudgesPerTurn: z.number().int().positive(),
+    totalNudges: z.number().int().nonnegative(),
+    lastHaltReason: z.string().max(64).optional(),
+  }).strict(),
+}).strict()
+
+export const charterGuidanceControlRequestSchema = z.object({
+  sessionId: z.string().min(1).max(256),
+  paused: z.boolean(),
+}).strict()
+
+export const charterGuidanceControlResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), guidance: charterGuidanceStatusSchema }).strict(),
+  z.object({ ok: z.literal(false), code: charterErrorCodeSchema, message: z.string() }).strict(),
 ])
 
 export const charterProjectMemoryListRequestSchema = z.object({
@@ -995,6 +1025,9 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
     'charter/projectMemoryRemove': (
       request: { readonly sessionId: SessionId; readonly entryId: string },
     ) => Promise<RemoteResult<CharterProjectMemoryRemoveResult>>
+    'charter/setGuidanceControl': (
+      request: { readonly sessionId: SessionId; readonly paused: boolean },
+    ) => Promise<RemoteResult<CharterGuidanceControlResult>>
   }
 
   interface TypertRemoteNamespaceMap {
@@ -1090,6 +1123,9 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
       projectMemoryRemove: (
         request: { readonly sessionId: SessionId; readonly entryId: string },
       ) => Promise<RemoteResult<CharterProjectMemoryRemoveResult>>
+      setGuidanceControl: (
+        request: { readonly sessionId: SessionId; readonly paused: boolean },
+      ) => Promise<RemoteResult<CharterGuidanceControlResult>>
     }
   }
 }
