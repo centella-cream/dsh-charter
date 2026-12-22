@@ -602,4 +602,45 @@ describe('0.5.0 redesign jsdom render & CSS visibility', () => {
       expect(screen.getByText('integrity.state.none')).toBeTruthy()
     })
   })
+
+  it('shows the guidance strip only when guidance is enabled and toggles the session pause', async () => {
+    const diagnostics = (guidance: unknown) => vi.fn(async () => ({
+      ok: true,
+      stall: { revision: 1, lastProgressRevision: 1, signals: [], pendingBacklog: { count: 0, oldestCreatedRevision: null, overdue: false } },
+      readyQueueIds: [],
+      unprojectedDecisions: 0,
+      readinessEnabled: false,
+      historyScan: { enabled: true, modelAvailable: true },
+      guidance,
+    }))
+    const off = {
+      protocol: 'off',
+      reanchor: { state: 'off', anchors: 0, stepsSinceAnchor: 0, minSteps: 8, minTokens: 16000 },
+      completionGuard: { state: 'off', turnNudges: 0, maxNudgesPerTurn: 2, totalNudges: 0 },
+    }
+    const hidden = mountPane(makeView({ items: [] }), { executionDiagnostics: diagnostics(off) })
+    await waitFor(() => expect(hidden.source.executionDiagnostics).toHaveBeenCalled())
+    expect(screen.queryByText('guidance.title')).toBeNull()
+    cleanup()
+
+    const active = {
+      protocol: 'active',
+      reanchor: { state: 'active', anchors: 2, stepsSinceAnchor: 1, minSteps: 8, minTokens: 16000 },
+      completionGuard: { state: 'active', turnNudges: 1, maxNudgesPerTurn: 2, totalNudges: 3, lastHaltReason: 'no-progress' },
+    }
+    const setGuidanceControl = vi.fn(async (paused: boolean) => ({
+      ok: true,
+      guidance: { ...active, completionGuard: { ...active.completionGuard, state: paused ? 'paused' : 'active' } },
+    }))
+    mountPane(makeView({ items: [] }), { executionDiagnostics: diagnostics(active), setGuidanceControl })
+    await waitFor(() => {
+      expect(screen.getByText('guidance.title')).toBeTruthy()
+      expect(screen.getByText('guidance.reason.no-progress')).toBeTruthy()
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'guidance.pause' }))
+    await waitFor(() => {
+      expect(setGuidanceControl).toHaveBeenCalledWith(true)
+      expect(screen.getByRole('button', { name: 'guidance.resume' })).toBeTruthy()
+    })
+  })
 })

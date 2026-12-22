@@ -23,6 +23,8 @@ import {
   charterProjectMemoryListResultSchema,
   charterProjectMemoryPromoteResultSchema,
   charterProjectMemoryRemoveResultSchema,
+  charterGuidanceControlRequestSchema,
+  charterGuidanceControlResultSchema,
 } from '../../src/remote/wire.js'
 import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { requireOwnerCalibration, resolveRemoteActor } from '../../src/remote/actor.js'
@@ -30,9 +32,9 @@ import { requireOwnerCalibration, resolveRemoteActor } from '../../src/remote/ac
 describe('charter Remote contract', () => {
   it('uses create-based strict codecs and validates the 0.2 wire methods', async () => {
     expect(charterRemoteContribution.package).toBe('dsh-charter')
-    expect(charterRemoteContribution.descriptors).toHaveLength(31)
+    expect(charterRemoteContribution.descriptors).toHaveLength(32)
     expect(charterRemoteContribution.descriptors.map(descriptor => descriptor.method))
-      .toEqual(['watch', 'watchSummary', 'bootstrap', 'bootstrapDraft', 'scanHistory', 'progressProposals', 'applyHistoryScan', 'executionDiagnostics', 'deltaStatus', 'collectDelta', 'calibrationStatus', 'calibrateBootstrap', 'edit', 'sourceIntegrity', 'runValidators', 'queryMessages', 'listArchives', 'readArchive', 'proposeMessage', 'previewChangeSet', 'applyBootstrap', 'exportRecord', 'initializeRecord', 'restoreRecord', 'summary', 'queryItems', 'queryProposals', 'queryChanges', 'projectMemoryList', 'projectMemoryPromote', 'projectMemoryRemove'])
+      .toEqual(['watch', 'watchSummary', 'bootstrap', 'bootstrapDraft', 'scanHistory', 'progressProposals', 'applyHistoryScan', 'executionDiagnostics', 'deltaStatus', 'collectDelta', 'calibrationStatus', 'calibrateBootstrap', 'edit', 'sourceIntegrity', 'runValidators', 'queryMessages', 'listArchives', 'readArchive', 'proposeMessage', 'previewChangeSet', 'applyBootstrap', 'exportRecord', 'initializeRecord', 'restoreRecord', 'summary', 'queryItems', 'queryProposals', 'queryChanges', 'projectMemoryList', 'projectMemoryPromote', 'projectMemoryRemove', 'setGuidanceControl'])
     const ctx = new Context()
     // Import the built artifact dynamically so `tsc --noEmit` stays clean
     // before `npm run build` has produced `lib/` (fresh CI checkout).
@@ -558,6 +560,30 @@ describe('0.5.0 redesign wire contracts', () => {
       ok: true,
       projectKey: 'proj-abc',
       removed: true,
+    }).success).toBe(true)
+  })
+})
+
+describe('0.5.1 guidance wire contracts', () => {
+  const guidance = {
+    protocol: 'active',
+    reanchor: { state: 'active', anchors: 2, stepsSinceAnchor: 1, minSteps: 8, minTokens: 16000 },
+    completionGuard: { state: 'paused', turnNudges: 1, maxNudgesPerTurn: 2, totalNudges: 4, lastHaltReason: 'no-progress' },
+  }
+
+  it('decodes setGuidanceControl requests/results and optional diagnostics guidance', () => {
+    expect(charterGuidanceControlRequestSchema.safeParse({ sessionId: 's1', paused: true }).success).toBe(true)
+    expect(charterGuidanceControlRequestSchema.safeParse({ sessionId: 's1', paused: 'yes' }).success).toBe(false)
+    expect(charterGuidanceControlResultSchema.safeParse({ ok: true, guidance }).success).toBe(true)
+    expect(charterGuidanceControlResultSchema.safeParse({ ok: false, code: 'FORBIDDEN', message: 'no' }).success).toBe(true)
+    expect(charterExecutionDiagnosticsResultSchema.safeParse({
+      ok: true,
+      stall: { revision: 1, lastProgressRevision: 1, signals: [], pendingBacklog: { count: 0, oldestCreatedRevision: null, overdue: false } },
+      readyQueueIds: [],
+      unprojectedDecisions: 0,
+      readinessEnabled: false,
+      historyScan: { enabled: true, modelAvailable: false },
+      guidance,
     }).success).toBe(true)
   })
 })
