@@ -109,7 +109,8 @@ interface SessionEventLike {
 }
 
 const CHARTER_CONTEXT_NAME = 'charter:standing'
-const MAX_EVENT_CHARS = 1_000_000
+/** Per-event cap on counted UTF-8 payload bytes (spec §G3: payload bytes ÷ 4). */
+const MAX_EVENT_BYTES = 1_000_000
 
 function charterSectionText(data: unknown): string | undefined | null {
   const source = (data as { source?: { kind?: string; form?: string; sections?: readonly { name?: string; text?: string }[] } } | undefined)?.source
@@ -223,13 +224,13 @@ export class CharterGuidance {
       return
     }
     if (event.type.startsWith('assistant/') || event.type.startsWith('tool/')) {
-      let characters = 0
+      let bytes = 0
       try {
-        characters = Math.min(MAX_EVENT_CHARS, JSON.stringify(event.data ?? '').length)
+        bytes = Math.min(MAX_EVENT_BYTES, Buffer.byteLength(JSON.stringify(event.data ?? ''), 'utf8'))
       } catch {
-        characters = 0
+        bytes = 0
       }
-      state.tokensSinceAnchor += estimateTokens(characters)
+      state.tokensSinceAnchor += estimateTokens(bytes)
     }
   }
 
@@ -279,6 +280,8 @@ export class CharterGuidance {
       state.turnNudges = 0
       state.noProgressStreak = 0
       state.nudgeMark = undefined
+      // A new turn starts clean: a halt reason belongs only to the turn that produced it.
+      state.lastHaltReason = undefined
     }
     const snapshot = this.facade.snapshot(session)
     if (state.nudgeMark !== undefined) {

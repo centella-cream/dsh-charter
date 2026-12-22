@@ -123,9 +123,9 @@ export function shouldReanchor(
   return counters.steps >= config.minSteps || counters.tokens >= config.minTokens
 }
 
-/** Rough token estimate from payload characters (4 chars ≈ 1 token). */
-export function estimateTokens(characters: number): number {
-  return Math.max(0, Math.ceil(characters / 4))
+/** Rough token estimate from UTF-8 payload bytes (4 bytes ≈ 1 token, spec §G3). */
+export function estimateTokens(bytes: number): number {
+  return Math.max(0, Math.ceil(bytes / 4))
 }
 
 export interface CompletionGuardConfig {

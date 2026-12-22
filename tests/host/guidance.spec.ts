@@ -143,6 +143,36 @@ describe('0.5.1 host guidance', () => {
     expect(guidance.status(session.id).completionGuard.totalNudges).toBe(3)
   })
 
+  it('counts UTF-8 payload bytes (not UTF-16 chars) toward the token threshold', async () => {
+    const guidance = new CharterGuidance({ promptText: () => STANDING, snapshot: () => snapshot() }, {
+      protocolEnabled: false,
+      reanchor: { enabled: true, minSteps: 1_000, minTokens: 4_000 },
+      completionGuard: { enabled: false, maxNudgesPerTurn: 2, maxNoProgressNudges: 1 },
+    })
+    const session = fakeSession()
+    guidance.onSessionEvent(session, snapshotEvent(STANDING))
+    // 6000 CJK chars: JSON is 6002 UTF-16 chars (≈1501 tokens) but 18002 UTF-8 bytes (≈4501 tokens).
+    guidance.onSessionEvent(session, { type: 'assistant/message', data: '中'.repeat(6_000) })
+    const decision = await step(guidance, session)
+    expect(decision.kind === 'enter' && decision.messages).toHaveLength(1)
+  })
+
+  it('clears a previous halt reason when a new turn ends cleanly', async () => {
+    let snap = snapshot()
+    const guidance = make({ snap: () => snap })
+    const session = fakeSession()
+    const steer = vi.fn()
+    const agent = { session, steer, inbox: { nextStep: [] as unknown[] } }
+    guidance.onTurnStopping({ agent, turn: 1, signal })
+    await step(guidance, session)
+    guidance.onTurnStopping({ agent, turn: 1, signal })
+    expect(guidance.status(session.id).completionGuard.lastHaltReason).toBe('no-progress')
+    snap = snapshot({ ready: [] })
+    guidance.onTurnStopping({ agent, turn: 2, signal })
+    expect(steer).toHaveBeenCalledTimes(1)
+    expect(guidance.status(session.id).completionGuard.lastHaltReason).toBeUndefined()
+  })
+
   it('yields to cancellation, pausing, external steering, settled proposals, and missing steer', () => {
     const session = fakeSession()
     const steer = vi.fn()
