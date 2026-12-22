@@ -58,7 +58,7 @@
 | [design/charter-05x-series.zh.md](design/charter-05x-series.zh.md) | Proposed | 0.5.0 / 0.5.1 / 0.5.2（提案） | `0.5.x` 系列统筹总纲（方案 A）：面向 DeepSeek 长程任务的事实引导、目标引导/防提前终止与自适应提前压缩协同架构、DSH 0.3 能力映射、KV 缓存纪律与 A/B 体系。 |
 | [design/charter-memory-050.zh.md](design/charter-memory-050.zh.md) | Superseded | 0.5.0（旧版基座） | 原 `0.5.0` 事实记忆闭环与 Record Schema v4 方案；已被 [2026-12-22-charter-050-redesign.zh.md](history/2026-12-22-charter-050-redesign.zh.md) 扩展并替代。 |
 | [design/charter-memory-050-e0.zh.md](design/charter-memory-050-e0.zh.md) | Superseded | 0.5.0 E0（旧版冻结稿） | 原 `0.5.0` E0 详细设计基座（后端 v4 数据与迁移语义继续沿用）；GUI 与项目记忆范围见 [2026-12-22-charter-050-redesign.zh.md](history/2026-12-22-charter-050-redesign.zh.md)。 |
-| [design/charter-guidance-051.zh.md](design/charter-guidance-051.zh.md) | Development candidate | 0.5.1（`feat/0.5.1`） | `0.5.1` 两主栏 IA 收口 + 目标引导强化、长程尾锚重注与有界防提前终止（零 Schema 变更：静态插件协议、`readiness` 转正、`agent/pre-step` 尾锚重注、`agent/turn-stopping` 软性收工复核护栏与执行类 A/B 门禁）。 |
+| [design/charter-guidance-051.zh.md](design/charter-guidance-051.zh.md) | Implemented — pending release acceptance | 0.5.1（`feat/0.5.1`） | `0.5.1` 两主栏 IA 收口 + 目标引导强化、长程尾锚重注与有界防提前终止（零 Schema 变更：静态插件协议、`readiness` 转正、`agent/pre-step` 尾锚重注、`agent/turn-stopping` 软性收工复核护栏与执行类 A/B 门禁）。 |
 | [design/charter-compaction-052.zh.md](design/charter-compaction-052.zh.md) | Proposed | 0.5.2（提案） | `0.5.2` 自适应提前压缩与抗语义退化闭环（零 Schema 变更：权威 `usage`/`contextWindow` 压力感知、缓存友好型双阈值/里程碑触发宿主 `ctx.compaction`、压缩前后事实保全与重锚闭环、`off`/`advisory`/`auto` 模式）。 |
 | [design/version-roadmap.md](design/version-roadmap.md) | Active | 全版本线 | 范围与版本权威；中文为 normative。 |
 | [design/compatibility.md](design/compatibility.md) | Active | 已声明 DSH 版本 | 兼容声明与矩阵。 |

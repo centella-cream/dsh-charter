@@ -1,6 +1,6 @@
 # `dsh-charter` 0.5.1 方案（两主栏 IA 收口 · 目标引导强化 · 长程尾锚重注 · 有界防提前终止）
 
-> **状态：** `Development candidate` —— `0.5.1` 功能线方案（v2，2026-12-22 依排布 B 修订：两主栏 IA 收口并入本版；E0 Q1–Q7 已在本文 §4 冻结；G5 A/B 预注册见 §5，**未跑 A/B 前全部模型可见开关默认关闭**）。
+> **状态：** `Implemented — pending release acceptance` —— W0/G1–G4 已在 `feat/0.5.1` 落地并通过门禁；G5 A/B **未执行**，模型可见开关保持默认关闭（opt-in）。`0.5.1` 功能线方案（v2，2026-12-22 依排布 B 修订：两主栏 IA 收口并入本版；E0 Q1–Q7 已在本文 §4 冻结；G5 A/B 预注册见 §5，**未跑 A/B 前全部模型可见开关默认关闭**）。
 > **版本范围：** `0.5.1`（`0.5.x` 系列第二步：**零 Record Schema 变更**，基于 `0.5.0` 的 Schema v4 与事实引导底座）。
 > **基准：** 2026-12-22，前序基线为已发布的 `0.5.0`（`main` @ `f8dd825`，release `9fed11a`）；DSH 运行时能力基线 `0.3.0-rc.4`（`agent/pre-step`、`agent/turn-stopping`、`agent.steer`、`systemPrompt.section` 已在本地 typings 实证），同时对全部 17 个声明 DSH 版本优雅降级。
 > **权威边界：** 系列统筹见 [charter-05x-series.zh.md](charter-05x-series.zh.md)；版本与范围权威为 [version-roadmap.zh.md](version-roadmap.zh.md)；核心不变量由 [charter-design-v1.md](charter-design-v1.md) 持有；readiness 语义由 [charter-execution-v1.zh.md](charter-execution-v1.zh.md) 持有。G4 属经路线图正式记录的有界边界演进；不改变用户唯一写入权、不向 `system`-role 注入任何用户字节、不引入安全/工具权限硬拦截。
@@ -87,6 +87,8 @@
 
 - Remote：新增 `charter/setGuidanceControl`（第 32 个方法，追加在末尾）；`executionDiagnostics.guidance` 为可选字段，旧客户端忽略。
 - 兼容：所有新 hook 通过宽松 `ctx.on` 注册，缺失事件的 DSH 上永不触发；不新增 peer 依赖；17 版矩阵不变。
+- Hook 可用性探针（已知简化）：状态条在尚未观察到事件前，以 `agent.steer` 是否存在**共同代理** `agent/pre-step` 与 `agent/turn-stopping` 两个 hook 的可用性——三者在 DSH 0.3 同批落地，分拆仅有理论意义；任一 hook 实际触发后即以观察值为准（observed 优先）。该探针只影响状态展示（`active`/`unsupported`），不影响护栏是否执行；G4 在每次 steer 前仍独立校验 `typeof agent.steer === 'function'`。
+- Token 估算：按 `session/event` 中 assistant/tool 事件 JSON 载荷的 **UTF-8 字节数** ÷ 4（单事件上限 1 MB），不使用 UTF-16 字符数，避免 CJK 重的会话低估 2–3 倍。
 
 ---
 
@@ -143,8 +145,8 @@
 | --- | --- | --- |
 | W0 | 两主栏 IA 收口 | 已完成（`feat/0.5.1`） |
 | E0 | Q1–Q7 冻结 + A/B 预注册 | 已完成（本文 §4–§5） |
-| G1+G2 | 静态协议段 + readiness 联调 | 实施中 |
-| G3 | pre-step 尾锚重注 + 防污染 | 实施中 |
-| G4 | turn-stopping 护栏 + 暂停 Remote + UI 状态条 | 实施中 |
-| G5 | 真实 DS 长程 A/B 与默认值评审 | 待人工执行 |
-| 发布 | 元数据/changelog/user-guide/README 截图 + 全矩阵与人工验收 | 待发布指令 |
+| G1+G2 | 静态协议段 + readiness 联调 | 已完成 |
+| G3 | pre-step 尾锚重注 + 防污染 | 已完成（token 按 UTF-8 字节估算） |
+| G4 | turn-stopping 护栏 + 暂停 Remote + UI 状态条 | 已完成（新回合清除 `lastHaltReason`） |
+| G5 | 真实 DS 长程 A/B 与默认值评审 | **未执行**（待人工；开关维持默认关闭） |
+| 发布 | 元数据/changelog/user-guide/README 截图 + 全矩阵与人工验收 | 候选已准备，待人工验收与发布指令 |
