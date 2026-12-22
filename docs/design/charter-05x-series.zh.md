@@ -135,6 +135,6 @@ DeepSeek API 的前缀缓存（`cacheReadTokens`）对长程任务成本与首 t
 | 版本 | 专题方案文档 | 状态 | 开工前置 |
 | --- | --- | --- | --- |
 | `0.5.0` | [2026-12-22-charter-050-redesign.zh.md](../history/2026-12-22-charter-050-redesign.zh.md)（后端 v4 语义沿用 [charter-memory-050-e0.zh.md](charter-memory-050-e0.zh.md)） | `Historical`（0.5.0 已发布） | `feat/0.5.0-redesign`：双层记忆（项目共享记忆 + 会话 v4）、闲聊过滤、`agentRole`、`charter.css` 重写与贝塞尔依赖图已落实；17 版 `compat-matrix` 与 Desktop 人工验收通过，2026-12-22 已发布 |
-| `0.5.1` | [charter-guidance-051.zh.md](charter-guidance-051.zh.md) | `Development candidate`（v2，排布 B） | `0.5.0` 已发布；E0 Q1–Q7 已冻结、A/B 已预注册；W0 两主栏 IA 收口并入本版，G1–G4 实施中，模型可见开关 A/B 前默认关闭 |
+| `0.5.1` | [charter-guidance-051.zh.md](charter-guidance-051.zh.md) | `Implemented — pending release acceptance`（v2，排布 B） | `0.5.0` 已发布；E0 Q1–Q7 已冻结、A/B 已预注册但**未执行**；W0 与 G1–G4 已实现并通过门禁，模型可见开关 A/B 前默认关闭，候选待人工验收 |
 | `0.5.2` | [charter-compaction-052.zh.md](charter-compaction-052.zh.md) | `Proposed`（v1） | `0.5.1` 发布 + E0 详细设计冻结（含 `compactRegion` 锁语义实测探针 + A/B 预注册） |
 | 全线范围权威 | [version-roadmap.zh.md](version-roadmap.zh.md) / [version-roadmap.md](version-roadmap.md) | `Active` | 已同步 `0.5.0` / `0.5.1` / `0.5.2` / `0.6.0` 边界 |

@@ -5,6 +5,34 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
+## 0.5.1 — 2026-12-22 (release candidate)
+
+- **Two-tab information architecture:** the Pane now has two primary tabs — **Contract** (pending-proposal inbox
+  that disappears at zero → objective → deliverables → invariants → folded execution path → execution facts →
+  folded model-context preview) and **Memory & Extract** (project memory, message proposals, history scan,
+  folded archive timeline) — plus a **Maintenance** utility view (health overview, storage & recovery, folded
+  validators and low-level state). Pure client change: no record, wire, or schema change for the IA.
+- **Opt-in goal guidance (all model-visible switches default off):**
+  - `guidance.protocolEnabled` registers a static English execution-protocol section through
+    `ctx.systemPrompt.section` — zero user bytes, zero interpolation, constant for the process (no KV-cache churn).
+  - `guidance.reanchor.enabled` appends a bounded (≤ 1 KiB) `<charter-anchor>` user-role notice at
+    `agent/pre-step` after `minSteps` (default 8, ≥ 3) steps or `minTokens` (default 16000, ≥ 4000) estimated
+    tokens since the last charter snapshot; tokens are estimated from **UTF-8 payload bytes ÷ 4**. Never duplicates
+    a snapshot the host is about to re-send, and never rewrites the history prefix.
+  - `completionGuard.enabled` steers once at `agent/turn-stopping` when ready deliverables remain (≤ 1 KiB
+    `<charter-guard>` notice), capped by `maxNudgesPerTurn` (default 2) and halted by a no-progress breaker
+    (`maxNoProgressNudges`, default 1); yields to cancellation, pending external steering, pending
+    done/blocked/cancelled proposals, unhealthy records, and a per-session **pause** control.
+  - Guidance messages carry `source.kind = 'charter'` and are structurally excluded from message candidates,
+    history scans, and evidence lookup.
+- **Remote:** additive `charter/setGuidanceControl` (32nd method, owner/user, memory-only pause state);
+  `executionDiagnostics.guidance` optional status field. A guidance status strip appears on the Contract tab only
+  when at least one guidance capability is enabled.
+- **A/B not executed:** the pre-registered execution A/B (G5) has **not** been run; every guidance switch and
+  `readiness` therefore stay off by default. Enable them explicitly to evaluate.
+- **Tests:** 64 files / **711 tests**, including a real `AgentLoop` test (agent-loop testkit + fake adapter) for
+  one persisted guard steer followed by a no-progress halt; 17-version DSH matrix PASS; zero record-schema change.
+
 ## 0.5.0 — 2026-12-22 (published)
 
 - **Dual-layer memory:** new project-level shared memory domain `dsh_charter_projects_v1` alongside the session

@@ -64,6 +64,11 @@ Upgrade-guide review for `0.3.0-rc.4` at 0.5.0: no newer DSH release exists (npm
 the full 17-version matrix (2026-12-22); the only source-gate fix was a clean-checkout test import, not a DSH
 surface change.
 
+Upgrade-guide review at 0.5.1: npm `next` is still `0.3.0-rc.4` (checked 2026-12-22), so no new guide items apply.
+0.5.1 registers `agent/pre-step`, `agent/turn-stopping`, and `session/event` loosely and uses
+`ctx.systemPrompt.section` / `agent.steer` only when present; on DSH graphs without them the guidance features
+stay inert and report `unsupported`. No peer, `engines.dsh`, or `dshReleases` change; 17/17 matrix PASS.
+
 `dsh.compatibility.dshReleases` and every DSH peer range list the exact seventeen matrix-verified versions. `engines.dsh` alone uses a bounded generation range so future 0.3.x releases are admitted without a plugin rebuild:
 
 ```text

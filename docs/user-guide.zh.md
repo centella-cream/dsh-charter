@@ -246,6 +246,19 @@ Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交�
 - **项目记忆导入 vs 会话副本。** 导入项目条目会生成普通 Change Set `item.add`；它是会话内快照，不是实时链接，之后项目
   记忆的变化不会修改已有 Session。
 
+### 3.9 0.5.1 两主栏 Pane 与 opt-in 目标引导
+
+- **两个主栏。**「当前契约」显示待审提议收件箱（0 条时隐藏）、目标、交付物、硬约束、折叠的执行路径、执行事实与折叠的
+  模型上下文预览；「项目记忆与提取」承载项目记忆导入、消息提案、历史扫描与折叠的归档时间线。存储、恢复、验证器与底层状态
+  位于「维护」工具视图（顶部按钮进入，点击「返回当前契约」回到主栏）。
+- **目标引导默认关闭。** 预注册的执行类 A/B 尚未运行，仅在评估时显式开启（见 §4）：`guidance.protocolEnabled`（静态执行
+  协议，零用户字节）、`guidance.reanchor.enabled`（距上次契约快照累计 `minSteps` 步或 `minTokens` 估算 token——按 UTF-8
+  载荷字节 ÷ 4——后重述目标与就绪交付物）、`completionGuard.enabled`（模型在仍有就绪交付物时停下，续跑一次有界提示；单回合
+  有上限，无进展即熔断）。
+- **逃生阀。** 护栏遇取消、其他待处理 steering、已有 done/blocked/cancelled 进度提案或记录不健康时退让。可在当前契约页的
+  引导状态条点击「暂停」停用本会话护栏；暂停仅存于内存，Host 重启后复位。
+- **自排除。** 引导消息使用 `source.kind = 'charter'`，不会出现在消息提案中，也不会被历史扫描或来源证据反查采纳。
+
 ## 4. 配置
 
 默认值写在 `cordis.patch.yml`。在 profile 的 `cordis.patch.yml` 中覆盖同名项：
@@ -271,6 +284,16 @@ Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交�
       includeAssistantText: true
     factConsolidation:
       contradictionScanEnabled: false
+    guidance:                   # 0.5.1 opt-in；A/B 尚未执行
+      protocolEnabled: false
+      reanchor:
+        enabled: false
+        minSteps: 8
+        minTokens: 16000
+    completionGuard:
+      enabled: false
+      maxNudgesPerTurn: 2
+      maxNoProgressNudges: 1
     calibration:
       enabled: false
       consentVersion: 2          # 阅读 v2 披露后设为 2
@@ -310,6 +333,11 @@ Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交�
 | `deltaCollection.maxFactCandidates` | 6 | 单份摘要独立事实候选上限 |
 | `historyScan.includeAssistantText` | true | 扫描/sourceQuote 反查包含有界 assistant 文本块（每条 ≤ 4 KiB）；不可用时降级为 user+summary |
 | `factConsolidation.contradictionScanEnabled` | false | opt-in 矛盾扫描以提案 supersede 目标；precision gate 通过前保持关闭 |
+| `guidance.protocolEnabled` | false | 0.5.1 静态执行协议 system-prompt 段（零用户字节）；A/B 前为 opt-in |
+| `guidance.reanchor.enabled` | false | 0.5.1 在 `agent/pre-step` 追加尾锚提示 |
+| `guidance.reanchor.minSteps` / `.minTokens` | 8 / 16000 | 尾锚阈值（下限 3 / 4000；token ≈ UTF-8 载荷字节 ÷ 4） |
+| `completionGuard.enabled` | false | 0.5.1 在 `agent/turn-stopping` 的有界收工复核护栏；可按会话暂停 |
+| `completionGuard.maxNudgesPerTurn` / `.maxNoProgressNudges` | 2 / 1 | 单回合续跑上限（1..5）/ 无进展熔断（1..2） |
 | `readiness.enabled` | false | 将就绪队列投影进模型可见 prompt（A/B 通过前保持关闭） |
 | `stall.revisionThreshold` | 8 | 停滞信号触发的无进展 revision 阈值 |
 | `historyScan.enabled` | true | 手动历史补全扫描（每次扫描一次模型调用） |

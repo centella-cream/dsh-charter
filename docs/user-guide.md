@@ -302,6 +302,25 @@ progress or lifecycle.
 - **Project memory import vs. session copy.** Importing a project entry creates an ordinary Change Set `item.add`; it
   is a snapshot in the Session, not a live link. Later project changes do not mutate existing Sessions.
 
+### 3.9 0.5.1 two-tab Pane and opt-in goal guidance
+
+- **Two primary tabs.** **Contract** shows the pending-proposal inbox (hidden at zero), objective, deliverables,
+  invariants, the folded execution path, execution facts, and a folded model-context preview. **Memory & Extract**
+  holds project memory import, message proposals, the history scan, and the folded archive timeline. Storage,
+  recovery, validators, and low-level state live in the **Maintenance** utility view (header button; use *Back to
+  Contract* to return).
+- **Goal guidance is off by default.** The pre-registered execution A/B has not been run, so enable these keys only
+  to evaluate them (see §4): `guidance.protocolEnabled` (static execution protocol, no user bytes),
+  `guidance.reanchor.enabled` (re-states objective and ready deliverables after `minSteps` steps or `minTokens`
+  estimated tokens — UTF-8 payload bytes ÷ 4 — since the last charter snapshot), and `completionGuard.enabled`
+  (one bounded steer when the model stops while ready deliverables remain; capped per turn and halted after a
+  no-progress reply).
+- **Escape hatches.** The guard yields to cancellation, other pending steering, pending done/blocked/cancelled
+  progress proposals, and unhealthy records. Use **Pause** on the Contract-tab guidance strip to stop the guard for
+  the current Session; the pause is memory-only and resets when the Host restarts.
+- **Self-exclusion.** Guidance messages use `source.kind = 'charter'` and are never offered as message proposals,
+  scanned as history, or matched as source evidence.
+
 ## 4. Configuration
 
 Defaults live in `cordis.patch.yml`. Override the same keys in the profile's `cordis.patch.yml`:
@@ -327,6 +346,16 @@ Defaults live in `cordis.patch.yml`. Override the same keys in the profile's `co
       includeAssistantText: true
     factConsolidation:
       contradictionScanEnabled: false
+    guidance:                   # 0.5.1, opt-in (A/B not yet run)
+      protocolEnabled: false
+      reanchor:
+        enabled: false
+        minSteps: 8
+        minTokens: 16000
+    completionGuard:
+      enabled: false
+      maxNudgesPerTurn: 2
+      maxNoProgressNudges: 1
     calibration:
       enabled: false
       consentVersion: 2          # set to 2 after reading the v2 disclosure
@@ -366,6 +395,11 @@ Defaults live in `cordis.patch.yml`. Override the same keys in the profile's `co
 | `deltaCollection.maxFactCandidates` | 6 | separate per-summary fact-candidate cap |
 | `historyScan.includeAssistantText` | true | include bounded assistant text blocks (≤ 4 KiB each) in scans/sourceQuote lookup; degrades to user+summary |
 | `factConsolidation.contradictionScanEnabled` | false | opt-in contradiction scan proposing supersede targets; keep off until its precision gate passes |
+| `guidance.protocolEnabled` | false | 0.5.1 static execution-protocol system-prompt section (zero user bytes); opt-in until the A/B runs |
+| `guidance.reanchor.enabled` | false | 0.5.1 tail re-anchor notice at `agent/pre-step` |
+| `guidance.reanchor.minSteps` / `.minTokens` | 8 / 16000 | re-anchor thresholds (floors 3 / 4000; tokens ≈ UTF-8 payload bytes ÷ 4) |
+| `completionGuard.enabled` | false | 0.5.1 bounded completion guard at `agent/turn-stopping`; pausable per Session |
+| `completionGuard.maxNudgesPerTurn` / `.maxNoProgressNudges` | 2 / 1 | per-turn steer cap (1..5) / no-progress breaker (1..2) |
 | `readiness.enabled` | false | project the ready queue into the model-visible prompt (keep off until the A/B passes) |
 | `stall.revisionThreshold` | 8 | revisions without execution progress before the stall signal fires |
 | `historyScan.enabled` | true | manual history-completion scan (model call per scan) |

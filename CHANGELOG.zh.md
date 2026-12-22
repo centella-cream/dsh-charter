@@ -4,6 +4,28 @@
 
 记录 `dsh-charter` 的重要变更。DSH 插件 ABI 仍在演进，项目保持 pre-1.0 版本线。
 
+## 0.5.1 — 2026-12-22（发布候选）
+
+- **两主栏信息架构：** Pane 收敛为两个主栏——**当前契约**（待审提议收件箱，0 条时消失 → 目标 → 交付物 → 硬约束 →
+  折叠执行路径 → 执行事实 → 折叠的模型上下文预览）与 **项目记忆与提取**（项目记忆、消息提案、历史扫描、折叠的归档
+  时间线）——外加 **维护** 工具视图（健康概览、存储与恢复、折叠的验证器与底层状态）。IA 调整为纯前端改动，不改
+  记录、wire 或 schema。
+- **Opt-in 目标引导（所有模型可见开关默认关闭）：**
+  - `guidance.protocolEnabled`：通过 `ctx.systemPrompt.section` 注册静态英文执行协议段——零用户字节、零插值、进程内
+    恒定（不击穿 KV 缓存）。
+  - `guidance.reanchor.enabled`：距上次契约快照累计 `minSteps`（默认 8，≥ 3）步或 `minTokens`（默认 16000，≥ 4000）
+    估算 token 后，在 `agent/pre-step` 追加一条有界（≤ 1 KiB）`<charter-anchor>` user-role 提示；token 按 **UTF-8 载荷
+    字节 ÷ 4** 估算。宿主即将重发快照时不重复，绝不改写历史前缀。
+  - `completionGuard.enabled`：仍有就绪交付物时在 `agent/turn-stopping` 续跑一次（≤ 1 KiB `<charter-guard>` 提示），
+    受 `maxNudgesPerTurn`（默认 2）上限与无进展熔断（`maxNoProgressNudges`，默认 1）约束；遇取消、外部 steering 待处理、
+    已有 done/blocked/cancelled 进度提案、记录不健康或会话级 **暂停** 时退让。
+  - 引导消息带 `source.kind = 'charter'`，结构上被消息候选、历史扫描与证据反查排除。
+- **Remote：** 新增 `charter/setGuidanceControl`（第 32 个方法，owner/user，暂停状态仅存内存）；
+  `executionDiagnostics.guidance` 为可选状态字段。仅在至少一项引导能力启用时，当前契约页显示引导状态条。
+- **A/B 未执行：** 预注册的执行类 A/B（G5）**尚未运行**，因此全部引导开关与 `readiness` 维持默认关闭，需显式开启评估。
+- **测试：** 64 个文件 / **711 个测试**，含基于真实 `AgentLoop`（agent-loop testkit + fake adapter）的护栏测试：一次持久化
+  steer 后无进展熔断；17 版本 DSH 矩阵 PASS；零 record schema 变更。
+
 ## 0.5.0 — 2026-12-22（已发布）
 
 - **双层记忆：** 在会话契约之外新增项目级共享记忆域 `dsh_charter_projects_v1`。Host 在服务端按工作区/git 根

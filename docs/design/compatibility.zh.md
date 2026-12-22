@@ -61,6 +61,10 @@ agent-creation 等已移除 surface。
 因此无新增指南条目。0.5.0 的 schema v4 / 项目记忆域 / 新增 Remote 在完整 17 版本矩阵全部通过（2026-12-22）；
 唯一源码门禁修复是干净检出时的测试 import，与 DSH surface 无关。
 
+0.5.1 升级指南核对：npm `next` 仍为 `0.3.0-rc.4`（2026-12-22 核对），无新增指南条目。0.5.1 以宽松方式注册
+`agent/pre-step`、`agent/turn-stopping` 与 `session/event`，仅在存在时使用 `ctx.systemPrompt.section` / `agent.steer`；
+缺少这些能力的 DSH 图上引导功能保持惰性并显示 `unsupported`。peer、`engines.dsh` 与 `dshReleases` 均不变；17/17 矩阵 PASS。
+
 `dsh.compatibility.dshReleases` 与所有 DSH peer 范围记录精确的十七个矩阵已验证版本；仅 `engines.dsh` 使用有界代际范围，使未来 0.3.x 无需插件重建即可安装：
 
 ```text
