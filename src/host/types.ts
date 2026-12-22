@@ -438,8 +438,17 @@ export type CharterExecutionDiagnosticsResult =
         readonly enabled: boolean
         readonly modelAvailable: boolean
       }
+      /** 0.5.1 goal guidance runtime state (optional; absent on older Hosts). */
+      readonly guidance?: CharterGuidanceStatus
     }
   | { readonly ok: false; readonly code: string; readonly message: string }
+
+/** 0.5.1 goal guidance runtime state reported by the Host. */
+export type CharterGuidanceStatus = import('./guidance.js').GuidanceStatus
+
+export type CharterGuidanceControlResult =
+  | { readonly ok: true; readonly guidance: CharterGuidanceStatus }
+  | { readonly ok: false; readonly code: CharterErrorCode; readonly message: string }
 
 export interface CharterHistoryCandidate {
   readonly ref: string

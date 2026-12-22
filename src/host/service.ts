@@ -31,6 +31,16 @@ import {
   type CalibrationRequestInput,
 } from './draft-calibration.js'
 import { readSessionEvents } from './session-events.js'
+import { CharterGuidance, type GuidanceSessionSnapshot } from './guidance.js'
+import {
+  CHARTER_PROTOCOL_FALLBACK_ORDER,
+  CHARTER_PROTOCOL_SECTION_NAME,
+  CHARTER_PROTOCOL_TEXT,
+  DEFAULT_COMPLETION_GUARD_CONFIG,
+  DEFAULT_REANCHOR_CONFIG,
+  REANCHOR_MIN_STEPS_FLOOR,
+  REANCHOR_MIN_TOKENS_FLOOR,
+} from '../core/guidance.js'
 import { splitHistoryCandidateText } from './history-scan.js'
 import { assertEditAuthorized } from '../core/authorization.js'
 import {
@@ -245,6 +255,17 @@ export interface CharterConfig extends CharterLimits {
   readonly factConsolidation: {
     readonly contradictionScanEnabled: boolean
   }
+  /** 0.5.1 goal guidance (G1 static protocol + G3 tail re-anchor); model-visible, default off until A/B. */
+  readonly guidance?: {
+    readonly protocolEnabled: boolean
+    readonly reanchor: { readonly enabled: boolean; readonly minSteps: number; readonly minTokens: number }
+  }
+  /** 0.5.1 G4 bounded completion guard; model-visible, default off until A/B. */
+  readonly completionGuard?: {
+    readonly enabled: boolean
+    readonly maxNudgesPerTurn: number
+    readonly maxNoProgressNudges: number
+  }
 }
 
 const DEFAULT_HISTORY_SCAN = {
@@ -283,6 +304,8 @@ export const DEFAULT_CHARTER_CONFIG: CharterConfig = {
   readiness: { enabled: false },
   historyScan: DEFAULT_HISTORY_SCAN,
   factConsolidation: DEFAULT_FACT_CONSOLIDATION,
+  guidance: { protocolEnabled: false, reanchor: { enabled: false, ...DEFAULT_REANCHOR_CONFIG } },
+  completionGuard: { enabled: false, ...DEFAULT_COMPLETION_GUARD_CONFIG },
 }
 
 export const Config: Schema<CharterConfig> = Schema.object({
@@ -328,6 +351,19 @@ export const Config: Schema<CharterConfig> = Schema.object({
   factConsolidation: Schema.object({
     contradictionScanEnabled: Schema.boolean().default(DEFAULT_FACT_CONSOLIDATION.contradictionScanEnabled).description('Opt-in contradiction scan proposing supersedes targets for standing decisions (0.5.0 M2; keep off until precision gate passes).'),
   }).default(DEFAULT_FACT_CONSOLIDATION),
+  guidance: Schema.object({
+    protocolEnabled: Schema.boolean().default(false).description('Register the static charter execution protocol system section (0.5.1 G1; constant text, zero user bytes). Model-visible: keep off until the pre-registered A/B passes.'),
+    reanchor: Schema.object({
+      enabled: Schema.boolean().default(false).description('Append a bounded user-role charter reminder after long tool chains (0.5.1 G3; DSH 0.3+ agent/pre-step). Model-visible: keep off until the pre-registered A/B passes.'),
+      minSteps: Schema.number().step(1).min(REANCHOR_MIN_STEPS_FLOOR).max(64).default(DEFAULT_REANCHOR_CONFIG.minSteps).description('Steps since the last charter snapshot or reminder before re-anchoring.'),
+      minTokens: Schema.number().step(1).min(REANCHOR_MIN_TOKENS_FLOOR).max(200_000).default(DEFAULT_REANCHOR_CONFIG.minTokens).description('Estimated tokens since the last charter snapshot or reminder before re-anchoring.'),
+    }).default({ enabled: false, ...DEFAULT_REANCHOR_CONFIG }),
+  }).default({ protocolEnabled: false, reanchor: { enabled: false, ...DEFAULT_REANCHOR_CONFIG } }),
+  completionGuard: Schema.object({
+    enabled: Schema.boolean().default(false).description('Bounded soft completion check when the model stops with ready deliverables left (0.5.1 G4; DSH 0.3+ agent/turn-stopping). Model-visible: keep off until the pre-registered A/B passes.'),
+    maxNudgesPerTurn: Schema.number().step(1).min(1).max(5).default(DEFAULT_COMPLETION_GUARD_CONFIG.maxNudgesPerTurn).description('Hard cap of continuation nudges per turn.'),
+    maxNoProgressNudges: Schema.number().step(1).min(1).max(2).default(DEFAULT_COMPLETION_GUARD_CONFIG.maxNoProgressNudges).description('Consecutive nudges without tool calls or charter changes before the guard halts for the turn.'),
+  }).default({ enabled: false, ...DEFAULT_COMPLETION_GUARD_CONFIG }),
   calibration: Schema.object({
     enabled: Schema.boolean().description('Opt-in draft calibration. Sends compaction draft text and current charter items to the configured model; results are review-only proposals.').default(DEFAULT_CALIBRATION_OPTIONS.enabled),
     consentVersion: Schema.number().step(1).min(0).description(CALIBRATION_DISCLOSURE).default(DEFAULT_CALIBRATION_OPTIONS.consentVersion),
@@ -498,6 +534,7 @@ export class CharterService extends Service {
   private readonly calibrationRuns = new Map<string, { readonly result: CharterCalibrationResult; readonly draftHandle: string; readonly at: number }>()
   private readonly deltaInflight = new Set<SessionIdType>()
   private readonly projectLocks = new Map<string, Promise<unknown>>()
+  private guidance: CharterGuidance | undefined
   private readonly historyScanRuns = new Map<string, {
     sessionId: SessionIdType
     candidates: readonly import('./types.js').CharterHistoryCandidate[]
@@ -721,6 +758,7 @@ export class CharterService extends Service {
 
     this.ctx.on('session/disposed', session => {
       this.closeListeners(session.id)
+      this.guidance?.forget(session.id)
       this.waitingForParent.delete(session.id)
       this.unavailable.delete(session.id)
       this.invalidRecords.delete(session.id)
@@ -780,6 +818,7 @@ export class CharterService extends Service {
     this.ctx.systemPrompt.context(registration)
     this.ctx.tools.register(defineCharterReadTool(this))
     this.ctx.tools.register(defineCharterProposeTool(this))
+    this.installGuidance()
 
     await Promise.all(this.ctx.agents.list().map(agent => this.initializeSessionSafely(agent.session, 'reattach')))
   }
@@ -3120,6 +3159,7 @@ export class CharterService extends Service {
         enabled: this.config.historyScan.enabled === true,
         modelAvailable: this.translationModel(sessionId) !== undefined,
       },
+      ...(this.guidance === undefined ? {} : { guidance: this.guidance.status(sessionId) }),
     }
   }
 
@@ -4985,6 +5025,106 @@ export class CharterService extends Service {
       entries: existing?.entries ?? [],
       limit: MAX_PROJECT_MEMORY_ENTRIES,
     }
+  }
+
+  /**
+   * 0.5.1 goal guidance wiring. Hooks are attached through a loose `on` so
+   * DSH generations without these events never invoke them (graceful
+   * degradation); the static protocol section is registered only when enabled
+   * and the host exposes `systemPrompt.section`.
+   */
+  private installGuidance(): void {
+    const guidanceConfig = this.config.guidance
+    const guardConfig = this.config.completionGuard
+    const guidance = new CharterGuidance({
+      promptText: session => this.promptText(session),
+      snapshot: session => this.guidanceSnapshot(session),
+    }, {
+      protocolEnabled: guidanceConfig?.protocolEnabled === true,
+      reanchor: {
+        enabled: guidanceConfig?.reanchor?.enabled === true,
+        minSteps: guidanceConfig?.reanchor?.minSteps ?? DEFAULT_REANCHOR_CONFIG.minSteps,
+        minTokens: guidanceConfig?.reanchor?.minTokens ?? DEFAULT_REANCHOR_CONFIG.minTokens,
+      },
+      completionGuard: {
+        enabled: guardConfig?.enabled === true,
+        maxNudgesPerTurn: guardConfig?.maxNudgesPerTurn ?? DEFAULT_COMPLETION_GUARD_CONFIG.maxNudgesPerTurn,
+        maxNoProgressNudges: guardConfig?.maxNoProgressNudges ?? DEFAULT_COMPLETION_GUARD_CONFIG.maxNoProgressNudges,
+      },
+    })
+    guidance.hooksAvailable = () => this.ctx.agents.list().some(agent =>
+      typeof (agent as unknown as { steer?: unknown }).steer === 'function')
+    this.guidance = guidance
+    const on = this.ctx.on.bind(this.ctx) as unknown as (
+      name: string,
+      listener: (...args: never[]) => unknown,
+      options?: { readonly global?: boolean },
+    ) => unknown
+    on('agent/pre-step', ((payload: Parameters<CharterGuidance['onPreStep']>[0], next: Parameters<CharterGuidance['onPreStep']>[1]) =>
+      guidance.onPreStep(payload, next)) as never, { global: true })
+    on('agent/turn-stopping', ((payload: Parameters<CharterGuidance['onTurnStopping']>[0]) =>
+      guidance.onTurnStopping(payload)) as never, { global: true })
+    on('session/event', ((session: Session, event: Parameters<CharterGuidance['onSessionEvent']>[1]) =>
+      guidance.onSessionEvent(session, event)) as never, { global: true })
+    if (guidance.resolvedConfig.protocolEnabled) {
+      const registry = this.ctx.systemPrompt as unknown as {
+        section?: (section: { name: string; order: number; text: string; interpolate?: boolean }) => unknown
+        getSectionOrder?: (name: string) => number
+      }
+      if (typeof registry.section === 'function') {
+        let order = CHARTER_PROTOCOL_FALLBACK_ORDER
+        try {
+          if (typeof registry.getSectionOrder === 'function') order = registry.getSectionOrder('PLAN_POLICY') + 50
+        } catch {
+          order = CHARTER_PROTOCOL_FALLBACK_ORDER
+        }
+        registry.section({ name: CHARTER_PROTOCOL_SECTION_NAME, order, text: CHARTER_PROTOCOL_TEXT, interpolate: false })
+        guidance.protocolRegistered = true
+      }
+    }
+  }
+
+  /** Deterministic charter state consumed by the guidance hooks. */
+  guidanceSnapshot(session: Session): GuidanceSessionSnapshot | undefined {
+    const record = this.recordFor(session)
+    if (record === undefined) return undefined
+    const view = this.view(session)
+    const items = record.current.items
+    const keyById = new Map(dependencyProjection(items).map(row => [row.id, row.localKey]))
+    const settled = new Set(this.progressProposalsById(session.id)
+      .filter(proposal => proposal.review === 'pending'
+        && (proposal.progress === 'done' || proposal.progress === 'blocked' || proposal.progress === 'cancelled'))
+      .map(proposal => proposal.itemId))
+    const active = (item: (typeof items)[number]): boolean => item.review === 'accepted' && item.lifecycle === 'current'
+    return {
+      healthy: !this.writeUncertain.has(session.id) && view.status === 'ready' && !view.overBudget,
+      objective: view.objective?.current.text ?? null,
+      ready: readyQueue(items).map(item => ({ id: item.id, key: keyById.get(item.id) ?? item.id, text: item.text })),
+      invariantCount: items.filter(item => item.kind === 'invariant' && active(item)).length,
+      pinnedFactCount: items.filter(item => (item.kind === 'decision' || item.kind === 'environment') && active(item) && item.pinned === true).length,
+      settledByProposal: settled,
+      revision: view.revision,
+    }
+  }
+
+  guidanceStatusById(sessionId: SessionIdType): import('./types.js').CharterGuidanceStatus | undefined {
+    return this.guidance?.status(sessionId)
+  }
+
+  /** Session-scoped runtime control (pause/resume the completion guard); never written to the record. */
+  setGuidanceControl(
+    sessionId: SessionIdType,
+    request: { readonly paused: boolean },
+    actor: CharterActor = { kind: 'owner' },
+  ): import('./types.js').CharterGuidanceControlResult {
+    if (actor.kind !== 'owner' && actor.kind !== 'user') {
+      return { ok: false, code: 'FORBIDDEN', message: 'Guidance control requires the session owner or user' }
+    }
+    if (this.guidance === undefined) {
+      return { ok: false, code: 'UNAVAILABLE', message: 'Guidance is not initialized' }
+    }
+    this.guidance.setPaused(sessionId, request.paused === true)
+    return { ok: true, guidance: this.guidance.status(sessionId) }
   }
 
   private async withProjectLock<T>(projectKey: string, task: () => Promise<T>): Promise<T> {
