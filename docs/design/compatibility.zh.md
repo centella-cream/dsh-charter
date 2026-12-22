@@ -4,11 +4,11 @@
 
 > **状态：** Active — 已声明 DSH 版本的兼容声明。
 > **版本范围：** 所有已声明 DSH 版本。
-> **基准：** 2026-12-20
+> **基准：** 2026-12-22
 > **权威：** 发布范围见[版本路线](version-roadmap.zh.md)；兼容性以下方矩阵为准。
 > **替代/被替代：** 无 / 无
 
-调研与验证基准日：2026-12-20。
+调研与验证基准日：2026-12-22。
 
 本文回答三个问题：
 
@@ -57,6 +57,10 @@ agent-creation 等已移除 surface。
 不存在 `v0.3.0-rc.3` 指南章节（rc.3 → rc.4 无变更）。插件不消费 Chat 预设覆盖、CUA 包或原生构建路径，因此适配
 仅为声明/lockfile/证据更新。本地十七版本源码矩阵直接覆盖四个 0.3 rc 依赖图，详见[验证记录](../verification.zh.md)。
 
+对 0.5.0 的 `0.3.0-rc.4` 升级指南核对：当前没有更新的 DSH 发布（npm `latest`/`next` 仍为 `0.3.0-rc.4`），
+因此无新增指南条目。0.5.0 的 schema v4 / 项目记忆域 / 新增 Remote 在完整 17 版本矩阵全部通过（2026-12-22）；
+唯一源码门禁修复是干净检出时的测试 import，与 DSH surface 无关。
+
 `dsh.compatibility.dshReleases` 与所有 DSH peer 范围记录精确的十七个矩阵已验证版本；仅 `engines.dsh` 使用有界代际范围，使未来 0.3.x 无需插件重建即可安装：
 
 ```text
@@ -67,9 +71,9 @@ engines.dsh 使用的有界兼容范围：
   0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0
 ```
 
-Token 兼容（0.4.0）：Pane 使用 41 个静态宿主设计 token 和 1 个运行时变量
-`--dsh-content-font-size`。`scripts/verify/token-coverage.mjs` 逐版本检查每个静态 token 是否由
-`@deepseek-ai/dsh-client-ui-theme` 定义（2026-12-20 审计：全部存在，含 `0.3.0-rc.4`）；运行时变量带 CSS fallback。当前不需要
+Token 兼容（0.5.0）：重写后的 Pane 使用 33 个静态宿主设计 token 和 1 个运行时变量
+`--dsh-content-font-size`（0.4.0 Pane 为 41 个）。`scripts/verify/token-coverage.mjs` 逐版本检查每个静态 token 是否由
+`@deepseek-ai/dsh-client-ui-theme` 定义（2026-12-21 审计：全部存在，含 `0.3.0-rc.4`）；运行时变量带 CSS fallback。当前不需要
 按版本兼容块；新增宿主 token 必须更新 `scripts/verify/token-coverage.inventory.json` 并通过
 `npm run check` 中的 gate。
 
@@ -83,6 +87,10 @@ DSH 0.3.0-rc.1 至 rc.4 要求 Node 24.22.3+ 与 React 19（rc.3/rc.4 解析 Cor
 ## 2. 版本差异
 
 ### 2.0 `0.3.0-rc.1` / `0.3.0-rc.2` / `0.3.0-rc.3` / `0.3.0-rc.4`
+
+0.5.0 保持 DSH 兼容面不变，同时新增 record schema v4（v1–v3 惰性只读投影与 0.4.x 只读 `future-schema` 围栏）、
+独立的 `dsh_charter_projects_v1` 项目记忆域与 3 个 additive `projectMemory*` Remote 方法；全部 17 个矩阵图通过，
+0.4.x 以只读方式打开 v4 记录。
 
 DSH 0.3 将 Web/Desktop 客户端升级到 React 19，把 `@deepseek-ai/dsh-session` 拆分到 session-store/session-data
 两层，新增 slot 标准 props，并要求 DSH 运行时 Node 24.22.3+。Pane 的文档式 UI 不变；测试 harness 挂载 0.3 的

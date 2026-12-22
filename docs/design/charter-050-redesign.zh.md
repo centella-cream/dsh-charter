@@ -1,8 +1,8 @@
 # `dsh-charter` 0.5.0 完整重构方案：双层记忆、高信号事实捕获与 GUI 全面焕新
 
-> **Status:** Development candidate
-> **Version scope:** 0.5.0（`feat/0.5.0-redesign`，基于 `main` / `0.4.3` 重开；旧 `feat/0.5.0` 已归档至 `archive/0.5.0-v1`；源码审查 P0–P3 修复已落实，待 17 版 `compat-matrix` 与 Desktop 人工验收）
-> **Baseline:** 2026-12-21
+> **Status:** `Implemented — pending release acceptance`
+> **Version scope:** 0.5.0（`feat/0.5.0-redesign`，基于 `main` / `0.4.3` 重开；旧 `feat/0.5.0` 已归档至 `archive/0.5.0-v1`；17 版 `compat-matrix` 17/17 PASS、Desktop 人工验收通过，待发布）
+> **Baseline:** 2026-12-22
 > **Authority:** [version-roadmap.zh.md](version-roadmap.zh.md)
 > **Supersedes / Superseded by:** 扩展并替代 [charter-memory-050.zh.md](charter-memory-050.zh.md)（v1 验收未通过部分）与 [charter-memory-050-e0.zh.md](charter-memory-050-e0.zh.md) 中 GUI 与跨会话范围 / 无
 

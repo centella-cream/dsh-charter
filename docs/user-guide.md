@@ -3,8 +3,8 @@
 English | [中文](user-guide.zh.md)
 
 > **Status:** Active — current operating record.
-> **Version scope:** `0.2.2` released 2026-11-11.
-> **Baseline:** 2026-11-11
+> **Version scope:** current release candidate `0.5.0` (2026-12-22); latest published `0.4.3` (2026-12-20).
+> **Baseline:** 2026-12-22
 
 This guide is for installing and using the plugin. For design constraints see the
 [design specification](design/charter-design-v1.md); for version differences see the
@@ -13,8 +13,8 @@ This guide is for installing and using the plugin. For design constraints see th
 ## 1. Before installing
 
 ```bash
-dsh --version                  # a compatibility-matrix version; 0.2.2-rc.2 recommended
-node --version                 # ^22.19.0 || >=24.0.0
+dsh --version                  # a compatibility-matrix version; 0.3.0-rc.4 recommended
+node --version                 # ^22.19.0 || ^24.22.3 || >=26.13.1
 dsh --profile web --dump-config | grep -n "charter" || true
 ```
 
@@ -27,14 +27,12 @@ For a Web or Desktop profile the plugin registers:
 
 ## 2. Install
 
-> **Install channels.** The latest published release is `0.2.2` (npm `latest`/`next`), with GitHub Release
-> `v0.2.2`.
+> **Install channels.** The current release candidate is `0.5.0`; the latest published release is `0.4.3`
+> (npm `latest`/`next`), with GitHub Release `v0.4.3`.
 
 ### 2.1 Requirements
 
-- DSH: only the versions listed in the [compatibility matrix](design/compatibility.md) are supported
-  (`0.1.7-rc.2`, `0.2.0-rc.1`/`rc.2`, `0.2.1-rc.1`/`rc.2`/`rc.3`/`rc.4`/`0.2.0`, `0.2.2-rc.1`/`0.2.2-rc.2`); newer stable/release versions are not
-  claimed until the matrix is extended. `0.2.1+` is required for per-Peer Remote resource authorization.
+- DSH: only the versions listed in the [compatibility matrix](design/compatibility.md) are supported — 17 verified versions from `0.1.7-rc.2` through `0.3.0-rc.4` (primary baseline `0.3.0-rc.4`). `engines.dsh` admits future `0.3.x` without a plugin rebuild while peer ranges stay exact for npm prerelease resolution. `0.2.1+` is required for per-Peer Remote resource authorization.
 
 - Node.js **`^22.19.0 || ^24.22.3 || >=26.13.1`**.
 - A Web or Desktop profile.
@@ -42,8 +40,9 @@ For a Web or Desktop profile the plugin registers:
 ### 2.2 Offline / local tarball fallback
 
 ```bash
-npm pack dsh-charter@0.2.1
-dsh plugin --profile web add ./dsh-charter-0.2.1.tgz
+# exact candidate artifact before promotion
+npm pack dsh-charter@0.5.0
+dsh plugin --profile web add ./dsh-charter-0.5.0.tgz
 ```
 
 For Desktop, use the Plugins page if local import is available; otherwise install the tarball through the Desktop
@@ -53,11 +52,12 @@ dependency is a local `file:` path. Prefer npm install in §2.3 when the registr
 ### 2.3 npm / Registry install (recommended) — Web profile by version or tag
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.2.2   # latest published exact version
-dsh plugin --profile web add ./dsh-charter-0.2.2.tgz # published tarball fallback
+dsh plugin --profile web add dsh-charter@0.4.3   # latest published exact version
+dsh plugin --profile web add dsh-charter@0.5.0   # after promotion
+dsh plugin --profile web add ./dsh-charter-0.5.0.tgz # exact tarball fallback
 ```
 
-The latest published release is `0.2.2`. Use the exact `0.2.2` target. npm `next`/`latest` move
+The latest published release is `0.4.3`; `0.5.0` becomes the exact target after promotion. npm `next`/`latest` move
 together on a stable promotion (npm keeps a `latest` tag and the project chooses where it points; this is our policy,
 not an npm requirement). Use the offline tarball fallback only when the registry is unreachable or for
 candidate verification. Pin an explicit version for reproducible profiles.
@@ -67,7 +67,7 @@ dependency and bundle selection:
 
 ```json
 {
-  "dependencies": { "dsh-charter": "0.2.2" },
+  "dependencies": { "dsh-charter": "0.5.0" },
   "dsh": { "profile": { "bundles": ["...", "dsh-charter"] } }
 }
 ```
@@ -281,6 +281,28 @@ When a Change Set introduces or worsens a dependency conflict, Review/Apply list
 requires a second confirmation before Apply. The graph displays the same conflict state; it does not auto-change
 progress or lifecycle.
 
+### 3.8 0.5.0 dual-layer memory, pins, probes, and redesigned Pane
+
+- **Project memory.** Accepted invariants, decisions, and environment facts can be promoted to the project-level
+  `dsh_charter_projects_v1` store (owner-only) and imported into another Session in the same repository through
+  the Review Center Change Set. The Host derives the project key from the workspace / git root; a model can never
+  write project memory. Imported entries keep their source evidence; probes must be rebound in the target
+  workspace.
+- **Schema v4.** Existing v1–v3 records are read through a zero-write projection and become v4 on the first 0.5.0
+  edit. v4 adds pinned facts, read-only probes, chain supersede, and `agentRole` attribution. A 0.4.x Host opens a
+  v4 record read-only under its future-schema fence; export before rolling back if you need to edit it.
+- **Pinned guidance.** Pin decisions to prioritize them (`pinned > order`); at most six user-pinned environment
+  facts enter the standing prompt. Non-pinned environment facts stay recorded but outside the prompt.
+- **Chatter filter and message proposals.** Chinese/English greetings, acknowledgements, and progress questions are
+  flagged as low-signal and excluded from fact candidates. Message proposals never auto-prefill; select a source
+  message explicitly. Review Center discloses scan coverage and degradation.
+- **Probes.** Bind a read-only check to an accepted environment fact (workspace-relative path + `sha256:` digest or
+  literal text). Run probes manually; there is no shell/subprocess probe and no background polling.
+- **Redesigned Pane and graph.** Workspace, Review Center, and Diagnostics use plain-language copy and a from-scratch
+  visual system; the modern Bézier dependency map is an enhancement while the semantic list remains authoritative.
+- **Project memory import vs. session copy.** Importing a project entry creates an ordinary Change Set `item.add`; it
+  is a snapshot in the Session, not a live link. Later project changes do not mutate existing Sessions.
+
 ## 4. Configuration
 
 Defaults live in `cordis.patch.yml`. Override the same keys in the profile's `cordis.patch.yml`:
@@ -297,6 +319,15 @@ Defaults live in `cordis.patch.yml`. Override the same keys in the profile's `co
     # Optional dedicated translation route; omit to use the session model.
     languageFollowProvider: your-provider
     languageFollowModel: your-fast-model
+    deltaCollection:
+      enabled: true
+      extractFacts: true
+      maxFactCandidates: 6
+    historyScan:
+      enabled: true
+      includeAssistantText: true
+    factConsolidation:
+      contradictionScanEnabled: false
     calibration:
       enabled: false
       consentVersion: 2          # set to 2 after reading the v2 disclosure
@@ -332,6 +363,10 @@ Defaults live in `cordis.patch.yml`. Override the same keys in the profile's `co
 | `deltaCollection.maxSummaryBytes` | 65536 | per-summary extraction input cap |
 | `deltaCollection.backoffMs` | 60000 | backoff base after a failed deposit |
 | `deltaCollection.maxAttempts` | 3 | consecutive failures before delta collection degrades |
+| `deltaCollection.extractFacts` | true | extract pending decision/environment fact candidates alongside draft deltas (0.5.0; pending-only) |
+| `deltaCollection.maxFactCandidates` | 6 | separate per-summary fact-candidate cap |
+| `historyScan.includeAssistantText` | true | include bounded assistant text blocks (≤ 4 KiB each) in scans/sourceQuote lookup; degrades to user+summary |
+| `factConsolidation.contradictionScanEnabled` | false | opt-in contradiction scan proposing supersede targets; keep off until its precision gate passes |
 | `readiness.enabled` | false | project the ready queue into the model-visible prompt (keep off until the A/B passes) |
 | `stall.revisionThreshold` | 8 | revisions without execution progress before the stall signal fires |
 | `historyScan.enabled` | true | manual history-completion scan (model call per scan) |
@@ -395,7 +430,10 @@ record ceiling is shown in **Context**.
 - Authority: the `sessions` table in the `dsh_charter_v1` domain, one record per Session. Recovery snapshots live
   in the bounded owner-only `archives` table of the `dsh_charter_archives_v1` domain (at most five per Session,
   oldest-first eviction, and at most 25 across the profile).
-- The record contains the objective, items, derived `promptText`/digest, recent history, and mutation receipts.
+- The record contains the objective, items (including optional pinned facts, probes, `proposedSupersedes`, and `agentRole`), derived `promptText`/digest, recent history, and mutation receipts.
+- Project memory lives in the separate `dsh_charter_projects_v1` domain, keyed server-side by repository/workspace root and capped per project; only the owner can promote or remove entries. It is never injected into the prompt automatically; imports create an ordinary Change Set.
+- Read-only probes compare workspace-relative files against a digest or literal text; no shell/subprocess execution and no background polling.
+- 0.5.0 records are schema v4. 0.4.x opens v4 records read-only under its future-schema fence; export before a downgrade that must edit them.
 - The record is bound to `createdAt`, `cwd`, and `parentSession`; reusing a Session id with a different
   lifecycle rejects reads and overwrites.
 - Ordinary logs contain stable ids, kinds, revisions, and error codes only; never user body text.

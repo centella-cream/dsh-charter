@@ -4,13 +4,14 @@
 
 > **状态：** Active — 当前操作记录。
 > **版本范围：** 当前开发线。
-> **基准：** 2026-12-20
+> **基准：** 2026-12-22
 
 这是当前发布清单，取代早期按 rc 编写的暂存说明。已发布的 tag、GitHub Release 和 npm 版本不可变：不移动
 tag、不删除已发布 Release、不在打 tag 后重建字节。
 
-## 当前状态（2026-12-20）
+## 当前状态（2026-12-22）
 
+- **发布候选：** `0.5.0` — 双层记忆（项目共享记忆 + 会话 schema v4）、高信号事实捕获、重设计 Pane 与贝塞尔关系图；60 个文件 / 691 个测试，17/17 DSH 矩阵；本地验收通过；candidate/promotion 待执行。
 - **已发布：** `0.4.3` — W6 GUI tier-1 视觉修订 + `charter_propose` 事实提案 + E3 关系诊断；17 版本 DSH 矩阵含 `0.3.0-rc.4`；candidate run `50641362026`、promotion run `50642983060`，SHA-256 `42ae0df7…`；tag `v0.4.3` 指向 `f864425`；npm `latest`/`next` 与 GitHub Release `v0.4.3` 已公开。
 - **上一发布：** `0.4.2` — 恢复有界 `engines.dsh` 兼容范围策略（未来 0.3.x 无需重建；peer 范围与 `dshReleases` 精确矩阵证据）；candidate run `49305969893`、promotion run `49308845004`，SHA-256 `9ac50a7b…`；tag `v0.4.2` 指向 `3ff0400`；npm `latest`/`next` 与 GitHub Release `v0.4.2` 已公开。
 - **上一版本：** `0.4.1` — DSH `0.3.0-rc.2` 兼容补丁；candidate run `49282335676`、promotion run `49284751253`，SHA-256 `8f7872c7…`；tag `v0.4.1` 指向 `a48b452`。

@@ -4,6 +4,29 @@
 
 记录 `dsh-charter` 的重要变更。DSH 插件 ABI 仍在演进，项目保持 pre-1.0 版本线。
 
+## 0.5.0 — 2026-12-22（发布候选）
+
+- **双层记忆：** 在会话契约之外新增项目级共享记忆域 `dsh_charter_projects_v1`。Host 在服务端按工作区/git 根
+  推导项目键；owner 可将已接受的硬约束、决策与环境事实晋升或移除（`projectMemoryList` /
+  `projectMemoryPromote` / `projectMemoryRemove`），导入走标准原子 Change Set（绝不直接注入 prompt）。
+- **Record schema v4：** v1–v3 记录零写入惰性投影，首次 0.5.0 mutation 单次 CAS 落盘 v4；新增置顶事实、只读探针、
+  链式替代（`proposedSupersedes`）与可选 `agentRole` / `originProjectEntryId`；0.4.x 打开 v4 记录时进入只读
+  `future-schema` 围栏。
+- **高信号事实捕获：** 中英文确定性闲聊过滤；消息提案不再自动预填；历史扫描加入有界 assistant 文本与降级披露；
+  增量采集独立抽取 pending 事实候选（`extractFacts`）；`charter_propose` 支持 `sourceQuote`（Host 唯一命中时附着
+  span）与 `agentRole`；链式 supersede / 矛盾扫描为 opt-in；只读工作区探针（`sha256:` / 文本包含）。
+- **确定性事实引导：** standing prompt 中 decision 按 `pinned > order` 排序，仅用户显式置顶的 environment 事实
+  （至多 6 条）进入 prompt；事实永不进入依赖图；保持 fork/prompt 等价。
+- **GUI 全面重写：** 从零重写 `charter.css`（自防护圆角、层阶底色、去除嵌套重框）、单张宁静空态引导卡、人话化
+  Workspace/Review/Diagnostics、项目记忆导入面板、来源证据/agent 角色/完整性胶囊，以及支持焦点/历史/缩放/边状态与
+  子图高亮的现代贝塞尔依赖关系图；33 个静态宿主 token + 1 个动态 fallback；`verify:ui-metrics` PASS。
+- **测试/工具：** 新增 M0 jsdom/Testing Library 渲染测试；60 个文件 / **691 个测试**；`compat-matrix --refresh`
+  模式并为新 devDependencies 刷新 tracked lockfiles；修复干净检出时的 typecheck 顺序问题。
+- **DSH 兼容：** 17 版本矩阵在 `0.1.7-rc.2`–`0.3.0-rc.4` 全部 PASS；运行基线 `0.3.0-rc.4`；`engines.dsh` 有界
+  范围与精确 peer/`dshReleases` 证据保持不变。
+- **文档/README：** README/README.zh 刷新到 0.5.0，包含新的 Pane 截图与重设计的依赖关系图（真实 Web UI、合成演示
+  会话）；发布说明与回滚指南同步更新。
+
 ## 0.4.3 — 2026-12-20（已发布）
 
 - GUI tier-1 视觉修订（W6 生效层）：重建字号阶梯（16px 节标题、14px 区域 tab 且选中态加粗 600、12px meta

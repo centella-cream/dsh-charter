@@ -4,11 +4,11 @@ English | [中文](compatibility.zh.md)
 
 > **Status:** Active — compatibility claims for the declared DSH versions.
 > **Version scope:** all declared DSH versions.
-> **Baseline:** 2026-12-20
+> **Baseline:** 2026-12-22
 > **Authority:** [version roadmap](version-roadmap.md) for release scope; the matrix below for compatibility.
 > **Supersedes / Superseded by:** none / none
 
-Research/verification baseline: 2026-12-20.
+Research/verification baseline: 2026-12-22.
 
 This document answers three questions:
 
@@ -59,6 +59,11 @@ changes, and CUA build-output cleanup; none touches a plugin surface, and there 
 adaptation is declaration/lockfile/evidence-only. The local seventeen-version source matrix directly exercises all
 four 0.3 rc graphs; see [verification](../verification.md).
 
+Upgrade-guide review for `0.3.0-rc.4` at 0.5.0: no newer DSH release exists (npm `latest`/`next` remain
+`0.3.0-rc.4`), so no new guide items apply. The 0.5.0 schema v4 / project-memory domain / Remote additions pass
+the full 17-version matrix (2026-12-22); the only source-gate fix was a clean-checkout test import, not a DSH
+surface change.
+
 `dsh.compatibility.dshReleases` and every DSH peer range list the exact seventeen matrix-verified versions. `engines.dsh` alone uses a bounded generation range so future 0.3.x releases are admitted without a plugin rebuild:
 
 ```text
@@ -69,10 +74,10 @@ bounded compatibility range for engines.dsh:
   0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0
 ```
 
-Token compatibility (0.4.0): the Pane consumes 41 static host design tokens plus one runtime
-`--dsh-content-font-size` variable. The audit in `scripts/verify/token-coverage.mjs` checks that every static
-token is defined by `@deepseek-ai/dsh-client-ui-theme` for every version above (2026-12-20: all present, including
-`0.3.0-rc.4`); the runtime variable has a CSS fallback. No per-version fallback block is needed today; adding a host token requires
+Token compatibility (0.5.0): the rewritten Pane consumes 33 static host design tokens plus one runtime
+`--dsh-content-font-size` variable (the 0.4.0 Pane consumed 41). The audit in `scripts/verify/token-coverage.mjs`
+checks that every static token is defined by `@deepseek-ai/dsh-client-ui-theme` for every version above
+(2026-12-21: all present, including `0.3.0-rc.4`); the runtime variable has a CSS fallback. No per-version fallback block is needed today; adding a host token requires
 updating `scripts/verify/token-coverage.inventory.json` and passing the gate in `npm run check`.
 
 `engines.dsh` uses the bounded range above; DSH's compatibility gate evaluates it alone with `includePrerelease`.
@@ -91,6 +96,10 @@ harness.
 ## 2. Version differences
 
 ### 2.0 `0.3.0-rc.1` / `0.3.0-rc.2` / `0.3.0-rc.3` / `0.3.0-rc.4`
+
+0.5.0 keeps the DSH compatibility surface unchanged while adding record schema v4 (lazy v1–v3 projection and
+the 0.4.x read-only `future-schema` fence), the separate `dsh_charter_projects_v1` project-memory domain, and
+three additive `projectMemory*` Remote methods. All 17 matrix graphs pass; 0.4.x opens v4 records read-only.
 
 DSH 0.3 moves the Web/Desktop client to React 19, splits `@deepseek-ai/dsh-session` into the session-store and
 session-data layers, adds required slot standard props, and requires Node 24.22.3+ in the DSH runtime. The Pane

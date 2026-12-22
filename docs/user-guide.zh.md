@@ -3,8 +3,8 @@
 [English](user-guide.md) | 中文
 
 > **状态：** Active — 当前操作记录。
-> **版本范围：** `0.2.2`，2026-11-11 已发布。
-> **基准：** 2026-11-11
+> **版本范围：** 当前发布候选 `0.5.0`（2026-12-22）；最新已发布 `0.4.3`（2026-12-20）。
+> **基准：** 2026-12-22
 
 本文面向安装和使用插件的用户。设计约束见[设计规格](design/charter-design-v1.zh.md)，版本差异见
 [兼容矩阵](design/compatibility.zh.md)。
@@ -12,8 +12,8 @@
 ## 1. 安装前检查
 
 ```bash
-dsh --version                  # 需要兼容矩阵中的版本；推荐 0.2.2-rc.2
-node --version                 # ^22.19.0 || >=24.0.0
+dsh --version                  # 需要兼容矩阵中的版本；推荐 0.3.0-rc.4
+node --version                 # ^22.19.0 || ^24.22.3 || >=26.13.1
 dsh --profile web --dump-config | grep -n "charter" || true
 ```
 
@@ -26,21 +26,20 @@ dsh --profile web --dump-config | grep -n "charter" || true
 
 ## 2. 安装
 
-> **安装渠道。** 最新已发布版本是 `0.2.2`（npm `latest`/`next`），GitHub Release `v0.2.2`。
+> **安装渠道。** 当前发布候选是 `0.5.0`；最新已发布版本是 `0.4.3`（npm `latest`/`next`），GitHub Release `v0.4.3`。
 
 ### 2.1 环境要求
 
-- DSH：只支持[兼容矩阵](design/compatibility.zh.md)中列出的版本（`0.1.7-rc.2`、`0.2.0-rc.1`/`rc.2`、
-  `0.2.1-rc.1`/`rc.2`/`rc.3`/`rc.4`/`0.2.0`、`0.2.2-rc.1`/`0.2.2-rc.2`）。在扩展矩阵前不声明支持更新的 stable/release 版本；完整 per-Peer Remote
-  资源授权要求 `0.2.1+`。
+- DSH：只支持[兼容矩阵](design/compatibility.zh.md)中列出的版本——从 `0.1.7-rc.2` 到 `0.3.0-rc.4` 共 17 个已验证版本（主基线 `0.3.0-rc.4`）。`engines.dsh` 放行未来 `0.3.x` 无需插件重建，peer 范围保持精确以适配 npm prerelease 解析；完整 per-Peer Remote 资源授权要求 `0.2.1+`。
 - Node.js **`^22.19.0 || ^24.22.3 || >=26.13.1`**。
 - Web 或 Desktop profile。
 
 ### 2.2 离线 / 本地 tarball 回退
 
 ```bash
-npm pack dsh-charter@0.2.1
-dsh plugin --profile web add ./dsh-charter-0.2.1.tgz
+# promotion 前的精确候选 artifact
+npm pack dsh-charter@0.5.0
+dsh plugin --profile web add ./dsh-charter-0.5.0.tgz
 ```
 
 Desktop 若支持本地插件导入，可在 Plugins 页面安装同一个 tarball；否则通过 Desktop profile 自己的包管理器
@@ -50,11 +49,12 @@ Desktop 若支持本地插件导入，可在 Plugins 页面安装同一个 tarba
 ### 2.3 npm / Registry 安装（推荐）— Web profile 按版本或 tag
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.2.2   # 最新已发布精确版本
-dsh plugin --profile web add ./dsh-charter-0.2.2.tgz # 已发布 tarball 回退
+dsh plugin --profile web add dsh-charter@0.4.3   # 最新已发布精确版本
+dsh plugin --profile web add dsh-charter@0.5.0   # promotion 完成后
+dsh plugin --profile web add ./dsh-charter-0.5.0.tgz # 精确 tarball 回退
 ```
 
-最新公开版本是 `0.2.2`。请使用精确的 `0.2.2`。stable promotion 会同时移动 npm `next`/`latest`（npm 保留 `latest` tag，
+最新公开版本是 `0.4.3`；`0.5.0` 在 promotion 后成为精确目标。stable promotion 会同时移动 npm `next`/`latest`（npm 保留 `latest` tag，
 由项目决定其指向；这是我们的策略，不是 npm 的强制要求）。只有 registry 不可达或候选验证时才使用离线 tarball 回退。固定明确版本
 可以让 profile 可复现。
 
@@ -63,7 +63,7 @@ dsh plugin --profile web add ./dsh-charter-0.2.2.tgz # 已发布 tarball 回退
 
 ```json
 {
-  "dependencies": { "dsh-charter": "0.2.2" },
+  "dependencies": { "dsh-charter": "0.5.0" },
   "dsh": { "profile": { "bundles": ["...", "dsh-charter"] } }
 }
 ```
@@ -229,6 +229,24 @@ op；**Apply** 仍是唯一提交点。
 Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交付物并要求二次确认；图形只显示同一冲突
 状态，不会自动修改 progress 或 lifecycle。
 
+### 3.8 0.5.0 双层记忆、置顶、探针与重设计 Pane
+
+- **项目记忆。** 已接受的硬约束、决策与环境事实可晋升到项目级 `dsh_charter_projects_v1`（仅 owner），并在同一仓库的
+  其他 Session 中通过 Review Center 的 Change Set 导入。项目键由 Host 按工作区/git 根推导；模型永远不能写项目记忆。
+  导入条目保留来源证据；探针需在目标工作区重新绑定。
+- **Schema v4。** 现有 v1–v3 记录通过零写入投影读取，首次 0.5.0 编辑落盘为 v4。v4 新增置顶事实、只读探针、链式替代与
+  `agentRole` 归属。0.4.x 打开 v4 记录时进入只读 future-schema 围栏；如需回滚后编辑，请先导出。
+- **置顶引导。** 置顶决策以获得更高优先级（`pinned > order`）；至多 6 条用户显式置顶的环境事实进入 standing prompt。
+  未置顶的环境事实仍被记录，但不会进入 prompt。
+- **闲聊过滤与消息提案。** 中英文寒暄、确认与进度问句会被标记为低信号并从事实候选中剔除。消息提案不会自动预填；请显式
+  选择来源消息。Review Center 会披露扫描覆盖度与降级。
+- **探针。** 为已接受的环境事实绑定只读检查（工作区相对路径 + `sha256:` 摘要或文本包含）；仅手动运行；不存在
+  shell/子进程探针，也不存在后台轮询。
+- **重设计 Pane 与关系图。** 工作区/审阅中心/诊断采用人话文案与从零重写的视觉系统；现代贝塞尔依赖关系图是增强视图，
+  语义列表仍是权威操作面。
+- **项目记忆导入 vs 会话副本。** 导入项目条目会生成普通 Change Set `item.add`；它是会话内快照，不是实时链接，之后项目
+  记忆的变化不会修改已有 Session。
+
 ## 4. 配置
 
 默认值写在 `cordis.patch.yml`。在 profile 的 `cordis.patch.yml` 中覆盖同名项：
@@ -245,6 +263,15 @@ Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交�
     # 可选：专用翻译路由；省略则使用当前会话模型
     languageFollowProvider: your-provider
     languageFollowModel: your-fast-model
+    deltaCollection:
+      enabled: true
+      extractFacts: true
+      maxFactCandidates: 6
+    historyScan:
+      enabled: true
+      includeAssistantText: true
+    factConsolidation:
+      contradictionScanEnabled: false
     calibration:
       enabled: false
       consentVersion: 2          # 阅读 v2 披露后设为 2
@@ -280,6 +307,10 @@ Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交�
 | `deltaCollection.maxSummaryBytes` | 65536 | 单摘要抽取输入上限 |
 | `deltaCollection.backoffMs` | 60000 | deposit 失败后的退避基数 |
 | `deltaCollection.maxAttempts` | 3 | 增量采集降级前的连续失败次数 |
+| `deltaCollection.extractFacts` | true | 与草案增量并行抽取 pending decision/environment 事实候选（0.5.0；仅 pending） |
+| `deltaCollection.maxFactCandidates` | 6 | 单份摘要独立事实候选上限 |
+| `historyScan.includeAssistantText` | true | 扫描/sourceQuote 反查包含有界 assistant 文本块（每条 ≤ 4 KiB）；不可用时降级为 user+summary |
+| `factConsolidation.contradictionScanEnabled` | false | opt-in 矛盾扫描以提案 supersede 目标；precision gate 通过前保持关闭 |
 | `readiness.enabled` | false | 将就绪队列投影进模型可见 prompt（A/B 通过前保持关闭） |
 | `stall.revisionThreshold` | 8 | 停滞信号触发的无进展 revision 阈值 |
 | `historyScan.enabled` | true | 手动历史补全扫描（每次扫描一次模型调用） |
@@ -333,7 +364,10 @@ Change Set 引入或加重依赖冲突时，Review/Apply 会列出受影响交�
 
 - 正本：`dsh_charter_v1` domain 的 `sessions` 表，每个 Session 一条记录。恢复快照位于 `dsh_charter_archives_v1`
   domain 的 `archives` 表，owner-only，每 Session 最多 5 份；整个 profile 最多 25 份，超出时淘汰最旧快照。
-- 记录包含目标、条目、派生 `promptText`/digest、近期 history 和 mutation 回执。
+- 记录包含目标、条目（含可选置顶事实、探针、`proposedSupersedes` 与 `agentRole`）、派生 `promptText`/digest、近期 history 和 mutation 回执。
+- 项目记忆位于独立 `dsh_charter_projects_v1` domain，由服务端按仓库/工作区根隔离并按项目限流；只有 owner 能晋升或移除。它绝不自动注入 prompt；导入生成普通 Change Set。
+- 只读探针只比较工作区相对文件的摘要或文本包含；不存在 shell/子进程执行与后台轮询。
+- 0.5.0 记录为 schema v4；0.4.x 以只读 future-schema 围栏打开 v4 记录；如需降级后编辑，请先导出。
 - 记录绑定 `createdAt`、`cwd`、`parentSession`，Session id 复用但 lifecycle 不同时会拒绝读取和覆盖。
 - 普通日志只记录稳定 id、kind、revision 和错误码，不记录用户正文。
 - 模型可见 context 不含 revision、时间、verification、origin、evidence 或计数。

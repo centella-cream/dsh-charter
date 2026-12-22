@@ -5,6 +5,32 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
+## 0.5.0 — 2026-12-22 (release candidate)
+
+- **Dual-layer memory:** new project-level shared memory domain `dsh_charter_projects_v1` alongside the session
+  contract. The Host derives the project key server-side from the workspace / git root; owners can promote
+  accepted invariants, decisions, and environment facts (`projectMemoryList` / `projectMemoryPromote` /
+  `projectMemoryRemove`), and imports go through the normal atomic Change Set (never direct prompt injection).
+- **Record schema v4:** lazy zero-write projection for v1–v3 records, first 0.5.0 mutation writes v4 in one CAS
+  write; new pinned facts, read-only probes, chain supersede (`proposedSupersedes`), and optional `agentRole` /
+  `originProjectEntryId`; 0.4.x reads v4 under its read-only `future-schema` fence.
+- **High-signal fact capture:** deterministic zh/en chatter filter; message proposals no longer auto-prefill;
+  history scan adds bounded assistant text and degradation disclosure; delta collection extracts pending fact
+  candidates (`extractFacts`); `charter_propose` accepts `sourceQuote` (Host span lookup on a unique match) and
+  `agentRole`; chain supersede / contradiction scan is opt-in; read-only workspace probes (`sha256:` / contains).
+- **Deterministic fact guidance:** standing prompt orders decisions `pinned > order`; user-pinned environment
+  facts (at most six) enter the prompt; facts never join the dependency graph; fork/prompt equivalence preserved.
+- **GUI rewrite:** `charter.css` rewritten from scratch (self-guarded radii, tonal elevation, no nested heavy
+  borders), single calm empty-state guide card, plain-language Workspace/Review/Diagnostics, project-memory import
+  panel, source-evidence/agent-role/integrity pills, and a modern Bézier dependency graph with focus/history/zoom/
+  edge states and subgraph highlighting; 33 static host tokens + 1 dynamic fallback; `verify:ui-metrics` PASS.
+- **Tests/tooling:** M0 jsdom/Testing Library render tests; 60 files / **691 tests**; `compat-matrix --refresh`
+  mode and refreshed tracked lockfiles for the new devDependencies; clean-checkout typecheck fix.
+- **DSH compatibility:** 17-version matrix PASS on `0.1.7-rc.2`–`0.3.0-rc.4`; running baseline `0.3.0-rc.4`;
+  `engines.dsh` bounded range and exact peer/`dshReleases` evidence unchanged.
+- **Docs/README:** README/README.zh refreshed for 0.5.0, including new Pane screenshots and the redesigned
+  dependency map (real Web UI, synthetic demo sessions); release notes and rollout/rollback guidance updated.
+
 ## 0.4.3 — 2026-12-20 (published)
 
 - GUI tier-1 visual revision (W6 layer): rebuild the effective type scale (16px section headings, 14px area

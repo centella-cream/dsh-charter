@@ -4,55 +4,57 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-17%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.3 published](https://img.shields.io/badge/status-0.4.3%20published-brightgreen)](#status)
+[![Status: 0.5.0 release candidate](https://img.shields.io/badge/status-0.5.0%20release%20candidate-yellow)](#status)
 
 English | [中文](README.zh.md)
 
 > **Compaction rewrites history. Your commitments don't.**
 
-`dsh-charter` is a durable, user-owned session contract for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). Goals, hard constraints, deliverables, evidence, and dependency relationships survive compaction and remain visible and editable.
+`dsh-charter` is a durable, user-owned **dual-layer memory and session contract** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). A project-level shared memory and a per-session contract (record schema v4) keep goals, hard constraints, deliverables, decisions, environment facts, evidence, read-only probes, and dependency relationships alive across compaction. The 0.5.0 release also introduces a redesigned Pane and a modern Bézier dependency graph.
 
-![Charter Pane](docs/assets/charter-pane-0.4.3.png)
+![Charter Pane](docs/assets/charter-pane-0.5.0.png)
 
-The Pane keeps the workspace, Review Center, and Diagnostics in one document column. This 0.4.3 screenshot crops the right-hand `.charter-root` from a synthetic English demo session at a 1440px Web viewport (device scale factor 2), follows the system theme (dark at capture time), uses English UI and contract text, and shows the W6 tier-1 visual revision (version chip `v0.4.3`). The dependency graph is unchanged in this release and is documented separately; the Pane remains the primary surface.
+The 0.5.0 Pane is a from-scratch visual rewrite: self-guarded radii, tonal elevation instead of nested heavy borders, plain-language copy, a single calm empty-state guide card, and humanized Diagnostics. This synthetic English demo screenshot crops `.charter-root` at a 1440×1500 CSS Web viewport (device scale factor 2), follows the system light theme, and shows version chip `v0.5.0`.
+
+![Dependency map](docs/assets/charter-graph-0.5.0.png)
+
+The redesigned Bézier dependency map supports focus, history, zoom, edge kinds, and upstream/downstream highlighting. It is an enhancement — the semantic list and Change Set remain the authoritative operations surface. Synthetic English demo; 1440×1600 CSS Web viewport, 12px crop padding around `.charter-graph`, system light theme (2124×692 px).
 
 ## Status
 
-- **Current published release:** `0.4.3` — W6 GUI tier-1 visual revision, agent fact-proposal channel in the Review Center, and E3 relation-diagnostics/coverage wrap-up; 17-version DSH matrix includes `0.3.0-rc.4`; published 2026-12-20.
-- **Previous release:** `0.4.2` — bounded compatibility ranges; published 2026-12-14.
-- **Previous releases:** `0.4.1` (DSH `0.3.0-rc.2` compatibility patch), `0.4.0` (full contract-capability upgrade), `0.3.5` (draft apply/state/target-edit fixes), `0.3.4` (opt-in, consent-gated draft calibration), `0.3.3`–`0.3.0`.
-- **Primary DSH baseline:** `0.3.0-rc.4`; 17 declared DSH versions are source-matrix verified. 0.4.3 supports DSH 0.3, React 19, and Node 24.
+- **Current release candidate:** `0.5.0` — dual-layer memory (project-level shared memory + session contract schema v4), high-signal fact capture with chatter filtering, `agentRole` attribution, read-only probes, chain supersede, a redesigned Pane, and a modern Bézier dependency graph; 17-version DSH matrix includes `0.3.0-rc.4`; local acceptance passed and candidate promotion is pending.
+- **Latest published release:** `0.4.3` — W6 GUI tier-1 visual revision, agent fact-proposal channel, and E3 relation-diagnostics wrap-up; published 2026-12-20.
+- **Previous releases:** `0.4.2` (bounded compatibility ranges), `0.4.1` (DSH `0.3.0-rc.2` compatibility patch), `0.4.0` (full contract-capability upgrade), `0.3.5`, `0.3.4` (opt-in calibration), `0.3.3`–`0.3.0`.
+- **Primary DSH baseline:** `0.3.0-rc.4`; 17 declared DSH versions are source-matrix verified. 0.5.0 supports DSH 0.3, React 19, and Node 24.
 - `0.4.3` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
 
 ## Core capabilities
 
-- **Durable, user-owned authority.** One `dsh-storage-domain` record per Session is the source of truth; the model has no write capability. Apply is one atomic edit.
-- **Document-feel Pane.** Underline area tabs, aligned rows, byte counters, a prompt meter, and a quiet visual language across Workspace, Review Center, and Diagnostics. The 0.4.3 visual revision raises section headings to 16px, area tabs to 14px, sets a 12px metadata floor, flattens Review/Diagnostics rows, softens utility panels, and uses monospace for keys, seqs, revisions, and scan citations.
-- **Structured draft review.** Compaction summaries become review-only candidates: sentence-boundary splitting, oversized/truncated markers, duplicate folding, stable `d-*` refs, and review-only Apply.
-- **Optional smart calibration.** An opt-in, consent-gated Host model call can aggregate/rewrite draft candidates (`c-*`), with uncertain/merged/split provenance, original excerpts, and “use original”. It is disabled by default.
-- **Language following.** The source draft renders immediately; when needed, bounded batch translation follows in the background. A dedicated translation model can be configured.
-- **Execution contract and memory (0.4.0).** Ready/waiting/blocked projection, stall diagnostics, decision/environment facts, progress proposals, and record schema v3 migration.
-- **Compaction-delta drafts and history completion (0.4.0).** New compaction summaries are collected as pending candidates; the history-completion scan is enabled by default, carries source/inferred markers, and never applies itself.
-- **Agent fact proposals and relation diagnostics (0.4.3).** `charter_propose` can add pending decision/environment facts (agent-tool provenance; `requires` is rejected; facts never join the graph or enter the prompt before acceptance), surfaced in the Review Center pending list and tab badge. Change Set lifecycle warnings name affected relations with `D<n>` keys and summaries and clear when the accepted edge is cleared/retargeted; Diagnostics reports dependency coverage when deliverables exist.
-- **Dependency graph.** A local, ego-scoped graph and semantic list share the same Change Set; the graph is an enhancement, not a second authority.
-- **Bounded by design.** Context/item/record/operation budgets are visible; overflow becomes pending proposals or a visible refusal, never silent truncation.
+- **Dual-layer memory (0.5.0).** A project-level shared memory (`dsh_charter_projects_v1`) complements the per-session contract (`dsh_charter_v1`). The Host derives the project key server-side from the Session workspace / git root; owners can promote accepted invariants, decisions, and environment facts into project memory or remove them. Project entries are imported into a session through a standard atomic Change Set — never injected directly into the prompt — and carry their source evidence and role for review.
+- **Record schema v4 with lazy migration.** v1–v3 records are read through a zero-write projection; the first 0.5.0 mutation lands as v4 in one CAS write. Schema v4 adds pinned facts, read-only probes, chain supersede (`proposedSupersedes`), and optional `agentRole` / `originProjectEntryId` attribution. Published 0.4.x opens a v4 record under its read-only future-schema fence (diagnostics/export only; no edit/init/restore overwrite).
+- **High-signal fact capture.** A deterministic Chinese/English chatter filter drops greetings, acknowledgements, and progress questions from fact candidates. Message proposals never auto-prefill a chat message; the Review Center discloses scan coverage/degradation. `charter_propose` accepts pending decision/environment facts with optional `sourceQuote` (the Host attaches span evidence only on a unique match) and `agentRole`; the history scan also reads bounded assistant text blocks (≤ 4 KiB each) with graceful degradation on older DSH graphs.
+- **Pinned guidance and fact consolidation.** Standing prompt projection is deterministic: decisions sort `pinned > order` and only user-pinned environment facts (bounded to six) enter the prompt. Chain supersede proposals (opt-in contradiction scan, default off) and read-only workspace probes (`sha256:`/contains checks, manual trigger only) help keep facts trustworthy; facts never join the dependency graph.
+- **Review Center and drafts.** Compaction summaries become review-only candidates with sentence-boundary splitting, oversized/truncated markers, duplicate folding, stable `d-*` refs, and review-only Apply. The redesigned Review Center adds project-memory import, source excerpts, agent-role pills, and scan disclosures; low-signal messages are flagged and never pre-selected.
+- **Optional smart calibration and language following.** Opt-in, consent-gated Host model calls aggregate/rewrite draft candidates (`c-*`) using the shared batch runner, with uncertain/merged/split provenance and “use original”. Language following translates drafts in bounded background batches; a dedicated route can be configured.
+- **Execution contract, diagnostics and graph.** Ready/waiting/blocked projection, stall diagnostics, progress proposals, relation diagnostics/coverage, and a redesigned human-readable Diagnostics page. The modern Bézier dependency graph supports focus, history, zoom, edge states, and subgraph highlighting; the semantic list remains authoritative.
+- **Bounded by design.** Context/item/record/operation budgets are visible; overflow becomes pending proposals or a visible refusal, never silent truncation. The model has no write path to the session contract or project memory.
 
 ## Install
 
-The latest published release is `0.4.3`:
+The current release candidate is `0.5.0`; the latest published release remains `0.4.3` until promotion:
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.4.3
-# offline / exact artifact:
-npm pack dsh-charter@0.4.3
-dsh plugin --profile web add ./dsh-charter-0.4.3.tgz
+# exact candidate artifact before npm promotion:
+dsh plugin --profile web add ./dsh-charter-0.5.0.tgz
+# after promotion:
+dsh plugin --profile web add dsh-charter@0.5.0
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.
 
 ### Update and rollback
 
-Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. To roll back, install the previous exact version (`0.4.2`; before that `0.4.1`); records written by `0.3.2`–`0.4.2` remain readable without migration.
+Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. **Rollback:** install the previous exact version (`0.4.3`; before that `0.4.2`). 0.5.0 reads v1–v3 records through a zero-write projection and writes schema v4 on the first mutation; 0.4.x opens v4 records under its read-only `future-schema` fence (diagnostics/export allowed; edit/initialize/restore overwrite refused). Export any v4 record you need before rolling back an older version that must edit it.
 
 ### Requirements
 
@@ -62,10 +64,11 @@ Update with the exact version or local tarball. The client bundle can hot-swap t
 
 ## Quick start
 
-1. Open a Session in DSH and switch to **Charter**.
-2. Add an objective, invariants, and deliverables in the Workspace, or review a compaction draft in the Review Center.
-3. Review the Change Set, then Apply atomically.
-4. For a compacted Session, the review draft appears from the latest usable compaction summary. Accept/apply only what you intend to keep.
+1. Open a Session in DSH and switch to **Charter / 会话契约**.
+2. Workspace leads with the objective, deliverables (and next steps), invariants, execution path, and execution facts. Empty sessions show one guide card: set an objective, import project memory, or scan history.
+3. Promote accepted decisions/environment facts to project memory when other sessions in the repository should reuse them; import project entries through the Review Center Change Set and rebind probes in the target workspace.
+4. Review the Change Set, then Apply atomically. Pin facts you want prioritized in the standing prompt (decisions `pinned > order`; up to six pinned environment facts).
+5. For a compacted Session, review drafts and scan coverage in the Review Center. Accept/apply only what you intend to keep.
 
 ## Configuration
 
@@ -80,6 +83,17 @@ Defaults live in `cordis.patch.yml`; override the same keys in the profile confi
     contextOrder: 130
     languageFollow: true
     languageFollowTimeoutMs: 60000
+    deltaCollection:
+      enabled: true
+      extractFacts: true
+      maxFactCandidates: 6
+    historyScan:
+      enabled: true
+      includeAssistantText: true
+    factConsolidation:
+      contradictionScanEnabled: false
+    readiness:
+      enabled: false
     # optional dedicated translation route:
     # languageFollowProvider: your-provider
     # languageFollowModel: your-fast-model
@@ -112,6 +126,10 @@ Defaults live in `cordis.patch.yml`; override the same keys in the profile confi
 | `calibration.maxConcurrency` | 3 | concurrently running batches |
 | `calibration.maxTotalOutputTokens` | 16384 | total output budget for one calibration |
 | `calibration.timeoutMs` / `runTimeoutMs` | 45000 / 120000 | per-batch / whole-run timeout |
+| `deltaCollection.extractFacts` | true | extract pending decision/environment fact candidates alongside draft deltas (0.5.0; pending-only) |
+| `deltaCollection.maxFactCandidates` | 6 | separate per-summary fact-candidate cap |
+| `historyScan.includeAssistantText` | true | include bounded assistant text blocks (≤ 4 KiB each) in scans and sourceQuote lookup; degrades to user+summary |
+| `factConsolidation.contradictionScanEnabled` | false | opt-in contradiction scan proposing supersede targets; keep off until its precision gate passes |
 
 Calibration sends compaction draft text and current charter items to the configured provider/model in bounded batches; model usage is charged, including reasoning tokens. Results are pending proposals only and never enter the standing prompt before you accept them. The cache is memory-only. Never enable calibration without reading the disclosure in Review Center.
 
@@ -129,14 +147,16 @@ Calibration sends compaction draft text and current charter items to the configu
 | `0.3.0-rc.4` | Supported (primary baseline) |
 | `0.3.0-alpha.1` | Not supported |
 
-The exact `dshReleases`/peer list is the matrix-verified support set (17 versions); `engines.dsh` uses a bounded 0.3.x range so future 0.3.x releases are admitted without a rebuild. DSH 0.3 requires React 19 and Node 24.22.3+ in the client runtime. See [compatibility](docs/design/compatibility.md).
+The exact `dshReleases`/peer list is the matrix-verified support set (17 versions); `engines.dsh` uses a bounded 0.3.x range so future 0.3.x releases are admitted without a rebuild. 0.5.0 keeps schema v4 and the project-memory domain on all 17 declared DSH graphs; 0.4.x records remain readable via lazy projection. DSH 0.3 requires React 19 and Node 24.22.3+ in the client runtime. See [compatibility](docs/design/compatibility.md).
 
 ## Security and privacy
 
 - User text stays user-role; the model never receives a write capability.
 - Calibration and language normalization are opt-in model calls; no telemetry or upload path is added by the plugin, and credentials stay in DSH.
 - Automatic language following is disclosed and uses the configured session/dedicated model. Set `languageFollow: false` to avoid that call.
-- Records are stored in the Session’s `dsh_charter_v1` domain; export/restore are owner-only maintenance operations.
+- Session records live in `dsh_charter_v1`; project shared memory lives in `dsh_charter_projects_v1`, keyed server-side by repository/workspace root. Only the owner can promote or remove project entries; the model has no write path to either domain. Project entries are imported through a reviewed Change Set, never silently injected.
+- Read-only probes compare workspace-relative files against a digest or literal text; there is no shell/subprocess probe and no background polling.
+- Export/restore are owner-only maintenance operations; see the rollback note for the schema v4 fence.
 - Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
 ## Development
@@ -148,6 +168,7 @@ npm run verify:ui-metrics -- --gate=final
 npm run smoke:package
 node scripts/verify/recovery-smoke.mjs --artifact dist/dsh-charter-<version>.tgz --sha256 SHA256SUMS
 node scripts/verify/compat-matrix.mjs --versions all
+node scripts/verify/compat-matrix.mjs --refresh   # regenerate tracked lockfiles after devDependency changes
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), the [verification record](docs/verification.md), and [release process](docs/releasing.md). Public CI runs `npm run check` and `npm run smoke:package` on Node 22.19.0 and 24; exact-artifact, compatibility, and browser/Desktop gates are separate.

@@ -4,55 +4,57 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-17%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.4.3 published](https://img.shields.io/badge/status-0.4.3%20published-brightgreen)](#状态)
+[![Status: 0.5.0 release candidate](https://img.shields.io/badge/status-0.5.0%20release%20candidate-yellow)](#状态)
 
 [English](README.md) | 中文
 
 > **压缩会改写历史，但不会改写你的承诺。**
 
-`dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的会话契约插件。目标、硬约束、交付物、证据和依赖关系在上下文压缩后仍然保留，并且始终可查看、可编辑。
+`dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的**双层记忆与会话契约**插件。项目级共享记忆、每会话契约（record schema v4）与执行记忆，让目标、硬约束、交付物、决策、环境事实、证据、只读探针与依赖关系跨压缩保留。0.5.0 还带来全面重写的 Pane 与现代贝塞尔依赖关系图。
 
-![会话契约 Pane](docs/assets/charter-pane-0.4.3.zh.png)
+![会话契约 Pane](docs/assets/charter-pane-0.5.0.zh.png)
 
-Pane 把工作区、审阅中心和诊断放在同一文档列中。这张 0.4.3 截图从合成的中文演示会话中裁剪右侧 `.charter-root`，使用 1440px Web viewport（device scale factor 2）、跟随系统主题（采集时为深色），UI 和契约文本均为中文，并展示 W6 tier-1 视觉修订（版本芯片 `v0.4.3`）。依赖关系图在本次发布中未变，另行文档说明；Pane 仍是主要界面。
+0.5.0 的 Pane 为从零重写的视觉系统：自防护圆角、层阶底色取代重框嵌套、人话文案、宁静的单引导空态卡，以及人话化诊断页。这张合成中文演示截图裁剪 `.charter-root`，使用 1440×1500 CSS Web viewport（device scale factor 2）、跟随系统浅色主题，版本芯片 `v0.5.0`。
+
+![依赖关系图](docs/assets/charter-graph-0.5.0.zh.png)
+
+重设计的贝塞尔依赖关系图支持焦点、历史、缩放、边类型与上下游子图高亮；图形区仅为增强视图，语义列表与 Change Set 仍是权威操作面。合成中文演示；1440×1600 CSS Web viewport、`.charter-graph` 外扩 12px 裁剪、系统浅色主题（2124×694 px）。
 
 ## 状态
 
-- **当前已发布：**`0.4.3` — W6 GUI tier-1 视觉修订、Review Center 模型事实提案通道与 E3 关系诊断/覆盖度收口；17 版本 DSH 矩阵含 `0.3.0-rc.4`；2026-12-20 发布。
-- **上一发布：**`0.4.2` — 恢复有界兼容范围策略；2026-12-14 发布。
-- **更早版本：**`0.4.1`（DSH `0.3.0-rc.2` 兼容补丁）、`0.4.0`（完整契约功能升级）、`0.3.5`（草案 apply/状态/目标编辑修复）、`0.3.4`（opt-in、consent 门禁的草案校准）、`0.3.3`–`0.3.0`。
-- **主要 DSH 基线：**`0.3.0-rc.4`；十七个声明版本通过源码矩阵验证。0.4.3 支持 DSH 0.3 / React 19 / Node 24。
+- **当前发布候选：**`0.5.0` — 双层记忆（项目级共享记忆 + 会话契约 schema v4）、高信号事实捕获与闲聊过滤、`agentRole` 归属、只读探针、链式替代、全面重写的 Pane 与现代贝塞尔依赖关系图；17 版本 DSH 矩阵含 `0.3.0-rc.4`；本地人工验收已通过，待受保护发布流程。
+- **最新已发布：**`0.4.3` — W6 GUI tier-1 视觉修订、模型事实提案通道与 E3 关系诊断收口；2026-12-20 发布。
+- **更早版本：**`0.4.2`（恢复有界兼容范围策略）、`0.4.1`（DSH `0.3.0-rc.2` 兼容补丁）、`0.4.0`（完整契约功能升级）、`0.3.5`、`0.3.4`（opt-in 校准）、`0.3.3`–`0.3.0`。
+- **主要 DSH 基线：**`0.3.0-rc.4`；十七个声明版本通过源码矩阵验证。0.5.0 支持 DSH 0.3 / React 19 / Node 24。
 - `0.4.3` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
 
 ## 核心能力
 
-- **持久、用户所有的权威。** 每个 Session 一个 `dsh-storage-domain` record 是唯一权威；模型没有写入能力，Apply 是单次原子编辑。
-- **文档感 Pane。** 顶部下划线 tabs、对齐行、字节计数、prompt meter，工作区/审阅中心/诊断共用视觉语言。0.4.3 视觉修订把节标题提升到 16px、区域 tab 提升到 14px、保持 12px 元数据下限，并压平 Review/Diagnostics 行、柔化工具卡、为键/序号/revision/扫描来源接入等宽字体。
-- **结构化草案审阅。** 压缩摘要变成只读候选：句边界切分、oversized/truncated 标记、重复折叠、稳定 `d-*` ref 和只读 Apply。
-- **可选智能校准。** opt-in、consent 门禁的 Host 模型调用可聚合/改写候选（`c-*`），显示 uncertain/merged/split、原文 excerpt 和“用原文”。默认关闭。
-- **语言跟随。** 先显示源语言草案，需要时后台分批翻译；可配置专用翻译模型。
-- **执行契约与执行记忆（0.4.0）。** ready/waiting/blocked 投影、停滞诊断、decision/environment facts、progress proposal 与 record schema v3 迁移。
-- **压缩增量草案与历史补全（0.4.0）。** 新压缩摘要自动采集为待审候选；历史补全扫描默认开启，候选带来源/推断标记，永不自动生效。
-- **模型事实提案与关系诊断（0.4.3）。** `charter_propose` 可提交仅 pending 的 decision/environment 事实（agent-tool 来源；`requires` 会被拒绝；事实永不进入依赖图，接受前不进 prompt），并在 Review Center 待审列表与标签角标中展示。Change Set 生命周期警告以 `D<n>` 与摘要列出受影响关系，并在同一 Change Set 清除/重定向已接受边后自动消退；Diagnostics 在存在交付物时报告依赖覆盖度。
-- **依赖图。** 本地 ego-scoped 图和语义列表共享同一 Change Set；图是增强视图，不是第二权威。
-- **按设计有界。** 上下文/条目/记录/操作预算可见；溢出变成 pending proposal 或显式拒绝，从不静默截断。
+- **双层记忆（0.5.0）。** 项目级共享记忆（`dsh_charter_projects_v1`）与会话契约（`dsh_charter_v1`）互补。Host 在服务端根据 Session 工作区/git 根推导项目键；owner 可将已接受的硬约束、决策与环境事实晋升到项目记忆或移除。项目条目通过标准原子 Change Set 导入当前会话——绝不直接注入 prompt——并保留来源证据与角色供审阅。
+- **Record schema v4 与惰性迁移。** v1–v3 记录以零写入投影读取，首次 0.5.0 mutation 单次 CAS 落盘 v4。v4 新增置顶事实、只读探针、链式替代（`proposedSupersedes`），以及可选 `agentRole` / `originProjectEntryId` 归属。已发布的 0.4.x 打开 v4 记录时进入只读 `future-schema` 围栏（允许诊断/导出，禁止 edit/初始化/restore 覆盖）。
+- **高信号事实捕获。** 确定性的中英文闲聊过滤器剔除寒暄、确认词与进度问句；消息提案不再自动预填聊天消息；Review Center 披露扫描覆盖率与降级。`charter_propose` 接受仅 pending 的 decision/environment 事实，支持可选 `sourceQuote`（Host 仅在精确唯一命中时附着 span 证据）与 `agentRole`；历史扫描还读取有界 assistant 文本块（每条 ≤ 4 KiB），在旧 DSH 图上优雅降级。
+- **确定性置顶引导与事实收敛。** Standing prompt 投影保持确定性：decision 按 `pinned > order` 排序，仅用户显式置顶的 environment 事实（上限 6 条）进入 prompt。链式 supersede 提案（contradiction scan 为 opt-in，默认关闭）与只读工作区探针（`sha256:`/包含文本检查，仅手动触发）帮助维持事实可信；事实永不进入依赖图。
+- **Review Center 与草案。** 压缩摘要成为只读候选：句边界切分、oversized/truncated 标记、重复折叠、稳定 `d-*` ref 与只读 Apply。重设计的 Review Center 新增项目记忆导入、原文摘录、agent 角色胶囊与扫描披露；低信号消息会被标注且永不默认选中。
+- **可选智能校准与语言跟随。** opt-in、consent 门禁的 Host 模型调用通过共享批执行底座聚合/改写候选（`c-*`），显示 uncertain/merged/split 来源与“用原文”。语言跟随在后台有界分批翻译；可配置专用路由。
+- **执行契约、诊断与关系图。** ready/waiting/blocked 投影、停滞诊断、进度提案、关系诊断/覆盖度，以及人话化重设计的诊断页。现代贝塞尔依赖关系图支持焦点、历史、缩放、边状态与子图高亮；语义列表仍是权威操作面。
+- **按设计有界。** 上下文/条目/记录/操作预算可见；溢出变成 pending proposal 或显式拒绝，从不静默截断。模型对会话契约与项目记忆都没有写入路径。
 
 ## 安装
 
-最新已发布版本是 `0.4.3`：
+当前发布候选是 `0.5.0`；promotion 前最新已发布版本仍为 `0.4.3`：
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.4.3
-# 离线 / 精确 artifact：
-npm pack dsh-charter@0.4.3
-dsh plugin --profile web add ./dsh-charter-0.4.3.tgz
+# npm promotion 前：使用精确候选 artifact
+dsh plugin --profile web add ./dsh-charter-0.5.0.tgz
+# promotion 完成后：
+dsh plugin --profile web add dsh-charter@0.5.0
 ```
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。
 
 ### 更新与回滚
 
-使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。回滚时安装上一个精确版本（`0.4.2`；更早为 `0.4.1`）；`0.3.2`–`0.4.2` 写入的 record 无需迁移仍可读取。
+使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。**回滚：** 安装上一个精确版本（`0.4.3`；更早为 `0.4.2`）。0.5.0 以零写入投影读取 v1–v3 记录，并在首次 mutation 时落盘 schema v4；0.4.x 打开 v4 记录时进入只读 `future-schema` 围栏（允许诊断/导出，拒绝 edit/初始化/restore 覆盖）。如果回滚后的旧版本需要编辑某条 v4 记录，请先导出备份。
 
 ### 要求
 
@@ -62,10 +64,11 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
 
 ## 快速开始
 
-1. 在 DSH 打开 Session，切到「契约」。
-2. 在工作区添加目标、硬约束、交付物，或在审阅中心检查压缩历史草案。
-3. 检查 Change Set 后原子 Apply。
-4. 压缩后的 Session 会从最近一次可用压缩摘要生成审阅草案；只接受/应用你确认的内容。
+1. 在 DSH 打开 Session，切到「会话契约」。
+2. 工作区按目标、交付物与下一步、硬约束、执行路径、执行事实的顺序呈现；空会话显示单张引导卡：设置目标、导入项目记忆或扫描历史。
+3. 当同一仓库的其他会话需要复用已接受的决策/环境事实时，可将其晋升到项目记忆；在 Review Center 通过 Change Set 导入项目条目，并在目标工作区重新绑定探针。
+4. 检查 Change Set 后原子 Apply。可将需要优先进入 standing prompt 的事实置顶（decision 按 `pinned > order`；置顶 environment 上限 6 条）。
+5. 压缩后的 Session 在 Review Center 审阅草案与扫描覆盖度；只接受/应用你确认的内容。
 
 ## 配置
 
@@ -80,6 +83,17 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
     contextOrder: 130
     languageFollow: true
     languageFollowTimeoutMs: 60000
+    deltaCollection:
+      enabled: true
+      extractFacts: true
+      maxFactCandidates: 6
+    historyScan:
+      enabled: true
+      includeAssistantText: true
+    factConsolidation:
+      contradictionScanEnabled: false
+    readiness:
+      enabled: false
     # 可选专用翻译路由：
     # languageFollowProvider: your-provider
     # languageFollowModel: your-fast-model
@@ -112,6 +126,10 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
 | `calibration.maxConcurrency` | 3 | 并发批数 |
 | `calibration.maxTotalOutputTokens` | 16384 | 单次校准总输出预算 |
 | `calibration.timeoutMs` / `runTimeoutMs` | 45000 / 120000 | 单批/整次超时 |
+| `deltaCollection.extractFacts` | true | 与草案增量并行抽取 pending decision/environment 事实候选（0.5.0；仅 pending） |
+| `deltaCollection.maxFactCandidates` | 6 | 单份摘要独立事实候选上限 |
+| `historyScan.includeAssistantText` | true | 扫描与 sourceQuote 反查包含有界 assistant 文本块（每条 ≤ 4 KiB）；不可用时降级为 user+summary |
+| `factConsolidation.contradictionScanEnabled` | false | opt-in 矛盾扫描以提案 supersede 目标；precision gate 通过前保持关闭 |
 
 校准按有界批次把压缩草案文本与当前契约条目发送到配置的 provider/model；调用计入模型用量（含 reasoning tokens）。结果始终是待审提案，接受前不进入 standing prompt；缓存仅在内存。启用前必须在审阅中心阅读披露。
 
@@ -129,14 +147,16 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
 | `0.3.0-rc.4` | 支持（主基线） |
 | `0.3.0-alpha.1` | 不支持 |
 
-精确 `dshReleases`/peer 列表是矩阵验证支持集（17 个版本）；`engines.dsh` 使用有界 0.3.x 范围，未来 0.3.x 无需插件重建即可准入。DSH 0.3 要求客户端 React 19 与 Node 24.22.3+。详见[兼容性](docs/design/compatibility.zh.md)。
+精确 `dshReleases`/peer 列表是矩阵验证支持集（17 个版本）；`engines.dsh` 使用有界 0.3.x 范围，未来 0.3.x 无需插件重建即可准入。0.5.0 在全部 17 个声明 DSH 图上保持 schema v4 与项目记忆域兼容；0.4.x 记录可通过惰性投影读取。DSH 0.3 要求客户端 React 19 与 Node 24.22.3+。详见[兼容性](docs/design/compatibility.zh.md)。
 
 ## 安全与隐私
 
 - 用户文本保持 user-role；模型没有写入能力。
 - 校准和语言归一都是显式模型调用；插件不新增遥测或上传路径，凭据留在 DSH。
 - 语言跟随会使用配置的会话/专用模型；设置 `languageFollow: false` 可避免该调用。
-- Record 存在 Session 的 `dsh_charter_v1` domain；导出/恢复是 owner-only maintenance。
+- 会话记录存于 `dsh_charter_v1`；项目共享记忆存于 `dsh_charter_projects_v1`，由服务端按仓库/工作区根隔离。只有 owner 能晋升或移除项目条目；模型对两个域都无写入路径。项目条目通过审阅后的 Change Set 导入，绝不静默注入。
+- 只读探针只比较工作区相对文件的摘要或文本包含；不存在 shell/子进程探针，也不存在后台轮询。
+- 导出/恢复是 owner-only maintenance；回滚前请阅读 schema v4 围栏说明。
 - 安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 开发
@@ -148,6 +168,7 @@ npm run verify:ui-metrics -- --gate=final
 npm run smoke:package
 node scripts/verify/recovery-smoke.mjs --artifact dist/dsh-charter-<version>.tgz --sha256 SHA256SUMS
 node scripts/verify/compat-matrix.mjs --versions all
+node scripts/verify/compat-matrix.mjs --refresh   # devDependencies 变更后重新生成 tracked lockfiles
 ```
 
 见 [CONTRIBUTING.md](CONTRIBUTING.md)、[verification](docs/verification.md) 和[发布流程](docs/releasing.md)。Public CI 在 Node 22.19.0/24 上运行 check 与 package smoke；exact-artifact、兼容性和浏览器/Desktop 门禁独立执行。
