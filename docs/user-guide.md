@@ -3,7 +3,7 @@
 English | [中文](user-guide.zh.md)
 
 > **Status:** Active — current operating record.
-> **Version scope:** published `0.5.0` (2026-12-22); previous published `0.4.3` (2026-12-20).
+> **Version scope:** current release candidate `0.5.1` (2026-12-22); latest published `0.5.0` (2026-12-22); previous published `0.4.3` (2026-12-20).
 > **Baseline:** 2026-12-22
 
 This guide is for installing and using the plugin. For design constraints see the
@@ -27,8 +27,8 @@ For a Web or Desktop profile the plugin registers:
 
 ## 2. Install
 
-> **Install channels.** The latest published release is `0.5.0` (npm `latest`/`next`), with GitHub Release
-> `v0.5.0`.
+> **Install channels.** The current release candidate is `0.5.1`; the latest published release is `0.5.0`
+> (npm `latest`/`next`), with GitHub Release `v0.5.0`.
 
 ### 2.1 Requirements
 
@@ -41,8 +41,8 @@ For a Web or Desktop profile the plugin registers:
 
 ```bash
 # offline / exact artifact
-npm pack dsh-charter@0.5.0
-dsh plugin --profile web add ./dsh-charter-0.5.0.tgz
+npm pack dsh-charter@0.5.1
+dsh plugin --profile web add ./dsh-charter-0.5.1.tgz
 ```
 
 For Desktop, use the Plugins page if local import is available; otherwise install the tarball through the Desktop
@@ -66,7 +66,7 @@ dependency and bundle selection:
 
 ```json
 {
-  "dependencies": { "dsh-charter": "0.5.0" },
+  "dependencies": { "dsh-charter": "0.5.1" },
   "dsh": { "profile": { "bundles": ["...", "dsh-charter"] } }
 }
 ```

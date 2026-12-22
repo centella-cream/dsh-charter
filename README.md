@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-17%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.5.0 published](https://img.shields.io/badge/status-0.5.0%20published-brightgreen)](#status)
+[![Status: 0.5.1 release candidate](https://img.shields.io/badge/status-0.5.1%20release%20candidate-yellow)](#status)
 
 English | [中文](README.zh.md)
 
@@ -14,7 +14,7 @@ English | [中文](README.zh.md)
 
 ![Charter Pane](docs/assets/charter-pane-0.5.1.png)
 
-The 0.5.1 Pane keeps the 0.5.0 visual system and consolidates it into two primary tabs — **Contract** and **Memory & Extract** — with Maintenance as a utility view; pending proposals surface at the top of the Contract tab. This synthetic English demo shows the Contract tab of the built 0.5.1 Pane components rendered with the shipped `charter.css` and a light host-token stub (static render harness, headless Chrome, 1153×1148 CSS at device scale factor 2 → 2306×2296 px; version chip `v0.5.1`), not a live Web-host capture.
+The 0.5.1 Pane keeps the 0.5.0 visual system and consolidates it into two primary tabs — **Contract** and **Memory & Extract** — with Maintenance as a utility view; pending proposals surface at the top of the Contract tab. This synthetic English demo was captured from the real Web UI (`0.3.0-rc.4` host + installed 0.5.1 build): 1440×1500 CSS viewport at device scale factor 2, system dark theme, `.charter-root` crop 1153×1242 CSS (2306×2484 px), version chip `v0.5.1`.
 
 ![Dependency map](docs/assets/charter-graph-0.5.0.png)
 
@@ -22,11 +22,11 @@ The redesigned Bézier dependency map supports focus, history, zoom, edge kinds,
 
 ## Status
 
-- **Release candidate:** `0.5.1` — two-tab Pane (Contract / Memory & Extract + Maintenance utility) and opt-in goal guidance (static execution protocol, tail re-anchor, bounded pausable completion guard). Zero record-schema change. **The execution A/B has not been run, so every guidance switch defaults off.** Pending local acceptance; not yet published.
+- **Release candidate:** `0.5.1` — two-tab Pane (Contract / Memory & Extract + Maintenance utility) and opt-in goal guidance (static execution protocol, tail re-anchor, bounded pausable completion guard). Zero record-schema change. **The execution A/B has not been run, so every guidance switch defaults off.** Local acceptance passed; candidate/promotion pending.
 - **Current published release:** `0.5.0` — dual-layer memory (project-level shared memory + session contract schema v4), high-signal fact capture with chatter filtering, `agentRole` attribution, read-only probes, chain supersede, a redesigned Pane, and a modern Bézier dependency graph; 17-version DSH matrix includes `0.3.0-rc.4`; published 2026-12-22.
 - **Previous release:** `0.4.3` — W6 GUI tier-1 visual revision, agent fact-proposal channel, and E3 relation-diagnostics wrap-up; published 2026-12-20.
 - **Previous releases:** `0.4.2` (bounded compatibility ranges), `0.4.1` (DSH `0.3.0-rc.2` compatibility patch), `0.4.0` (full contract-capability upgrade), `0.3.5`, `0.3.4` (opt-in calibration), `0.3.3`–`0.3.0`.
-- **Primary DSH baseline:** `0.3.0-rc.4`; 17 declared DSH versions are source-matrix verified. 0.5.0 supports DSH 0.3, React 19, and Node 24.
+- **Primary DSH baseline:** `0.3.0-rc.4`; 17 declared DSH versions are source-matrix verified. 0.5.1 supports DSH 0.3, React 19, and Node 24.
 - `0.5.0` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
 
 ## Core capabilities
@@ -43,20 +43,20 @@ The redesigned Bézier dependency map supports focus, history, zoom, edge kinds,
 
 ## Install
 
-The latest published release is `0.5.0`:
+The current release candidate is `0.5.1`; the latest published release remains `0.5.0` until promotion:
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.5.0
-# offline / exact artifact:
-npm pack dsh-charter@0.5.0
-dsh plugin --profile web add ./dsh-charter-0.5.0.tgz
+# exact candidate artifact before npm promotion:
+dsh plugin --profile web add ./dsh-charter-0.5.1.tgz
+# after promotion:
+dsh plugin --profile web add dsh-charter@0.5.1
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.
 
 ### Update and rollback
 
-Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. **Rollback:** install the previous exact version (`0.4.3`; before that `0.4.2`). 0.5.0 reads v1–v3 records through a zero-write projection and writes schema v4 on the first mutation; 0.4.x opens v4 records under its read-only `future-schema` fence (diagnostics/export allowed; edit/initialize/restore overwrite refused). Export any v4 record you need before rolling back an older version that must edit it.
+Update with the exact version or local tarball. The client bundle can hot-swap through the profile; if the new Host service or Remote methods are not live after the install result, reload the Host or Desktop once. A full quit is a fallback, not a requirement for a client-only change. **Rollback:** install the previous exact version (`0.5.0`). 0.5.1 has no record-schema change, so 0.5.0 reads every record it writes. For a further rollback to 0.4.x: 0.5.0 reads v1–v3 records through a zero-write projection and writes schema v4 on the first mutation; 0.4.x opens v4 records under its read-only `future-schema` fence (diagnostics/export allowed; edit/initialize/restore overwrite refused). Export any v4 record you need before rolling back an older version that must edit it.
 
 ### Requirements
 
@@ -164,7 +164,7 @@ Calibration sends compaction draft text and current charter items to the configu
 | `0.3.0-rc.4` | Supported (primary baseline) |
 | `0.3.0-alpha.1` | Not supported |
 
-The exact `dshReleases`/peer list is the matrix-verified support set (17 versions); `engines.dsh` uses a bounded 0.3.x range so future 0.3.x releases are admitted without a rebuild. 0.5.0 keeps schema v4 and the project-memory domain on all 17 declared DSH graphs; 0.4.x records remain readable via lazy projection. DSH 0.3 requires React 19 and Node 24.22.3+ in the client runtime. See [compatibility](docs/design/compatibility.md).
+The exact `dshReleases`/peer list is the matrix-verified support set (17 versions); `engines.dsh` uses a bounded 0.3.x range so future 0.3.x releases are admitted without a rebuild. 0.5.1 keeps schema v4 and the project-memory domain on all 17 declared DSH graphs; 0.4.x records remain readable via lazy projection. DSH 0.3 requires React 19 and Node 24.22.3+ in the client runtime. See [compatibility](docs/design/compatibility.md).
 
 ## Security and privacy
 

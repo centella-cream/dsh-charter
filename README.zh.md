@@ -4,7 +4,7 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-17%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.5.0 published](https://img.shields.io/badge/status-0.5.0%20published-brightgreen)](#状态)
+[![Status: 0.5.1 release candidate](https://img.shields.io/badge/status-0.5.1%20release%20candidate-yellow)](#状态)
 
 [English](README.md) | 中文
 
@@ -14,7 +14,7 @@
 
 ![会话契约 Pane](docs/assets/charter-pane-0.5.1.zh.png)
 
-0.5.1 的 Pane 沿用 0.5.0 视觉系统并收敛为「当前契约」「项目记忆与提取」两个主栏，「维护」为工具视图；待审提议置顶于当前契约页。这张合成中文演示图为已构建的 0.5.1 Pane 组件配合发布版 `charter.css` 与浅色宿主 token 桩的静态渲染（headless Chrome，1153×1148 CSS、device scale factor 2 → 2306×2296 px；版本芯片 `v0.5.1`），并非真实 Web 宿主截图。
+0.5.1 的 Pane 沿用 0.5.0 视觉系统并收敛为「当前契约」「项目记忆与提取」两个主栏，「维护」为工具视图；待审提议置顶于当前契约页。这张合成中文演示图来自真实 Web UI（`0.3.0-rc.4` host + 已安装 0.5.1 构建）：1440×1500 CSS viewport、device scale factor 2、系统深色主题，`.charter-root` 裁剪 1153×1312 CSS（2306×2624 px），版本芯片 `v0.5.1`。
 
 ![依赖关系图](docs/assets/charter-graph-0.5.0.zh.png)
 
@@ -22,11 +22,11 @@
 
 ## 状态
 
-- **发布候选：**`0.5.1` — 两主栏 Pane（当前契约 / 项目记忆与提取 + 维护工具视图）与 opt-in 目标引导（静态执行协议、尾锚重注、有界可暂停的收工复核护栏）；零 record schema 变更。**执行类 A/B 尚未运行，因此全部引导开关默认关闭。** 待本地验收，尚未发布。
+- **发布候选：**`0.5.1` — 两主栏 Pane（当前契约 / 项目记忆与提取 + 维护工具视图）与 opt-in 目标引导（静态执行协议、尾锚重注、有界可暂停的收工复核护栏）；零 record schema 变更。**执行类 A/B 尚未运行，因此全部引导开关默认关闭。** 本地人工验收已通过；candidate/promotion 待执行。
 - **当前已发布：**`0.5.0` — 双层记忆（项目级共享记忆 + 会话契约 schema v4）、高信号事实捕获与闲聊过滤、`agentRole` 归属、只读探针、链式替代、全面重写的 Pane 与现代贝塞尔依赖关系图；17 版本 DSH 矩阵含 `0.3.0-rc.4`；2026-12-22 发布。
 - **上一发布：**`0.4.3` — W6 GUI tier-1 视觉修订、模型事实提案通道与 E3 关系诊断收口；2026-12-20 发布。
 - **更早版本：**`0.4.2`（恢复有界兼容范围策略）、`0.4.1`（DSH `0.3.0-rc.2` 兼容补丁）、`0.4.0`（完整契约功能升级）、`0.3.5`、`0.3.4`（opt-in 校准）、`0.3.3`–`0.3.0`。
-- **主要 DSH 基线：**`0.3.0-rc.4`；十七个声明版本通过源码矩阵验证。0.5.0 支持 DSH 0.3 / React 19 / Node 24。
+- **主要 DSH 基线：**`0.3.0-rc.4`；十七个声明版本通过源码矩阵验证。0.5.1 支持 DSH 0.3 / React 19 / Node 24。
 - `0.5.0` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
 
 ## 核心能力
@@ -43,20 +43,20 @@
 
 ## 安装
 
-最新已发布版本是 `0.5.0`：
+当前发布候选是 `0.5.1`；promotion 前最新已发布版本仍为 `0.5.0`：
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.5.0
-# 离线 / 精确 artifact：
-npm pack dsh-charter@0.5.0
-dsh plugin --profile web add ./dsh-charter-0.5.0.tgz
+# npm promotion 前：使用精确候选 artifact
+dsh plugin --profile web add ./dsh-charter-0.5.1.tgz
+# promotion 完成后：
+dsh plugin --profile web add dsh-charter@0.5.1
 ```
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。
 
 ### 更新与回滚
 
-使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。**回滚：** 安装上一个精确版本（`0.4.3`；更早为 `0.4.2`）。0.5.0 以零写入投影读取 v1–v3 记录，并在首次 mutation 时落盘 schema v4；0.4.x 打开 v4 记录时进入只读 `future-schema` 围栏（允许诊断/导出，拒绝 edit/初始化/restore 覆盖）。如果回滚后的旧版本需要编辑某条 v4 记录，请先导出备份。
+使用精确版本或本地 tarball 更新。client bundle 可通过 profile 热替换；如果安装结果已成功但新的 Host service/Remote 方法仍未生效，重新加载 Host 或 Desktop 一次即可。完整退出/重启只是兜底，不是客户端改动的默认要求。**回滚：** 安装上一个精确版本（`0.5.0`）。0.5.1 没有 record schema 变更，0.5.0 可读取其写入的全部记录。若继续回滚到 0.4.x：0.5.0 以零写入投影读取 v1–v3 记录，并在首次 mutation 时落盘 schema v4；0.4.x 打开 v4 记录时进入只读 `future-schema` 围栏（允许诊断/导出，拒绝 edit/初始化/restore 覆盖）。如果回滚后的旧版本需要编辑某条 v4 记录，请先导出备份。
 
 ### 要求
 
@@ -164,7 +164,7 @@ Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建�
 | `0.3.0-rc.4` | 支持（主基线） |
 | `0.3.0-alpha.1` | 不支持 |
 
-精确 `dshReleases`/peer 列表是矩阵验证支持集（17 个版本）；`engines.dsh` 使用有界 0.3.x 范围，未来 0.3.x 无需插件重建即可准入。0.5.0 在全部 17 个声明 DSH 图上保持 schema v4 与项目记忆域兼容；0.4.x 记录可通过惰性投影读取。DSH 0.3 要求客户端 React 19 与 Node 24.22.3+。详见[兼容性](docs/design/compatibility.zh.md)。
+精确 `dshReleases`/peer 列表是矩阵验证支持集（17 个版本）；`engines.dsh` 使用有界 0.3.x 范围，未来 0.3.x 无需插件重建即可准入。0.5.1 在全部 17 个声明 DSH 图上保持 schema v4 与项目记忆域兼容；0.4.x 记录可通过惰性投影读取。DSH 0.3 要求客户端 React 19 与 Node 24.22.3+。详见[兼容性](docs/design/compatibility.zh.md)。
 
 ## 安全与隐私
 

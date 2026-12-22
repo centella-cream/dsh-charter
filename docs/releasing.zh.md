@@ -11,7 +11,7 @@ tag、不删除已发布 Release、不在打 tag 后重建字节。
 
 ## 当前状态（2026-12-22）
 
-- **发布候选：** `0.5.1` — 两主栏 Pane + opt-in 目标引导（静态协议、尾锚重注、有界可暂停收工护栏；零 schema 变更）；64 个文件 / 711 个测试，17/17 DSH 矩阵；本地 package/recovery smoke PASS；**G5 A/B 未执行，引导开关默认关闭**（发布说明必须披露）；本地人工验收与 candidate/promotion 待进行。
+- **发布候选：** `0.5.1` — 两主栏 Pane + opt-in 目标引导（静态协议、尾锚重注、有界可暂停收工护栏；零 schema 变更）；64 个文件 / 711 个测试，17/17 DSH 矩阵；本地 package/recovery smoke PASS；**G5 A/B 未执行，引导开关默认关闭**（发布说明必须披露）；本地人工验收已于 2026-12-22 通过；candidate/promotion 待执行。
 - **已发布：** `0.5.0` — 双层记忆（项目共享记忆 + 会话 schema v4）、高信号事实捕获、重设计 Pane 与贝塞尔关系图；60 个文件 / 691 个测试，17/17 DSH 矩阵；candidate run `51009362256`、promotion run `51012452014`，SHA-256 `6d0d974e…`；tag `v0.5.0` 指向 `9fed11a`；npm `latest`/`next` 与 GitHub Release `v0.5.0` 已公开。
 - **上一发布：** `0.4.3` — W6 GUI tier-1 视觉修订 + `charter_propose` 事实提案 + E3 关系诊断；17 版本 DSH 矩阵含 `0.3.0-rc.4`；candidate run `50641362026`、promotion run `50642983060`，SHA-256 `42ae0df7…`；tag `v0.4.3` 指向 `f864425`；npm `latest`/`next` 与 GitHub Release `v0.4.3` 已公开。
 - **上一发布：** `0.4.2` — 恢复有界 `engines.dsh` 兼容范围策略（未来 0.3.x 无需重建；peer 范围与 `dshReleases` 精确矩阵证据）；candidate run `49305969893`、promotion run `49308845004`，SHA-256 `9ac50a7b…`；tag `v0.4.2` 指向 `3ff0400`；npm `latest`/`next` 与 GitHub Release `v0.4.2` 已公开。

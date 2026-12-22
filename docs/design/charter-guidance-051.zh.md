@@ -1,6 +1,6 @@
 # `dsh-charter` 0.5.1 方案（两主栏 IA 收口 · 目标引导强化 · 长程尾锚重注 · 有界防提前终止）
 
-> **状态：** `Implemented — pending release acceptance` —— W0/G1–G4 已在 `feat/0.5.1` 落地并通过门禁；G5 A/B **未执行**，模型可见开关保持默认关闭（opt-in）。`0.5.1` 功能线方案（v2，2026-12-22 依排布 B 修订：两主栏 IA 收口并入本版；E0 Q1–Q7 已在本文 §4 冻结；G5 A/B 预注册见 §5，**未跑 A/B 前全部模型可见开关默认关闭**）。
+> **状态：** `Implemented — pending release acceptance` —— W0/G1–G4 已在 `feat/0.5.1` 落地并通过门禁；本地人工验收已于 2026-12-22 通过，candidate/promotion 待执行；G5 A/B **未执行**，模型可见开关保持默认关闭（opt-in）。`0.5.1` 功能线方案（v2，2026-12-22 依排布 B 修订：两主栏 IA 收口并入本版；E0 Q1–Q7 已在本文 §4 冻结；G5 A/B 预注册见 §5，**未跑 A/B 前全部模型可见开关默认关闭**）。
 > **版本范围：** `0.5.1`（`0.5.x` 系列第二步：**零 Record Schema 变更**，基于 `0.5.0` 的 Schema v4 与事实引导底座）。
 > **基准：** 2026-12-22，前序基线为已发布的 `0.5.0`（`main` @ `f8dd825`，release `9fed11a`）；DSH 运行时能力基线 `0.3.0-rc.4`（`agent/pre-step`、`agent/turn-stopping`、`agent.steer`、`systemPrompt.section` 已在本地 typings 实证），同时对全部 17 个声明 DSH 版本优雅降级。
 > **权威边界：** 系列统筹见 [charter-05x-series.zh.md](charter-05x-series.zh.md)；版本与范围权威为 [version-roadmap.zh.md](version-roadmap.zh.md)；核心不变量由 [charter-design-v1.md](charter-design-v1.md) 持有；readiness 语义由 [charter-execution-v1.zh.md](charter-execution-v1.zh.md) 持有。G4 属经路线图正式记录的有界边界演进；不改变用户唯一写入权、不向 `system`-role 注入任何用户字节、不引入安全/工具权限硬拦截。

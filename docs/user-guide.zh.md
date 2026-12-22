@@ -3,7 +3,7 @@
 [English](user-guide.md) | 中文
 
 > **状态：** Active — 当前操作记录。
-> **版本范围：** 已发布 `0.5.0`（2026-12-22）；上一发布 `0.4.3`（2026-12-20）。
+> **版本范围：** 当前发布候选 `0.5.1`（2026-12-22）；最新已发布 `0.5.0`（2026-12-22）；上一发布 `0.4.3`（2026-12-20）。
 > **基准：** 2026-12-22
 
 本文面向安装和使用插件的用户。设计约束见[设计规格](design/charter-design-v1.zh.md)，版本差异见
@@ -26,7 +26,7 @@ dsh --profile web --dump-config | grep -n "charter" || true
 
 ## 2. 安装
 
-> **安装渠道。** 最新已发布版本是 `0.5.0`（npm `latest`/`next`），GitHub Release `v0.5.0`。
+> **安装渠道。** 当前发布候选是 `0.5.1`；最新已发布版本是 `0.5.0`（npm `latest`/`next`），GitHub Release `v0.5.0`。
 
 ### 2.1 环境要求
 
@@ -38,8 +38,8 @@ dsh --profile web --dump-config | grep -n "charter" || true
 
 ```bash
 # 离线 / 精确 artifact
-npm pack dsh-charter@0.5.0
-dsh plugin --profile web add ./dsh-charter-0.5.0.tgz
+npm pack dsh-charter@0.5.1
+dsh plugin --profile web add ./dsh-charter-0.5.1.tgz
 ```
 
 Desktop 若支持本地插件导入，可在 Plugins 页面安装同一个 tarball；否则通过 Desktop profile 自己的包管理器
@@ -62,7 +62,7 @@ dsh plugin --profile web add ./dsh-charter-0.5.0.tgz # 精确 tarball 回退
 
 ```json
 {
-  "dependencies": { "dsh-charter": "0.5.0" },
+  "dependencies": { "dsh-charter": "0.5.1" },
   "dsh": { "profile": { "bundles": ["...", "dsh-charter"] } }
 }
 ```
