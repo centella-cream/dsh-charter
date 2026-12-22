@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
-import { CharterRemoteService } from '../../lib/remote.js'
 import { charterRemoteContribution } from '../../src/remote/contribution.js'
 import { charterEditRequestSchema, charterItemSchema } from '../../src/core/schemas.js'
 import {
@@ -29,12 +28,15 @@ import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
 import { requireOwnerCalibration, resolveRemoteActor } from '../../src/remote/actor.js'
 
 describe('charter Remote contract', () => {
-  it('uses create-based strict codecs and validates the 0.2 wire methods', () => {
+  it('uses create-based strict codecs and validates the 0.2 wire methods', async () => {
     expect(charterRemoteContribution.package).toBe('dsh-charter')
     expect(charterRemoteContribution.descriptors).toHaveLength(31)
     expect(charterRemoteContribution.descriptors.map(descriptor => descriptor.method))
       .toEqual(['watch', 'watchSummary', 'bootstrap', 'bootstrapDraft', 'scanHistory', 'progressProposals', 'applyHistoryScan', 'executionDiagnostics', 'deltaStatus', 'collectDelta', 'calibrationStatus', 'calibrateBootstrap', 'edit', 'sourceIntegrity', 'runValidators', 'queryMessages', 'listArchives', 'readArchive', 'proposeMessage', 'previewChangeSet', 'applyBootstrap', 'exportRecord', 'initializeRecord', 'restoreRecord', 'summary', 'queryItems', 'queryProposals', 'queryChanges', 'projectMemoryList', 'projectMemoryPromote', 'projectMemoryRemove'])
     const ctx = new Context()
+    // Import the built artifact dynamically so `tsc --noEmit` stays clean
+    // before `npm run build` has produced `lib/` (fresh CI checkout).
+    const { CharterRemoteService } = await import(new URL('../../lib/remote.js', import.meta.url).href)
     const markers = remoteMethods(new CharterRemoteService(ctx))
     expect(charterRemoteContribution.descriptors.map(descriptor => descriptor.method).sort())
       .toEqual(markers.map(marker => marker.method).sort())
