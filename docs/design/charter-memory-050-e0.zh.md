@@ -1,10 +1,10 @@
 # `dsh-charter` 0.5.0 E0 详细设计（v1）
 
-> **状态：** `Superseded` —— 后端 Schema v4 与迁移语义继续沿用，GUI 与项目记忆范围已被 [charter-050-redesign.zh.md](charter-050-redesign.zh.md) 扩展并替代。
+> **状态：** `Superseded` —— 后端 Schema v4 与迁移语义继续沿用，GUI 与项目记忆范围已被 [2026-12-22-charter-050-redesign.zh.md](../history/2026-12-22-charter-050-redesign.zh.md) 扩展并替代。
 > **版本范围：** `0.5.0` E0（事实记忆闭环与事实引导底座 + `recordSchemaVersion: 4`）。
 > **基准：** 2026-12-21，`0.4.3` 已发布（SHA-256 `42ae0df7…`，17 个声明 DSH 版本 `0.1.7-rc.2` 至 `0.3.0-rc.4`，641 tests）；`docs/0.5.x-series-plan` 分支（`4993eda`）。
 > **权威边界：** 系列总纲见 [charter-05x-series.zh.md](charter-05x-series.zh.md)；版本范围由 [version-roadmap.zh.md](version-roadmap.zh.md) 与 [charter-memory-050.zh.md](charter-memory-050.zh.md)（v3）决定；`0.4.0` 执行记忆与增量采集基线由 [charter-execution-e0-v1.zh.md](charter-execution-e0-v1.zh.md) 持有；proposal/依赖/prompt/迁移规则由 [charter-workspace-v2.zh.md](charter-workspace-v2.zh.md) §6/§7/§8/§10 持有。本文只做实现形状冻结，不放宽任何既有红线。
-> **替代/被替代：** 无 / [charter-050-redesign.zh.md](charter-050-redesign.zh.md)。
+> **替代/被替代：** 无 / [2026-12-22-charter-050-redesign.zh.md](../history/2026-12-22-charter-050-redesign.zh.md)。
 > **专题范围：** Q1–Q8 与评审 9 项细化（#1–#9）的最终冻结决策、Record Schema v4 精确形状与迁移/围栏、链式 supersede 状态机、共享批执行底座与 `sourceQuote` 反查合同、对称 canonical 事实引导投影、Wire/Tool/配置面与迁移/测试 fixture 矩阵。
 
 ---

@@ -1,10 +1,10 @@
 # `dsh-charter` 0.5.0 完整重构方案：双层记忆、高信号事实捕获与 GUI 全面焕新
 
-> **Status:** `Implemented — pending release acceptance`
-> **Version scope:** 0.5.0（`feat/0.5.0-redesign`，基于 `main` / `0.4.3` 重开；旧 `feat/0.5.0` 已归档至 `archive/0.5.0-v1`；17 版 `compat-matrix` 17/17 PASS、Desktop 人工验收通过，待发布）
+> **Status:** `Historical` —— 0.5.0 已于 2026-12-22 发布（candidate run `51009362256` / promotion run `51012452014`，SHA-256 `6d0d974e…`）；17 版 `compat-matrix` 17/17 PASS、Desktop 人工验收通过，本文不再作为当前指南。
+> **Version scope:** 0.5.0（已发布；`feat/0.5.0-redesign`，基于 `main` / `0.4.3` 重开；旧 `feat/0.5.0` 已归档至 `archive/0.5.0-v1`）
 > **Baseline:** 2026-12-22
-> **Authority:** [version-roadmap.zh.md](version-roadmap.zh.md)
-> **Supersedes / Superseded by:** 扩展并替代 [charter-memory-050.zh.md](charter-memory-050.zh.md)（v1 验收未通过部分）与 [charter-memory-050-e0.zh.md](charter-memory-050-e0.zh.md) 中 GUI 与跨会话范围 / 无
+> **Authority:** [version-roadmap.zh.md](../design/version-roadmap.zh.md)
+> **Supersedes / Superseded by:** 扩展并替代 [charter-memory-050.zh.md](../design/charter-memory-050.zh.md)（v1 验收未通过部分）与 [charter-memory-050-e0.zh.md](../design/charter-memory-050-e0.zh.md) 中 GUI 与跨会话范围 / 无
 
 ## 1. 为什么重做 0.5.0
 

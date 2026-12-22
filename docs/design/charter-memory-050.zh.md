@@ -1,10 +1,10 @@
 # `dsh-charter` 0.5.0 方案（事实记忆闭环与事实引导底座 · Record Schema v4）
 
-> **状态：** `Superseded` —— 已被 [charter-050-redesign.zh.md](charter-050-redesign.zh.md) 扩展并替代（v1 验收未通过，原分支已归档至 `archive/0.5.0-v1`）。
+> **状态：** `Superseded` —— 已被 [2026-12-22-charter-050-redesign.zh.md](../history/2026-12-22-charter-050-redesign.zh.md) 扩展并替代（v1 验收未通过，原分支已归档至 `archive/0.5.0-v1`）。
 > **版本范围：** `0.5.0`（`0.5.x` 系列第一步：渲染测试基建前置 M0、事实记忆写入回路 M1、记忆收敛 M2、确定性事实引导投影 M3，含 `0.5.x` 唯一一次 `recordSchemaVersion: 4` 升级与惰性迁移/降级围栏）。目标引导与防提前终止归 `0.5.1`，自适应提前压缩归 `0.5.2`，跨会话记忆与草案期候选边拆至 `0.6.0`。
 > **基准：** 2026-12-20，`0.4.3` 已发布（candidate `50641362026` / promotion `50642983060`，SHA-256 `42ae0df7…`）；声明兼容矩阵覆盖 17 个 DSH 版本（`0.1.7-rc.2` 至 `0.3.0-rc.4`）。
 > **权威边界：** 系列统筹目标见 [charter-05x-series.zh.md](charter-05x-series.zh.md)；版本范围由 [version-roadmap.zh.md](version-roadmap.zh.md) 决定；0.4.0 执行记忆语义由 [charter-execution-v1.zh.md](charter-execution-v1.zh.md) 与 [charter-execution-e0-v1.zh.md](charter-execution-e0-v1.zh.md) 决定；proposal/依赖/prompt/迁移围栏规则由 [charter-workspace-v2.zh.md](charter-workspace-v2.zh.md)（§6/§7/§8/§10）决定；GUI 冻结稿为 [charter-gui-v1.zh.md](charter-gui-v1.zh.md)。本方案仅申请一项经路线图记录的有界演进（允许**用户显式 `pinned` 的精简 `environment` 子集**进入 standing prompt，解除 0.4.0 E0 Q1 的全禁限制）；其余核心红线全部不变（模型永不直接写契约、pending 不进 prompt、validity 不影响 standing prompt、fork 保持 prompt 逐字节等价、事实不参与依赖图、确定性抽取永不猜依赖、validator 仅限只读工作区文件检查）。
-> **替代/被替代：** 无 / [charter-050-redesign.zh.md](charter-050-redesign.zh.md)。
+> **替代/被替代：** 无 / [2026-12-22-charter-050-redesign.zh.md](../history/2026-12-22-charter-050-redesign.zh.md)。
 > **专题范围：** M0 渲染与组件测试基建（前置）、M1 事实记忆写入回路（扫描与增量 fact 候选 + 模型提案 span 反查绑定 + 规范 evidence 完整性）、M2 记忆收敛（链式 supersede 与待审 supersede 提案 + 只读文件探针绑定）、M3 确定性事实引导投影（`decision` `pinned > order` + 受控 `pinned environment` 事实投影 + Diagnostics 分组视图）、Record Schema v4 与迁移围栏。
 
 ---

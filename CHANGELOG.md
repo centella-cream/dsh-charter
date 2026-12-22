@@ -5,7 +5,7 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
-## 0.5.0 — 2026-12-22 (release candidate)
+## 0.5.0 — 2026-12-22 (published)
 
 - **Dual-layer memory:** new project-level shared memory domain `dsh_charter_projects_v1` alongside the session
   contract. The Host derives the project key server-side from the workspace / git root; owners can promote

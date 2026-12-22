@@ -56,9 +56,8 @@
 | [design/charter-execution-v1.zh.md](design/charter-execution-v1.zh.md) | Active（0.4.0 已发布） | 0.4.0（范围已冻结 2026-12-08） | 完整契约功能升级：readiness/ready queue、停滞检测、执行记忆（decision/environment/evidence/progress proposal，record schema v3 + 迁移 + downgrade fence）、关系持续建设（pending relation 与生命周期级联；草案期候选边/维护诊断细化移至 0.4.x）、压缩增量草案——每次压缩自动采集、审阅后增补已有契约（首要能力域）、历史补全草案、条件式 LLM assessor；执行类 A/B 指标；E1–E5 全部为发布门禁。 |
 | [design/charter-execution-e0-v1.zh.md](design/charter-execution-e0-v1.zh.md) | Active（0.4.0 已发布） | 0.4.0 E0（冻结详细设计；实现已落地） | 0.4.0 详细设计冻结：Q1–Q15 决策、record schema v3 形状、op/wire 清单、prompt 投影规格、迁移 fixture 计划。实现随 0.4.0 功能提交落地。 |
 | [design/charter-05x-series.zh.md](design/charter-05x-series.zh.md) | Proposed | 0.5.0 / 0.5.1 / 0.5.2（提案） | `0.5.x` 系列统筹总纲（方案 A）：面向 DeepSeek 长程任务的事实引导、目标引导/防提前终止与自适应提前压缩协同架构、DSH 0.3 能力映射、KV 缓存纪律与 A/B 体系。 |
-| [design/charter-050-redesign.zh.md](design/charter-050-redesign.zh.md) | Implemented — pending release acceptance | 0.5.0（`feat/0.5.0-redesign`） | `0.5.0` 完整重构方案：项目级跨会话共享记忆（`dsh_charter_projects_v1`）、中英文闲聊过滤、多 Agent `agentRole` 归属、`charter.css` 从零重写（自防护圆角、层阶底色、人话文案）与现代贝塞尔依赖关系图；17 版 `compat-matrix` PASS、Desktop 人工验收通过，待发布。 |
-| [design/charter-memory-050.zh.md](design/charter-memory-050.zh.md) | Superseded | 0.5.0（旧版基座） | 原 `0.5.0` 事实记忆闭环与 Record Schema v4 方案；已被 `charter-050-redesign.zh.md` 扩展并替代。 |
-| [design/charter-memory-050-e0.zh.md](design/charter-memory-050-e0.zh.md) | Superseded | 0.5.0 E0（旧版冻结稿） | 原 `0.5.0` E0 详细设计基座（后端 v4 数据与迁移语义继续沿用）；GUI 与项目记忆范围见 `charter-050-redesign.zh.md`。 |
+| [design/charter-memory-050.zh.md](design/charter-memory-050.zh.md) | Superseded | 0.5.0（旧版基座） | 原 `0.5.0` 事实记忆闭环与 Record Schema v4 方案；已被 [2026-12-22-charter-050-redesign.zh.md](history/2026-12-22-charter-050-redesign.zh.md) 扩展并替代。 |
+| [design/charter-memory-050-e0.zh.md](design/charter-memory-050-e0.zh.md) | Superseded | 0.5.0 E0（旧版冻结稿） | 原 `0.5.0` E0 详细设计基座（后端 v4 数据与迁移语义继续沿用）；GUI 与项目记忆范围见 [2026-12-22-charter-050-redesign.zh.md](history/2026-12-22-charter-050-redesign.zh.md)。 |
 | [design/charter-guidance-051.zh.md](design/charter-guidance-051.zh.md) | Proposed | 0.5.1（提案） | `0.5.1` 目标引导强化、长程尾锚重注与有界防提前终止（零 Schema 变更：静态插件协议、`readiness` 转正、`agent/pre-step` 尾锚重注、`agent/turn-stopping` 软性收工复核护栏与执行类 A/B 门禁）。 |
 | [design/charter-compaction-052.zh.md](design/charter-compaction-052.zh.md) | Proposed | 0.5.2（提案） | `0.5.2` 自适应提前压缩与抗语义退化闭环（零 Schema 变更：权威 `usage`/`contextWindow` 压力感知、缓存友好型双阈值/里程碑触发宿主 `ctx.compaction`、压缩前后事实保全与重锚闭环、`off`/`advisory`/`auto` 模式）。 |
 | [design/version-roadmap.md](design/version-roadmap.md) | Active | 全版本线 | 范围与版本权威；中文为 normative。 |
@@ -66,6 +65,7 @@
 | [history/2026-10-19-charter-design-v1-review.md](history/2026-10-19-charter-design-v1-review.md) | Historical | 0.1 | 冻结的 v1 设计评审。 |
 | [history/2026-10-27-release-0.1.0-rc.5-plan.md](history/2026-10-27-release-0.1.0-rc.5-plan.md) | Historical | 0.1.0-rc.5 | 已完成并冻结的 rc.5 稳定化方案。 |
 | [history/2026-12-20-charter-043-plan.zh.md](history/2026-12-20-charter-043-plan.zh.md) | Historical | 0.4.3（已发布） | 0.4.3 补丁线：W6 tier-1 视觉修订、`charter_propose` 事实提案通道（Review Center 接通）与 E3 关系维护诊断收口。 |
+| [history/2026-12-22-charter-050-redesign.zh.md](history/2026-12-22-charter-050-redesign.zh.md) | Historical | 0.5.0（2026-12-22 已发布） | `0.5.0` 完整重构方案：项目级跨会话共享记忆（`dsh_charter_projects_v1`）、中英文闲聊过滤、多 Agent `agentRole` 归属、`charter.css` 从零重写（自防护圆角、层阶底色、人话文案）与现代贝塞尔依赖关系图；17 版 `compat-matrix` PASS、Desktop 人工验收通过后发布。 |
 | [research/charter-research.md](research/charter-research.md) | Historical | 调研快照 | v1 调研事实；不作为当前决策。 |
 | [research/2026-11-24-calibration-ab/report.md](research/2026-11-24-calibration-ab/report.md) | Active | 0.3.3 / 0.3.4 校准 | 真实 10 轮 Web A/B：0.3.3 baseline、v7 默认/调优、v8 自适应分批；v8 工程门禁证据。 |
 | [research/2026-11-24-calibration-ab/v10-review-remediation.md](research/2026-11-24-calibration-ab/v10-review-remediation.md) | Historical | 0.3.4（已发布） | v10 发布审查修复：Remote 业务错误信封、objective/conflicts 溯源、wire 诊断、contractness 豁免、degraded parts 重映射与文档对齐。 |
