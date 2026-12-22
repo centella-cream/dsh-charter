@@ -5,7 +5,7 @@ English | [中文](CHANGELOG.zh.md)
 All notable changes to `dsh-charter` are recorded here. The project follows a pre-1.0 version line while the
 DSH plugin ABI is still moving.
 
-## 0.5.1 — 2026-12-22 (release candidate)
+## 0.5.1 — 2026-12-23 (published)
 
 - **Two-tab information architecture:** the Pane now has two primary tabs — **Contract** (pending-proposal inbox
   that disappears at zero → objective → deliverables → invariants → folded execution path → execution facts →

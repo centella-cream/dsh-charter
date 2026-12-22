@@ -3,7 +3,7 @@
 [English](user-guide.md) | 中文
 
 > **状态：** Active — 当前操作记录。
-> **版本范围：** 当前发布候选 `0.5.1`（2026-12-22）；最新已发布 `0.5.0`（2026-12-22）；上一发布 `0.4.3`（2026-12-20）。
+> **版本范围：** 已发布 `0.5.1`（2026-12-23）；上一发布 `0.5.0`（2026-12-22）、`0.4.3`（2026-12-20）。
 > **基准：** 2026-12-22
 
 本文面向安装和使用插件的用户。设计约束见[设计规格](design/charter-design-v1.zh.md)，版本差异见
@@ -26,7 +26,7 @@ dsh --profile web --dump-config | grep -n "charter" || true
 
 ## 2. 安装
 
-> **安装渠道。** 当前发布候选是 `0.5.1`；最新已发布版本是 `0.5.0`（npm `latest`/`next`），GitHub Release `v0.5.0`。
+> **安装渠道。** 最新已发布版本是 `0.5.1`（npm `latest`/`next`），GitHub Release `v0.5.1`。
 
 ### 2.1 环境要求
 
@@ -49,11 +49,11 @@ Desktop 若支持本地插件导入，可在 Plugins 页面安装同一个 tarba
 ### 2.3 npm / Registry 安装（推荐）— Web profile 按版本或 tag
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.5.0   # 最新已发布精确版本
-dsh plugin --profile web add ./dsh-charter-0.5.0.tgz # 精确 tarball 回退
+dsh plugin --profile web add dsh-charter@0.5.1   # 最新已发布精确版本
+dsh plugin --profile web add ./dsh-charter-0.5.1.tgz # 精确 tarball 回退
 ```
 
-最新已发布版本是 `0.5.0`；请使用精确的 `0.5.0`。stable promotion 会同时移动 npm `next`/`latest`（npm 保留 `latest` tag，
+最新已发布版本是 `0.5.1`；请使用精确的 `0.5.1`。stable promotion 会同时移动 npm `next`/`latest`（npm 保留 `latest` tag，
 由项目决定其指向；这是我们的策略，不是 npm 的强制要求）。只有 registry 不可达或候选验证时才使用离线 tarball 回退。固定明确版本
 可以让 profile 可复现。
 

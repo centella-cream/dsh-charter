@@ -237,7 +237,7 @@ export function selectProjectedFacts(items: readonly PromptItem[]): ProjectedFac
 
 ## 7. 明确不做（0.5.0 冻结边界）
 
-- 不引入 `0.5.1` 静态系统协议、尾锚重注与防提前终止护栏（见 [charter-guidance-051.zh.md](charter-guidance-051.zh.md)）；
+- 不引入 `0.5.1` 静态系统协议、尾锚重注与防提前终止护栏（见 [2026-12-23-charter-guidance-051.zh.md](../history/2026-12-23-charter-guidance-051.zh.md)）；
 - 不引入 `0.5.2` 自适应提前压缩触发与压力计量（见 [charter-compaction-052.zh.md](charter-compaction-052.zh.md)）；
 - 不引入 `0.6.0` 跨会话模板/旧会话导入、草案期候选边或 E6 assessor；
 - 不允许 `validity`/`attested` 影响 standing prompt 投影；

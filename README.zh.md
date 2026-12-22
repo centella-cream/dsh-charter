@@ -4,13 +4,13 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-17%20verified%20versions-4b6bfb)](docs/design/compatibility.zh.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.5.1 release candidate](https://img.shields.io/badge/status-0.5.1%20release%20candidate-yellow)](#状态)
+[![Status: 0.5.1 published](https://img.shields.io/badge/status-0.5.1%20published-brightgreen)](#状态)
 
 [English](README.md) | 中文
 
 > **压缩会改写历史，但不会改写你的承诺。**
 
-`dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的**双层记忆与会话契约**插件。项目级共享记忆、每会话契约（record schema v4）与执行记忆，让目标、硬约束、交付物、决策、环境事实、证据、只读探针与依赖关系跨压缩保留。0.5.0 还带来全面重写的 Pane 与现代贝塞尔依赖关系图。
+`dsh-charter` 是 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 的持久化、用户所有的**双层记忆与会话契约**插件。项目级共享记忆、每会话契约（record schema v4）与执行记忆，让目标、硬约束、交付物、决策、环境事实、证据、只读探针与依赖关系跨压缩保留。0.5.0 带来全面重写的 Pane 与现代贝塞尔依赖关系图；0.5.1 将 Pane 收敛为两个主栏，并加入 opt-in 目标引导。
 
 ![会话契约 Pane](docs/assets/charter-pane-0.5.1.zh.png)
 
@@ -22,12 +22,11 @@
 
 ## 状态
 
-- **发布候选：**`0.5.1` — 两主栏 Pane（当前契约 / 项目记忆与提取 + 维护工具视图）与 opt-in 目标引导（静态执行协议、尾锚重注、有界可暂停的收工复核护栏）；零 record schema 变更。**执行类 A/B 尚未运行，因此全部引导开关默认关闭。** 本地人工验收已通过；candidate/promotion 待执行。
-- **当前已发布：**`0.5.0` — 双层记忆（项目级共享记忆 + 会话契约 schema v4）、高信号事实捕获与闲聊过滤、`agentRole` 归属、只读探针、链式替代、全面重写的 Pane 与现代贝塞尔依赖关系图；17 版本 DSH 矩阵含 `0.3.0-rc.4`；2026-12-22 发布。
-- **上一发布：**`0.4.3` — W6 GUI tier-1 视觉修订、模型事实提案通道与 E3 关系诊断收口；2026-12-20 发布。
-- **更早版本：**`0.4.2`（恢复有界兼容范围策略）、`0.4.1`（DSH `0.3.0-rc.2` 兼容补丁）、`0.4.0`（完整契约功能升级）、`0.3.5`、`0.3.4`（opt-in 校准）、`0.3.3`–`0.3.0`。
+- **当前已发布：**`0.5.1` — 两主栏 Pane（当前契约 / 项目记忆与提取 + 维护工具视图）与 opt-in 目标引导（静态执行协议、尾锚重注、有界可暂停的收工复核护栏）；零 record schema 变更。**执行类 A/B 尚未运行，因此全部引导开关默认关闭。** 2026-12-23 发布。
+- **上一发布：**`0.5.0` — 双层记忆（项目级共享记忆 + 会话契约 schema v4）、高信号事实捕获与闲聊过滤、`agentRole` 归属、只读探针、链式替代、全面重写的 Pane 与现代贝塞尔依赖关系图；2026-12-22 发布。
+- **更早版本：**`0.4.3`（W6 GUI tier-1 视觉修订、模型事实提案通道与 E3 关系诊断收口；2026-12-20 发布）、`0.4.2`（恢复有界兼容范围策略）、`0.4.1`（DSH `0.3.0-rc.2` 兼容补丁）、`0.4.0`（完整契约功能升级）、`0.3.5`、`0.3.4`（opt-in 校准）、`0.3.3`–`0.3.0`。
 - **主要 DSH 基线：**`0.3.0-rc.4`；十七个声明版本通过源码矩阵验证。0.5.1 支持 DSH 0.3 / React 19 / Node 24。
-- `0.5.0` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
+- `0.5.1` 已发布；**Plugins** 页面显示本地化标题和带版本号的功能说明，并明确校准的数据发送限制。
 
 ## 核心能力
 
@@ -43,13 +42,13 @@
 
 ## 安装
 
-当前发布候选是 `0.5.1`；promotion 前最新已发布版本仍为 `0.5.0`：
+最新已发布版本是 `0.5.1`：
 
 ```bash
-# npm promotion 前：使用精确候选 artifact
-dsh plugin --profile web add ./dsh-charter-0.5.1.tgz
-# promotion 完成后：
 dsh plugin --profile web add dsh-charter@0.5.1
+# 离线 / 精确 artifact：
+npm pack dsh-charter@0.5.1
+dsh plugin --profile web add ./dsh-charter-0.5.1.tgz
 ```
 
 Desktop 使用 **Plugins → Install/Update**（支持本地 tarball 的构建可导入）。可复现 profile 请固定精确版本；不要绕过兼容门禁安装未声明的旧版。

@@ -103,7 +103,7 @@
 ## 3. 明确不做与拆出项
 
 ### 3.1 `0.5.0` 非目标（红线继承）
-- 目标执行协议、长对话尾锚重注与防提前终止护栏（归 `0.5.1`：[charter-guidance-051.zh.md](charter-guidance-051.zh.md)）；
+- 目标执行协议、长对话尾锚重注与防提前终止护栏（归 `0.5.1`：[2026-12-23-charter-guidance-051.zh.md](../history/2026-12-23-charter-guidance-051.zh.md)）；
 - 自适应提前压缩触发与压力感知（归 `0.5.2`：[charter-compaction-052.zh.md](charter-compaction-052.zh.md)）；
 - 通用记忆/知识库/跨项目画像；遥测/上传；
 - 后台持续轮询，或在校准/读取路径中触发隐式 record 写入；

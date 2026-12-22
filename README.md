@@ -4,13 +4,13 @@
 [![GitHub](https://img.shields.io/badge/GitHub-centella--cream%2Fdsh--charter-181717?logo=github)](https://github.com/centella-cream/dsh-charter)
 [![DSH](https://img.shields.io/badge/DSH-17%20verified%20versions-4b6bfb)](docs/design/compatibility.md)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-339933)](package.json)
-[![Status: 0.5.1 release candidate](https://img.shields.io/badge/status-0.5.1%20release%20candidate-yellow)](#status)
+[![Status: 0.5.1 published](https://img.shields.io/badge/status-0.5.1%20published-brightgreen)](#status)
 
 English | [中文](README.zh.md)
 
 > **Compaction rewrites history. Your commitments don't.**
 
-`dsh-charter` is a durable, user-owned **dual-layer memory and session contract** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). A project-level shared memory and a per-session contract (record schema v4) keep goals, hard constraints, deliverables, decisions, environment facts, evidence, read-only probes, and dependency relationships alive across compaction. The 0.5.0 release also introduces a redesigned Pane and a modern Bézier dependency graph.
+`dsh-charter` is a durable, user-owned **dual-layer memory and session contract** for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness). A project-level shared memory and a per-session contract (record schema v4) keep goals, hard constraints, deliverables, decisions, environment facts, evidence, read-only probes, and dependency relationships alive across compaction. The 0.5.0 release introduced a redesigned Pane and a modern Bézier dependency graph; 0.5.1 consolidates the Pane into two primary tabs and adds opt-in goal guidance.
 
 ![Charter Pane](docs/assets/charter-pane-0.5.1.png)
 
@@ -22,12 +22,11 @@ The redesigned Bézier dependency map supports focus, history, zoom, edge kinds,
 
 ## Status
 
-- **Release candidate:** `0.5.1` — two-tab Pane (Contract / Memory & Extract + Maintenance utility) and opt-in goal guidance (static execution protocol, tail re-anchor, bounded pausable completion guard). Zero record-schema change. **The execution A/B has not been run, so every guidance switch defaults off.** Local acceptance passed; candidate/promotion pending.
-- **Current published release:** `0.5.0` — dual-layer memory (project-level shared memory + session contract schema v4), high-signal fact capture with chatter filtering, `agentRole` attribution, read-only probes, chain supersede, a redesigned Pane, and a modern Bézier dependency graph; 17-version DSH matrix includes `0.3.0-rc.4`; published 2026-12-22.
-- **Previous release:** `0.4.3` — W6 GUI tier-1 visual revision, agent fact-proposal channel, and E3 relation-diagnostics wrap-up; published 2026-12-20.
-- **Previous releases:** `0.4.2` (bounded compatibility ranges), `0.4.1` (DSH `0.3.0-rc.2` compatibility patch), `0.4.0` (full contract-capability upgrade), `0.3.5`, `0.3.4` (opt-in calibration), `0.3.3`–`0.3.0`.
+- **Current published release:** `0.5.1` — two-tab Pane (Contract / Memory & Extract + Maintenance utility) and opt-in goal guidance (static execution protocol, tail re-anchor, bounded pausable completion guard); zero record-schema change. **The execution A/B has not been run, so every guidance switch defaults off.** Published 2026-12-23.
+- **Previous release:** `0.5.0` — dual-layer memory (project-level shared memory + session contract schema v4), high-signal fact capture with chatter filtering, `agentRole` attribution, read-only probes, chain supersede, a redesigned Pane, and a modern Bézier dependency graph; published 2026-12-22.
+- **Previous releases:** `0.4.3` (W6 GUI tier-1 visual revision, agent fact-proposal channel, E3 relation-diagnostics wrap-up; published 2026-12-20), `0.4.2` (bounded compatibility ranges), `0.4.1` (DSH `0.3.0-rc.2` compatibility patch), `0.4.0` (full contract-capability upgrade), `0.3.5`, `0.3.4` (opt-in calibration), `0.3.3`–`0.3.0`.
 - **Primary DSH baseline:** `0.3.0-rc.4`; 17 declared DSH versions are source-matrix verified. 0.5.1 supports DSH 0.3, React 19, and Node 24.
-- `0.5.0` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
+- `0.5.1` is published; the **Plugins** page shows a localized title and versioned description, including the calibration data-use limitation.
 
 ## Core capabilities
 
@@ -43,13 +42,13 @@ The redesigned Bézier dependency map supports focus, history, zoom, edge kinds,
 
 ## Install
 
-The current release candidate is `0.5.1`; the latest published release remains `0.5.0` until promotion:
+The latest published release is `0.5.1`:
 
 ```bash
-# exact candidate artifact before npm promotion:
-dsh plugin --profile web add ./dsh-charter-0.5.1.tgz
-# after promotion:
 dsh plugin --profile web add dsh-charter@0.5.1
+# offline / exact artifact:
+npm pack dsh-charter@0.5.1
+dsh plugin --profile web add ./dsh-charter-0.5.1.tgz
 ```
 
 Desktop uses **Plugins → Install/Update** (local tarball if your build supports it). Pin exact versions for reproducible profiles; do not bypass the compatibility gate to force an older release.

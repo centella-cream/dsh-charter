@@ -4,11 +4,11 @@
 
 > **状态：** Active — 已声明 DSH 版本的兼容声明。
 > **版本范围：** 所有已声明 DSH 版本。
-> **基准：** 2026-12-22
+> **基准：** 2026-12-23
 > **权威：** 发布范围见[版本路线](version-roadmap.zh.md)；兼容性以下方矩阵为准。
 > **替代/被替代：** 无 / 无
 
-调研与验证基准日：2026-12-22。
+调研与验证基准日：2026-12-23。
 
 本文回答三个问题：
 
@@ -75,7 +75,7 @@ engines.dsh 使用的有界兼容范围：
   0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0
 ```
 
-Token 兼容（0.5.0）：重写后的 Pane 使用 33 个静态宿主设计 token 和 1 个运行时变量
+Token 兼容（0.5.1）：Pane 使用 33 个静态宿主设计 token 和 1 个运行时变量
 `--dsh-content-font-size`（0.4.0 Pane 为 41 个）。`scripts/verify/token-coverage.mjs` 逐版本检查每个静态 token 是否由
 `@deepseek-ai/dsh-client-ui-theme` 定义（2026-12-21 审计：全部存在，含 `0.3.0-rc.4`）；运行时变量带 CSS fallback。当前不需要
 按版本兼容块；新增宿主 token 必须更新 `scripts/verify/token-coverage.inventory.json` 并通过

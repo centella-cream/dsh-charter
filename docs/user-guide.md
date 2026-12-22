@@ -3,7 +3,7 @@
 English | [中文](user-guide.zh.md)
 
 > **Status:** Active — current operating record.
-> **Version scope:** current release candidate `0.5.1` (2026-12-22); latest published `0.5.0` (2026-12-22); previous published `0.4.3` (2026-12-20).
+> **Version scope:** published `0.5.1` (2026-12-23); previous published `0.5.0` (2026-12-22), `0.4.3` (2026-12-20).
 > **Baseline:** 2026-12-22
 
 This guide is for installing and using the plugin. For design constraints see the
@@ -27,8 +27,8 @@ For a Web or Desktop profile the plugin registers:
 
 ## 2. Install
 
-> **Install channels.** The current release candidate is `0.5.1`; the latest published release is `0.5.0`
-> (npm `latest`/`next`), with GitHub Release `v0.5.0`.
+> **Install channels.** The latest published release is `0.5.1` (npm `latest`/`next`), with GitHub Release
+> `v0.5.1`.
 
 ### 2.1 Requirements
 
@@ -52,11 +52,11 @@ dependency is a local `file:` path. Prefer npm install in §2.3 when the registr
 ### 2.3 npm / Registry install (recommended) — Web profile by version or tag
 
 ```bash
-dsh plugin --profile web add dsh-charter@0.5.0   # latest published exact version
-dsh plugin --profile web add ./dsh-charter-0.5.0.tgz # exact tarball fallback
+dsh plugin --profile web add dsh-charter@0.5.1   # latest published exact version
+dsh plugin --profile web add ./dsh-charter-0.5.1.tgz # exact tarball fallback
 ```
 
-The latest published release is `0.5.0`; use the exact `0.5.0` target. npm `next`/`latest` move
+The latest published release is `0.5.1`; use the exact `0.5.1` target. npm `next`/`latest` move
 together on a stable promotion (npm keeps a `latest` tag and the project chooses where it points; this is our policy,
 not an npm requirement). Use the offline tarball fallback only when the registry is unreachable or for
 candidate verification. Pin an explicit version for reproducible profiles.

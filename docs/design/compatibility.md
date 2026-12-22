@@ -4,11 +4,11 @@ English | [中文](compatibility.zh.md)
 
 > **Status:** Active — compatibility claims for the declared DSH versions.
 > **Version scope:** all declared DSH versions.
-> **Baseline:** 2026-12-22
+> **Baseline:** 2026-12-23
 > **Authority:** [version roadmap](version-roadmap.md) for release scope; the matrix below for compatibility.
 > **Supersedes / Superseded by:** none / none
 
-Research/verification baseline: 2026-12-22.
+Research/verification baseline: 2026-12-23.
 
 This document answers three questions:
 
@@ -79,7 +79,7 @@ bounded compatibility range for engines.dsh:
   0.1.7-rc.2 || >=0.2.0-rc.1 <0.2.2-0 || >=0.2.2-rc.1 <0.2.3-0 || >=0.3.0-rc.1 <0.4.0-0
 ```
 
-Token compatibility (0.5.0): the rewritten Pane consumes 33 static host design tokens plus one runtime
+Token compatibility (0.5.1): the Pane consumes 33 static host design tokens plus one runtime
 `--dsh-content-font-size` variable (the 0.4.0 Pane consumed 41). The audit in `scripts/verify/token-coverage.mjs`
 checks that every static token is defined by `@deepseek-ai/dsh-client-ui-theme` for every version above
 (2026-12-21: all present, including `0.3.0-rc.4`); the runtime variable has a CSS fallback. No per-version fallback block is needed today; adding a host token requires
